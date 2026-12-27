@@ -1,0 +1,109 @@
+/* Savepoint design system — Poster & Blueprint (2026-12-26).
+   Source of truth: docs/DESIGN-SYSTEM.md. Tokens only here;
+   component rules live in src/system.css (loaded last).
+   Solid brutalism with a game soul: flat colour masses, square
+   corners, structural rules, Anton as architecture, mono metadata,
+   one accent (Ultraviolet) that means score / live / selection. */
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F; font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Anton"; src: url("fonts/anton-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+:root {
+  /* Ground and slabs: flat masses, one tone step per level. */
+  --night: #050807;
+  --background: var(--night);
+  --surface-1: #0c100e;   /* post, settings block, insight slab */
+  --surface-2: #141a16;   /* raised slab, input well, hover */
+  --surface-3: #1b221d;   /* floating: palette, dialog, overlay */
+  --card: var(--surface-1);
+  --subtle: var(--surface-2);
+  --popover: var(--surface-3);
+  --secondary: var(--surface-2);
+  --surface-hover: #1a211c;
+
+  /* Ink */
+  --bone: #f4f2ec;
+  --foreground: var(--bone);
+  --text-soft: #d8dcd2;
+  --muted-foreground: #a8b0a9;
+  --faint: #7e877f;       /* large or mono metadata only */
+
+  /* The one accent, chosen by the user in Settings (src/accent.js
+     swaps these variables live; values below are the Ultraviolet
+     brand default). It means score, recording/live and selection,
+     nothing else. Near-black text on accent fills; accent text on
+     Night. */
+  --ultraviolet: #b84bf0;
+  --accent: var(--ultraviolet);
+  --accent-bright: #ce7bff;
+  --accent-strong: var(--accent-bright);
+  --accent-deep: #7c2bd6;
+  --accent-dim: rgb(184 75 240 / .16);
+  --accent-ink: #0a0510;  /* text on a violet fill */
+
+  /* Status colours: state only, never decoration, always with words. */
+  --success: #4ade80; --warning: #ffd166; --destructive: #ff9f43;
+  --info: #8ecae6;
+
+  /* Primary action is the accent block; bone is the second voice. */
+  --primary: var(--accent);
+  --primary-hover: var(--accent-bright);
+  --primary-active: var(--accent-deep);
+  --primary-foreground: var(--accent-ink);
+  --inverse: var(--bone);
+  --inverse-foreground: var(--night);
+
+  /* Lines are structure. --rule divides regions (2px, bone);
+     --divider separates rows (1px, starts at the words);
+     --input is the form-field edge and keeps 3:1 contrast. */
+  --rule: var(--bone);
+  --border: rgb(244 242 236 / .14);
+  --divider: var(--border);
+  --input: rgb(244 242 236 / .38);
+  --ring: var(--bone);
+  --ring-dim: rgb(244 242 236 / .28);
+
+  /* No soft shadows. Floating surfaces get one hard offset. */
+  --shadow-hard: 8px 8px 0 rgb(0 0 0 / .55);
+  --shadow-1: none; --shadow-2: none;
+  --shadow-3: var(--shadow-hard);
+  --shadow-elevation: var(--shadow-hard);
+  --shadow-card: none;
+  --shadow-card-hover: none;
+  --shadow-modal: var(--shadow-hard);
+
+  /* Legacy aliases kept so older layers resolve to the new system. */
+  --bg-950: var(--background); --bg-900: var(--background);
+  --bg-850: var(--surface-1); --bg-800: var(--surface-2);
+  --panel: var(--surface-2); --panel-2: var(--border);
+  --panel-hover: var(--surface-hover);
+  --line: var(--border); --line-soft: var(--surface-2);
+  --line-bright: var(--input);
+  --text: var(--foreground); --muted: var(--muted-foreground);
+  --green: var(--success); --green-deep: #22c55e;
+  --red: var(--destructive); --red-strong: #f97316;
+  --warn: var(--warning);
+
+  /* Type: Anton is architecture, Inter is voice, mono is annotation. */
+  --font-display: "Anton", "Inter", "Segoe UI", sans-serif;
+  --font-ui: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Segoe UI Mono", monospace;
+  --text-micro: 11px; --text-xs: 12px; --text-sm: 13px;
+  --text-base: 14px; --text-heading: 16px; --text-lg: 16px;
+  --text-figure: 20px; --text-xl: 28px; --text-2xl: 40px;
+  --text-display: 64px; --text-poster: 96px;
+
+  /* Space: 4pt grid, generous between regions. */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --page-pad: 28px;
+
+  /* Corners are square. 2px on controls and covers so edges do not
+     shave art; circles only for dot, avatar, switch knob, play. */
+  --radius-sm: 2px; --radius: 2px; --radius-lg: 0; --radius-xl: 0;
+  --radius-cover: 2px;
+
+  /* Motion: dry cuts, short shifts. Celebration is the exception. */
+  --ease: cubic-bezier(.2,.7,.2,1);
+  --dur-fast: 90ms; --dur: 140ms; --dur-slow: 220ms;
+  --dur-celebrate: 400ms;
+}

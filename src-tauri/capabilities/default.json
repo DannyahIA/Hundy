@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "description": "Savepoint main and toast window capabilities",
+  "identifier": "default",
+  "permissions": [
+    "core:default",
+    "core:event:allow-listen",
+    "global-shortcut:allow-is-registered",
+    "dialog:allow-open"
+  ],
+  "windows": [
+    "main",
+    "toast"
+  ]
+}

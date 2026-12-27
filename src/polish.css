@@ -1,0 +1,51 @@
+/* Polish layer: hierarchy and motion. Tokens come from tokens.css. */
+:root { --spring: cubic-bezier(.2,1.25,.35,1); --out: cubic-bezier(.16,1,.3,1); }
+body { background: radial-gradient(900px 420px at 85% -120px, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%), var(--night); background-attachment: fixed; }
+.topbar { background: transparent; }
+.capture-panel { background: transparent; border-color: transparent; }
+.capture-copy strong, .tagline, .tab-button, .card-meta, .diary-stats, .app-footer-note, .eyebrow { text-transform: none; letter-spacing: 0; }
+.eyebrow, .section-subtitle, .app-footer { display: none; }
+.section-head h2 { font-size: var(--text-2xl); letter-spacing: .01em; }
+.diary-stats { background: none; border: 0; color: var(--muted); }
+.capture-dot:not(.is-unknown) { animation: pulse 2s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(74 222 128 / .5); } 70%, 100% { box-shadow: 0 0 0 8px transparent; } }
+
+/* sliding tab indicator */
+.tabs { position: relative; }
+.tab-button { border-bottom-color: transparent !important; transition: color .2s; }
+.tabs::after { content: ""; position: absolute; bottom: 0; left: 0; height: 3px; width: var(--ink-w, 0); transform: translateX(var(--ink-x, 0)); background: var(--accent); transition: transform .45s var(--spring), width .45s var(--spring); }
+
+/* hero: the last ending */
+.hero { position: relative; display: flex; align-items: flex-end; gap: 24px; width: 100%; height: 220px; margin: 0 0 28px; padding: 28px 32px; border: 0; border-radius: var(--radius-xl); overflow: hidden; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; background: linear-gradient(120deg, #3a0c12, var(--card) 65%); animation: rise .7s var(--out) both; }
+.hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: settle 1.8s var(--out) both; transition: scale .8s var(--out); }
+.hero:hover img { scale: 1.04; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(5 8 7 / .95), rgb(5 8 7 / .55) 55%, rgb(5 8 7 / .2)); }
+.hero > div, .hero > b { position: relative; z-index: 1; }
+.hero > div { flex: 1; min-width: 0; }
+.hero h3 { margin: 0 0 6px; font: 52px/1.05 var(--font-display); }
+.hero p { margin: 0; color: var(--text-soft); max-width: 56ch; }
+.hero b { font: 110px/.85 var(--font-display); color: var(--accent); font-variant-numeric: tabular-nums; }
+@keyframes settle { from { transform: scale(1.14); opacity: 0; } }
+
+/* entrances */
+.cover-grid > * { animation: rise .55s var(--out) both; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+
+/* covers: tilt toward the pointer, light sweep */
+.card .cover-wrap { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .35s var(--out), box-shadow .35s; }
+.card:hover .cover-wrap { transform: perspective(700px) translateY(-8px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); box-shadow: var(--shadow-card-hover); }
+.cover-wrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / .18) 50%, transparent 65%) 150% 0 / 250% 100%; opacity: 0; transition: background-position .7s var(--out), opacity .2s; }
+.card:hover .cover-wrap::after { background-position: -50% 0; opacity: 1; }
+.rating-badge { font-family: var(--font-display); font-size: 18px; letter-spacing: .05em; border: 0; background: var(--accent); color: var(--night); }
+
+.btn { transition: transform .2s var(--spring), background-color .2s, box-shadow .2s; }
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:active:not(:disabled) { transform: scale(.96); }
+.btn-primary:hover:not(:disabled) { box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--accent) 60%, transparent); }
+
+.modal-overlay:not([hidden]) { animation: fade .25s both; backdrop-filter: blur(10px); }
+.modal-overlay:not([hidden]) .modal { animation: pop .45s var(--spring) both; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateY(24px) scale(.94); } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }

@@ -1,0 +1,55 @@
+# Build output
+/target
+src-tauri/target
+src-tauri/gen
+node_modules/
+dist/
+*.log
+
+# Bundled ffmpeg binary: fetched by scripts/fetch-ffmpeg.*, never committed
+src-tauri/binaries/ffmpeg/
+
+# Secrets — never commit. Public configs that DO ship on purpose:
+# src/supabase-config.js (publishable key, RLS protects data) and
+# src/posthog-config.js (public ingest key, opt-in analytics).
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+.tauri/
+*secret*.json
+*credentials*.json
+supabase/.temp/
+
+# Local user data (diary, shelf, clips, screenshots) — lives in AppData,
+# but never let a stray copy into the repo
+diary.json
+wishlist.json
+drafts.json
+clips/
+screenshots/
+*.mp4
+*.mkv
+*.webm
+
+# Release artifacts and archives (built by the GitHub release workflow)
+*.zip
+*.exe
+*.msi
+*.nsis.zip
+*.sig
+latest.json
+
+# Working notes / AI handoff prompts — local only, not part of the product
+docs/PROMPT-*.md
+*handoff*.md
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

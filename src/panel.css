@@ -1,0 +1,113 @@
+/* Side panel: entry detail and log form live in a right-hand
+   drawer instead of a modal (Dan, 2026-12-24). The page stays
+   visible and clickable beside it: no backdrop, no scroll lock,
+   and the shell makes room so nothing hides behind the panel.
+   The quick-log overlay (toast window) is a separate surface
+   and keeps its own modal behaviour. */
+
+:root {
+  --panel-w-detail: min(600px, 94vw);
+  --panel-w-log: min(520px, 94vw);
+}
+
+/* The shell shrinks instead of being covered. */
+.app-shell { transition: padding-right .45s var(--out, ease); }
+body.panel-detail-open .app-shell { padding-right: var(--panel-w-detail); }
+body.panel-log-open .app-shell { padding-right: var(--panel-w-log); }
+body.modal-open { overflow: visible; }
+
+.modal-overlay {
+  inset: 0;
+  display: block;
+  overflow: visible;
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+.modal-overlay[hidden] { display: none; }
+
+.modal {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100dvh;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  border: 0;
+  border-radius: 20px 0 0 20px;
+  box-shadow: -24px 0 60px rgb(0 0 0 / .45);
+  padding: var(--space-5);
+  scrollbar-gutter: stable;
+}
+.modal-detail { width: var(--panel-w-detail); max-width: none; }
+.modal-log { width: var(--panel-w-log); max-width: none; }
+
+/* Slide in from the right edge it belongs to. */
+.modal-overlay:not([hidden]) { animation: none; backdrop-filter: none; }
+.modal-overlay:not([hidden]) .modal { animation: panel-in .45s var(--spring, ease) both; }
+@keyframes panel-in {
+  from { opacity: 0; transform: translateX(48px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Detail fits the narrower column: smaller cover, clip and
+   actions keep the full panel width below the heading block. */
+.modal-detail .detail-layout {
+  grid-template-columns: 144px 1fr;
+  gap: var(--space-4);
+}
+.modal-detail .detail-cover .cover { width: 144px; }
+.modal-detail .detail-info h2 { padding-right: var(--space-6); }
+
+@media (max-width: 900px) {
+  /* Narrow window: the panel floats over the page instead of
+     squeezing it into an unusable strip. */
+  body.panel-detail-open .app-shell,
+  body.panel-log-open .app-shell { padding-right: 0; }
+  .modal { border-radius: 0; }
+  .modal-detail .detail-layout { grid-template-columns: 112px 1fr; }
+  .modal-detail .detail-cover .cover { width: 112px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell { transition: none; }
+  .modal-overlay:not([hidden]) .modal { animation: none; }
+}
+
+/* ---- Polish batch 2026-12-26 (animation + anti-vibe-coded reels) ---- */
+/* Nothing scrolls sideways. */
+html, body { overflow-x: clip; }
+/* Few alignment lines: one page padding for bar and content. */
+:root { --page-pad: 28px; }
+.topbar, main { padding-inline: var(--page-pad); }
+/* Buttons on one line, always. */
+.btn, .tab-button { white-space: nowrap; }
+/* Focus ring everywhere in the panel too. */
+.modal :focus-visible, .community :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* Doherty: every press answers instantly; daily motion is short,
+   celebration is the only long one (frequency of use). */
+.btn:active, .tab-button:active { transform: scale(.96); transition-duration: 60ms; }
+.card:active .cover-wrap { transform: translateY(-2px) scale(.99); }
+.toast.is-celebrate { animation: celebrate .6s var(--spring, ease) both; font-size: 15px; padding: 16px 20px; }
+@keyframes celebrate { 0% { transform: translateY(16px) scale(.92); opacity: 0; } 60% { transform: translateY(-4px) scale(1.03); opacity: 1; } 100% { transform: none; } }
+/* Eased gradients: multi-stop fades, no hard line. */
+.hero::after { background: linear-gradient(90deg, rgb(5 8 7 / .95), rgb(5 8 7 / .78) 30%, rgb(5 8 7 / .52) 55%, rgb(5 8 7 / .3) 78%, rgb(5 8 7 / .18)); }
+/* No thin small text. */
+.detail-subheading, .player-bar, kbd { font-weight: 600; }
+/* Hanging quote marks on reviews. */
+.post p, .detail-review { hanging-punctuation: first; }
+/* Spoiler blur (community/friends). */
+.spoiler-blur { filter: blur(14px); pointer-events: none; user-select: none; }
+.audience { min-height: 36px; }
+/* Skeleton: loading states and covers shimmer instead of sitting blank. */
+.loading-state { position: relative; overflow: hidden; }
+.loading-state::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .06) 50%, transparent 70%); animation: shimmer 1.4s linear infinite; }
+.cover-fallback { animation: cover-pulse 1.8s ease-in-out infinite; }
+@keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes cover-pulse { 50% { opacity: .72; } }
+@media (prefers-reduced-motion: reduce) {
+  .toast.is-celebrate, .loading-state::after, .cover-fallback { animation: none; }
+}

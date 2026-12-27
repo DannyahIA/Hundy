@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Savepoint</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="toast.css">
+  <link rel="stylesheet" href="identity.css">
+  <link rel="stylesheet" href="system.css">
+  <script src="posthog-config.js"></script>
+  <script src="accent.js"></script>
+  <script src="analytics.js" defer></script>
+  <script src="score.js" defer></script>
+  <script src="drafts.js"></script>
+  <script src="toast.js" defer></script>
+</head>
+<body>
+  <!-- Friday-style quick-log modal: confirm the detected game (or search
+       for the right one inline), score it, optional one-line review,
+       Save. The main window never opens. -->
+  <div id="toastCard" class="toast-card" role="dialog" aria-label="Log finished game">
+    <div class="toast-head">
+      <span class="toast-brand"><span class="toast-brand-mark" aria-hidden="true"></span>Savepoint</span>
+      <button id="toastClose" class="toast-close" type="button" aria-label="Dismiss">&times;</button>
+    </div>
+
+    <div class="toast-game-row">
+      <!-- Closed selection: cover + name. The search/list only opens
+           when this selection itself is clicked — never by default. -->
+      <button id="toastGameSelect" class="toast-game-select" type="button"
+              aria-expanded="false" aria-controls="toastSearch"
+              aria-haspopup="listbox" disabled>
+        <span class="toast-thumb" aria-hidden="true">
+          <img id="toastCover" alt="" hidden>
+          <span id="toastMonogram" class="toast-monogram">?</span>
+        </span>
+        <span class="toast-game-copy">
+          <span id="toastGame" class="toast-game">Unknown game</span>
+          <span id="toastStatus" class="toast-status" role="status" aria-live="polite">
+            <span id="toastSpinner" class="toast-spinner" aria-hidden="true"></span>
+            <span id="toastStatusText">Saving clip…</span>
+          </span>
+          <span id="toastChangeHint" class="toast-change-hint" hidden>
+            Not this game? Click to search
+          </span>
+        </span>
+      </button>
+
+      <div class="toast-game-actions">
+        <button id="toastTrim" class="toast-trim-btn" type="button" hidden>
+          <span aria-hidden="true">✂</span> Trim clip<span id="toastTrimSummary" class="toast-trim-summary"></span>
+        </button>
+        <button id="toastPreview" class="toast-trim-btn" type="button" hidden>
+          <span aria-hidden="true">▶</span> Preview
+        </button>
+      </div>
+    </div>
+
+    <div id="toastSearch" class="toast-search" hidden>
+      <input id="toastSearchInput" type="search" placeholder="Search the Steam catalog…"
+             autocomplete="off" spellcheck="false" aria-label="Search the Steam catalog">
+      <div id="toastSearchResults" class="toast-results" role="listbox"
+           aria-label="Steam catalog results"></div>
+      <p id="toastSearchNote" class="toast-search-note" role="status" hidden></p>
+    </div>
+
+
+    <!-- Trim editor: expands the window (560x660). The cut is only
+         applied when the entry is saved; Done just closes the panel
+         and keeps the pending selection. -->
+    <div id="toastTrimPanel" class="toast-trim" hidden>
+      <div class="toast-trim-head">
+        <span class="toast-field-label">Trim clip</span>
+        <span id="toastTrimRange" class="toast-trim-range"></span>
+      </div>
+      <!-- Preview player: HTML5 video + live banner overlay, no
+           re-encode. Shows the clip as it will save — banner window,
+           trim region and audio layers on the timeline. -->
+      <div class="toast-preview-wrap">
+        <video id="toastTrimVideo" class="toast-trim-video" muted
+               playsinline preload="metadata"></video>
+        <!-- Burn preview: acrylic arc band mirroring the burned card
+             (same layout, typewriter and timing; font rendering and
+             blur are the browser's approximation). -->
+        <div id="toastBurnPreview" class="burn-band" hidden aria-hidden="true">
+          <svg class="burn-edge" viewBox="0 0 1920 340" preserveAspectRatio="none">
+            <polyline points="0,60 540,170 1380,170 1920,60" fill="none"
+                      stroke="currentColor" style="color:var(--accent)" stroke-width="5"/>
+          </svg>
+          <div id="burnBox" class="burn-box">
+            <img id="burnCover" class="burn-cover" alt="" hidden>
+          </div>
+          <div class="burn-copy">
+            <span id="burnTitle" class="burn-title"></span>
+            <span class="burn-review"><span id="burnReview"></span><span id="burnCursor" class="burn-cursor" hidden></span></span>
+            <span id="burnAuthor" class="burn-author"></span>
+          </div>
+          <span class="burn-eyebrow">SAVEPOINT</span>
+          <div class="burn-score"><span id="burnScore">8.0</span><span class="burn-score-scale">/ 10</span></div>
+        </div>
+      </div>
+      <div class="player-controls">
+        <button id="playerPlay" class="player-btn" type="button" aria-label="Play or pause">▶</button>
+        <span id="playerTime" class="player-time">00:00 / 00:00</span>
+        <div class="player-timeline" id="playerTimeline">
+          <div id="playerTrimRegion" class="player-trim-region"></div>
+          <div id="playerBannerWindow" class="player-banner-window" hidden></div>
+          <div id="playerPlayhead" class="player-playhead"></div>
+          <input id="playerScrub" class="player-scrub" type="range" min="0" max="0"
+                 step="0.05" value="0" aria-label="Scrub clip timeline">
+        </div>
+        <button id="playerMute" class="player-btn" type="button" aria-label="Mute or unmute preview">🔇</button>
+      </div>
+      <div class="player-legend">
+        <span class="player-legend-item"><span class="player-swatch is-trim"></span>Kept by trim</span>
+        <span class="player-legend-item"><span class="player-swatch is-banner"></span>Score card</span>
+        <span class="player-tracks" role="group" aria-label="Audio layers in final clip">
+          <button id="chipGame" class="player-chip" type="button">Game</button>
+          <button id="chipDiscord" class="player-chip" type="button">Discord</button>
+          <button id="chipMic" class="player-chip" type="button">Mic</button>
+        </span>
+      </div>
+      <label class="toast-trim-row">
+        <span class="toast-trim-row-label">Start</span>
+        <input id="toastTrimStart" type="range" min="0" max="0" step="0.5" value="0"
+               aria-label="Trim start in seconds">
+        <output id="toastTrimStartLabel" class="toast-trim-time">00:00</output>
+      </label>
+      <label class="toast-trim-row">
+        <span class="toast-trim-row-label">End</span>
+        <input id="toastTrimEnd" type="range" min="0" max="0" step="0.5" value="0"
+               aria-label="Trim end in seconds">
+        <output id="toastTrimEndLabel" class="toast-trim-time">00:00</output>
+      </label>
+      <div class="toast-trim-actions">
+        <button id="toastTrimPreview" class="toast-btn toast-btn-ghost" type="button">
+          Preview selection
+        </button>
+        <button id="toastTrimReset" class="toast-btn toast-btn-ghost" type="button">
+          Reset
+        </button>
+        <button id="toastTrimDone" class="toast-btn toast-btn-primary" type="button">
+          Done
+        </button>
+      </div>
+      <p class="toast-trim-note">Preview is live overlay, no re-encode; the burn renders in the background on save. Cut is keyframe-accurate (~2s).</p>
+    </div>
+
+    <form id="toastForm" class="toast-form" hidden novalidate>
+      <div class="toast-score-row">
+        <label class="toast-rating">
+          <span class="toast-field-label">Score</span>
+          <span class="toast-rating-control">
+            <input id="toastRating" type="number" min="0" max="11" step="0.1"
+                   placeholder="0.0" inputmode="decimal" aria-label="Score from 0 to 10">
+            <span class="toast-rating-scale">/ 10</span>
+          </span>
+        </label>
+        <label class="toast-review">
+          <span class="toast-field-label">Review <span class="toast-optional">(optional)</span></span>
+          <input id="toastReview" type="text" maxlength="280"
+                 placeholder="One line you'll remember…" autocomplete="off">
+        </label>
+      </div>
+
+      <div class="toast-shot-row">
+        <button id="toastScreenshot" class="toast-btn" type="button">Capture screenshot instead</button>
+        <img id="toastScreenshotPreview" class="toast-shot-preview" alt="" hidden>
+        <span id="toastScreenshotNote" class="toast-shot-note"></span>
+      </div>
+      <div id="toastScoreScale" class="score-scale score-scale-toast" role="slider" tabindex="0"
+           aria-label="Score from 0 to 10, arrow keys adjust by half a point"
+           aria-valuemin="0" aria-valuemax="11" aria-valuenow="0"></div>
+      <div class="toast-options-row">
+        <span class="toast-options-label">Audio</span>
+        <label class="toast-check"><input id="trackGame" type="checkbox" checked> Game</label>
+        <label class="toast-check"><input id="trackDiscord" type="checkbox" checked> Discord</label>
+        <label class="toast-check"><input id="trackMic" type="checkbox" checked> Mic</label>
+        <label class="toast-check toast-check-card">
+          <input id="toastWatermark" type="checkbox"> Score card
+        </label>
+      </div>
+
+      <div class="toast-actions">
+        <button id="toastSave" class="toast-btn toast-btn-primary" type="submit">Save to diary</button>
+        <button id="toastOpenLog" class="toast-btn toast-btn-ghost" type="button">Open full log</button>
+      </div>
+    </form>
+
+    <p id="toastError" class="toast-error" role="alert" hidden></p>
+
+    <!-- Discrete completion notification for a background save.
+         Reuses this window at a small size, bottom-right. -->
+    <div id="toastNotify" class="toast-notify" hidden>
+      <span id="toastNotifyIcon" class="toast-notify-icon" aria-hidden="true">✓</span>
+      <span class="toast-notify-copy">
+        <strong id="toastNotifyTitle"></strong>
+        <span id="toastNotifyBody"></span>
+      </span>
+      <button id="toastNotifyClose" class="toast-close" type="button" aria-label="Dismiss">&times;</button>
+    </div>
+  </div>
+</body>
+</html>

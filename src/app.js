@@ -1,0 +1,3743 @@
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+
+  const els = {
+    captureDot: $('captureDot'),
+    captureTitle: $('captureTitle'),
+    captureMessage: $('captureMessage'),
+    captureToggle: $('captureToggle'),
+    logButton: $('logButton'),
+    appWarning: $('appWarning'),
+    errorBanner: $('errorBanner'),
+    errorText: $('errorText'),
+    retryButton: $('retryButton'),
+    dismissError: $('dismissError'),
+    nowPlaying: $('nowPlaying'),
+    nowPlayingText: $('nowPlayingText'),
+    nowPlayingLog: $('nowPlayingLog'),
+    diaryCount: $('diaryCount'),
+    libraryCount: $('libraryCount'),
+    wishlistCount: $('wishlistCount'),
+    diaryView: $('diaryView'),
+    libraryView: $('libraryView'),
+    diaryStats: $('diaryStats'),
+    diaryLoading: $('diaryLoading'),
+    diaryGrid: $('diaryGrid'),
+    diaryEmpty: $('diaryEmpty'),
+    diaryEmptyLog: $('diaryEmptyLog'),
+    topFour: $('topFour'),
+    topFourGrid: $('topFourGrid'),
+    diaryInsights: $('diaryInsights'),
+    insightsYear: $('insightsYear'),
+    insightsBody: $('insightsBody'),
+    downloadYearCard: $('downloadYearCard'),
+    listFilters: $('listFilters'),
+    librarySubtitle: $('librarySubtitle'),
+    librarySearch: $('librarySearch'),
+    libraryLoading: $('libraryLoading'),
+    libraryGrid: $('libraryGrid'),
+    libraryEmpty: $('libraryEmpty'),
+    libraryEmptyTitle: $('libraryEmptyTitle'),
+    libraryEmptyText: $('libraryEmptyText'),
+    libraryEmptyLog: $('libraryEmptyLog'),
+    discoverView: $('discoverView'),
+    discoverSubtitle: $('discoverSubtitle'),
+    discoverSearch: $('discoverSearch'),
+    discoverHint: $('discoverHint'),
+    discoverLoading: $('discoverLoading'),
+    discoverGrid: $('discoverGrid'),
+    discoverEmpty: $('discoverEmpty'),
+    discoverEmptyTitle: $('discoverEmptyTitle'),
+    discoverEmptyText: $('discoverEmptyText'),
+    discoverRetry: $('discoverRetry'),
+    wishlistView: $('wishlistView'),
+    wishlistSubtitle: $('wishlistSubtitle'),
+    wishlistLoading: $('wishlistLoading'),
+    wishlistGrid: $('wishlistGrid'),
+    wishlistEmpty: $('wishlistEmpty'),
+    wishlistEmptyDiscover: $('wishlistEmptyDiscover'),
+    shelfFilters: $('shelfFilters'),
+    detailOverlay: $('detailOverlay'),
+    detailClose: $('detailClose'),
+    detailCover: $('detailCover'),
+    detailTitle: $('detailTitle'),
+    detailMeta: $('detailMeta'),
+    detailRating: $('detailRating'),
+    detailReview: $('detailReview'),
+    detailFacts: $('detailFacts'),
+    favoriteEntry: $('favoriteEntry'),
+    detailClip: $('detailClip'),
+    detailError: $('detailError'),
+    detailReadonly: $('detailReadonly'),
+    editEntry: $('editEntry'),
+    detailEditForm: $('detailEditForm'),
+    editRatingDisplay: $('editRatingDisplay'),
+    editScoreScale: $('editScoreScale'),
+    editRatingNumber: $('editRatingNumber'),
+    editFinishedDate: $('editFinishedDate'),
+    editReplay: $('editReplay'),
+    editHours: $('editHours'),
+    editLists: $('editLists'),
+    editReview: $('editReview'),
+    editClipBox: $('editClipBox'),
+    editClipStatus: $('editClipStatus'),
+    editClipPath: $('editClipPath'),
+    editAttachClipFromPc: $('editAttachClipFromPc'),
+    editRemoveClip: $('editRemoveClip'),
+    editError: $('editError'),
+    cancelEdit: $('cancelEdit'),
+    saveEdit: $('saveEdit'),
+    deleteEntry: $('deleteEntry'),
+    deleteConfirm: $('deleteConfirm'),
+    confirmDelete: $('confirmDelete'),
+    cancelDelete: $('cancelDelete'),
+    logOverlay: $('logOverlay'),
+    logForm: $('logForm'),
+    logClose: $('logClose'),
+    logSubtitle: $('logSubtitle'),
+    gamePickerToggle: $('gamePickerToggle'),
+    gamePickerCover: $('gamePickerCover'),
+    gamePickerName: $('gamePickerName'),
+    gamePickerMeta: $('gamePickerMeta'),
+    gamePickerPanel: $('gamePickerPanel'),
+    gameSearch: $('gameSearch'),
+    gameResults: $('gameResults'),
+    gameTitle: $('gameTitle'),
+    platformInput: $('platformInput'),
+    externalMediaInput: $('externalMediaInput'),
+    selectedGameHint: $('selectedGameHint'),
+    ratingDisplay: $('ratingDisplay'),
+    logScoreScale: $('logScoreScale'),
+    ratingNumber: $('ratingNumber'),
+    finishedDate: $('finishedDate'),
+    replayInput: $('replayInput'),
+    hoursInput: $('hoursInput'),
+    listsInput: $('listsInput'),
+    reviewInput: $('reviewInput'),
+    clipStatus: $('clipStatus'),
+    clipPath: $('clipPath'),
+    attachClip: $('attachClip'),
+    attachClipFromPc: $('attachClipFromPc'),
+    screenshotStatus: $('screenshotStatus'),
+    screenshotPath: $('screenshotPath'),
+    screenshotPreview: $('screenshotPreview'),
+    captureScreenshot: $('captureScreenshot'),
+    attachScreenshotFromPc: $('attachScreenshotFromPc'),
+    removeScreenshot: $('removeScreenshot'),
+    editScreenshotStatus: $('editScreenshotStatus'),
+    editScreenshotPath: $('editScreenshotPath'),
+    editScreenshotPreview: $('editScreenshotPreview'),
+    editCaptureScreenshot: $('editCaptureScreenshot'),
+    editAttachScreenshotFromPc: $('editAttachScreenshotFromPc'),
+    editRemoveScreenshot: $('editRemoveScreenshot'),
+    detailScreenshotWrap: $('detailScreenshotWrap'),
+    detailScreenshot: $('detailScreenshot'),
+    removeClip: $('removeClip'),
+    clipHint: $('clipHint'),
+    formError: $('formError'),
+    cancelLog: $('cancelLog'),
+    saveEntry: $('saveEntry'),
+    toastRegion: $('toastRegion'),
+    autostartToggle: $('autostartToggle'),
+    settingsView: $('settingsView'),
+    settingsStatus: $('settingsStatus'),
+    settingsNote: $('settingsNote'),
+    modalPositionInputs: Array.from(
+      document.querySelectorAll('input[name="modalPosition"]')
+    ),
+    watermarkToggle: $('watermarkToggle'),
+    watermarkDuration: $('watermarkDuration'),
+    cardAuthor: $('cardAuthor'),
+    bufferMinutes: $('bufferMinutes'),
+    bufferEstimate: $('bufferEstimate'),
+    bufferMinutesText: $('bufferMinutesText'),
+    trackGameToggle: $('trackGameToggle'),
+    trackDiscordToggle: $('trackDiscordToggle'),
+    trackMicToggle: $('trackMicToggle'),
+    gameAudioModeInputs: Array.from(
+      document.querySelectorAll('input[name="gameAudioMode"]')
+    ),
+    accentOptions: $('accentOptions'),
+    profileView: $('profileView'),
+    profileHead: $('profileHead'),
+    profileRecent: $('profileRecent'),
+    profileEmpty: $('profileEmpty'),
+    shareAudienceInputs: Array.from(
+      document.querySelectorAll('input[name="shareAudience"]')
+    ),
+    logStatusInputs: Array.from(
+      document.querySelectorAll('input[name="logStatus"]')
+    ),
+    statusHint: $('statusHint'),
+    clipsDirInput: $('clipsDirInput'),
+    clipsDirBrowse: $('clipsDirBrowse'),
+    clipsDirDefault: $('clipsDirDefault'),
+    tabButtons: Array.from(document.querySelectorAll('.tab-button')),
+  };
+
+  const tauriCore = () => (window.__TAURI__ && window.__TAURI__.core) || null;
+  const isTauri = Boolean(tauriCore() && typeof tauriCore().invoke === 'function');
+
+  const state = {
+    view: 'diary',
+    entries: [],
+    games: [],
+    wishlist: [],
+    loadingWishlist: false,
+    wishlistBusy: new Set(),
+    shelfFilter: 'all',
+    listFilter: null,
+    insightsYear: null,
+    loadingEntries: false,
+    loadingGames: false,
+    capture: { running: false, message: '' },
+    captureKnown: false,
+    captureLoading: false,
+    captureBusy: false,
+    autostart: { known: false, enabled: false, busy: false },
+    settings: {
+      modal_position: 'center',
+      watermark_enabled: false,
+      watermark_duration_secs: 5,
+      clips_dir: null,
+      audio_tracks: { game: true, discord: true, mic: true },
+      game_audio_mode: 'isolated',
+      card_author: 'Player',
+      buffer_minutes: 5,
+      accent_color: 'ultraviolet',
+      share_audience: 'friends',
+      share_audience_asked: false,
+    },
+    // Resolved clips folder (picked folder or Videos\Savepoint),
+    // shown in Settings; settings.clips_dir stays null for default.
+    resolvedClipsDir: '',
+    settingsKnown: false,
+    settingsSeq: 0,
+    runningGame: null,
+    selectedGame: null,
+    gamePickerOpen: false,
+    attachedClip: null,
+    attachingClip: false,
+    saving: false,
+    activeEntry: null,
+    deleting: false,
+    editingEntry: false,
+    editClipPath: null,
+    attachedScreenshot: null,
+    editScreenshotPath: null,
+    editClipLocked: false,
+    editAttachingClip: false,
+    editSaving: false,
+    discover: {
+      query: '',
+      results: [],
+      loading: false,
+      error: null,
+      searched: false,
+      seq: 0,
+      timer: null,
+      // Popular-now resting state (Steam-style): loaded lazily on the
+      // first Discover opening, kept for the session so clearing a
+      // search returns to it with no new call. popularStale means the
+      // shell served its expired cache because Steam was unreachable.
+      popular: [],
+      popularLoaded: false,
+      popularLoading: false,
+      popularError: null,
+      popularStale: false,
+    },
+    lastFocused: null,
+  };
+
+  /* ---------------- Tauri bridge ---------------- */
+
+  /* A hung Rust command must never leave a section in "loading"
+     forever (2026-12-26). Reads get 15 s; commands that legitimately
+     take a while (ffmpeg, file copies, capture start) get 2 min.
+     The timeout only abandons the wait — the error surfaces in the
+     section that asked, with the existing retry paths. */
+  const SLOW_COMMANDS = new Set([
+    'save_clip', 'prepare_share_clip', 'trim_clip', 'apply_watermark',
+    'save_entry_background', 'attach_clip_file', 'attach_screenshot_file',
+    'capture_screenshot', 'start_capture', 'stop_capture',
+  ]);
+  const MEDIUM_COMMANDS = new Set([
+    'search_store_games', 'popular_store_games', 'store_page',
+    'list_installed_games',
+  ]);
+
+  async function invoke(command, args) {
+    const core = tauriCore();
+    if (!core || typeof core.invoke !== 'function') {
+      throw new Error(
+        'Savepoint needs the desktop app for this. Open Savepoint on your PC instead of the browser.'
+      );
+    }
+    const ms = SLOW_COMMANDS.has(command) ? 120000
+      : MEDIUM_COMMANDS.has(command) ? 30000 : 15000;
+    let timer;
+    try {
+      return await Promise.race([
+        core.invoke(command, args),
+        new Promise((_, reject) => {
+          timer = window.setTimeout(() => reject(new Error(
+            'Savepoint took too long to answer (' + command + '). Try again.'
+          )), ms);
+        }),
+      ]);
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  function fileSrc(path) {
+    const core = tauriCore();
+    if (core && typeof core.convertFileSrc === 'function') {
+      try {
+        return core.convertFileSrc(path);
+      } catch (err) {
+        return '';
+      }
+    }
+    return '';
+  }
+
+  function errorMessage(err) {
+    if (!err) return 'Something went wrong.';
+    if (typeof err === 'string') return err;
+    if (err instanceof Error && err.message) return err.message;
+    if (typeof err.message === 'string' && err.message) return err.message;
+    return 'Something went wrong.';
+  }
+
+  /* ---------------- Small helpers ---------------- */
+
+  function showError(message) {
+    els.errorText.textContent = message;
+    els.errorBanner.hidden = false;
+  }
+
+  function clearError() {
+    els.errorBanner.hidden = true;
+    els.errorText.textContent = '';
+  }
+
+  function showToast(message, kind) {
+    const toast = document.createElement('div');
+    toast.className = 'toast' + (kind ? ' is-' + kind : '');
+    toast.textContent = message;
+    els.toastRegion.appendChild(toast);
+    window.setTimeout(() => toast.remove(), 4600);
+  }
+
+  function clampRating(value) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return null;
+    // Above 10 there is only 11: nothing in between.
+    if (num > 10) return num >= 10.5 ? 11 : 10;
+    return Math.round(Math.max(0, num) * 10) / 10;
+  }
+
+  function formatRating(value) {
+    const rating = clampRating(value);
+    return rating === null ? '—' : rating >= 10 ? String(rating) : rating.toFixed(1);
+  }
+
+  function ratingTierClass(value) {
+    const rating = clampRating(value);
+    if (rating === null) return '';
+    if (rating < 5) return 'tier-low';
+    if (rating < 7) return 'tier-mid';
+    return '';
+  }
+
+  function parseDate(value) {
+    if (value === null || value === undefined || value === '') return null;
+    if (typeof value === 'number' || /^\d+(\.\d+)?$/.test(String(value).trim())) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return null;
+      const ms = num < 1e12 ? num * 1000 : num;
+      const date = new Date(ms);
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+    let text = String(value).trim();
+    // SQLite-style "YYYY-MM-DD HH:MM:SS" -> ISO-ish so every webview parses it.
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(text)) text = text.replace(' ', 'T');
+    const date = new Date(text);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function formatDate(value) {
+    const date = parseDate(value);
+    if (!date) {
+      return typeof value === 'string' && value.trim() ? value.trim() : 'Date unknown';
+    }
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(date);
+  }
+
+  function fileName(path) {
+    if (!path) return '';
+    const parts = String(path).split(/[\\/]/);
+    return parts[parts.length - 1] || String(path);
+  }
+
+  function bufferMinutes() {
+    const value = Math.round(Number(state.settings.buffer_minutes));
+    return Number.isFinite(value) ? Math.min(30, Math.max(1, value)) : 5;
+  }
+
+  function bufferLabel(minutes) {
+    const value = minutes === undefined ? bufferMinutes() : minutes;
+    return value + (value === 1 ? ' minute' : ' minutes');
+  }
+
+  // Disk estimate for the ring buffer. Mirrors the core's encoder
+  // assumptions: typical ~10 Mbit/s video + ~0.45 Mbit/s for the
+  // three audio layers, hard cap 16 Mbit/s video. An estimate for
+  // the Settings copy, not a promise about a given scene.
+  function bufferDiskEstimate(minutes) {
+    const format = (bytes) => {
+      const mb = bytes / 1e6;
+      if (mb >= 1000) return (mb / 1000).toFixed(1) + ' GB';
+      return Math.round(mb / 10) * 10 + ' MB';
+    };
+    const secs = minutes * 60;
+    return {
+      typical: format((10_448_000 * secs) / 8),
+      max: format((16_448_000 * secs) / 8),
+    };
+  }
+
+  // Native video picker via tauri-plugin-dialog (dialog:allow-open
+  // is already in the capabilities), then the shell copies the file
+  // into the clips folder via attach_clip_file and returns the
+  // final path. Resolves null when the user cancels the picker.
+  async function pickClipFromPc() {
+    const dialog = window.__TAURI__ && window.__TAURI__.dialog;
+    if (!dialog || typeof dialog.open !== 'function') {
+      throw new Error(
+        'Attaching a clip from this PC needs the desktop app.'
+      );
+    }
+    const picked = await dialog.open({
+      title: 'Attach a clip',
+      multiple: false,
+      directory: false,
+      filters: [{
+        name: 'Video',
+        extensions: ['mp4', 'mkv', 'mov', 'webm', 'avi', 'm4v'],
+      }],
+    });
+    const sourcePath = Array.isArray(picked) ? picked[0] : picked;
+    if (!sourcePath || typeof sourcePath !== 'string') return null;
+    const finalPath = await invoke('attach_clip_file', { sourcePath });
+    if (typeof finalPath !== 'string' || !finalPath.trim()) {
+      throw new Error('The clip file could not be attached.');
+    }
+    return finalPath;
+  }
+
+  async function pickScreenshotFromPc() {
+    const dialog = window.__TAURI__ && window.__TAURI__.dialog;
+    if (!dialog || typeof dialog.open !== 'function') {
+      throw new Error('Attaching an image from this PC needs the desktop app.');
+    }
+    const picked = await dialog.open({
+      title: 'Attach a screenshot',
+      multiple: false,
+      directory: false,
+      filters: [{ name: 'Image', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+    });
+    const sourcePath = Array.isArray(picked) ? picked[0] : picked;
+    if (!sourcePath || typeof sourcePath !== 'string') return null;
+    const finalPath = await invoke('attach_screenshot_file', { sourcePath });
+    if (typeof finalPath !== 'string' || !finalPath.trim()) {
+      throw new Error('The image could not be attached.');
+    }
+    return finalPath;
+  }
+
+  /* Screenshot UI shared by log + edit: status line, file name,
+     preview, remove. Capture reads the replay buffer's last
+     frame; attach copies an image from the PC. */
+  function paintScreenshot(kind) {
+    const isEdit = kind === 'edit';
+    const path = isEdit ? state.editScreenshotPath : state.attachedScreenshot;
+    const status = isEdit ? els.editScreenshotStatus : els.screenshotStatus;
+    const name = isEdit ? els.editScreenshotPath : els.screenshotPath;
+    const preview = isEdit ? els.editScreenshotPreview : els.screenshotPreview;
+    const remove = isEdit ? els.editRemoveScreenshot : els.removeScreenshot;
+    if (!status) return;
+    status.textContent = path ? 'Screenshot attached.' : 'No screenshot.';
+    name.textContent = path ? fileName(path) : '';
+    name.title = path || '';
+    if (path) { preview.src = fileSrc(path); preview.hidden = false; }
+    else { preview.removeAttribute('src'); preview.hidden = true; }
+    remove.hidden = !path;
+  }
+
+  async function captureScreenshotInto(kind) {
+    try {
+      const path = await invoke('capture_screenshot');
+      if (!path) {
+        showToast('No screenshot yet — the capture buffer is off or empty. Turn it on in Settings, or attach an image.');
+        return;
+      }
+      if (kind === 'edit') state.editScreenshotPath = path;
+      else state.attachedScreenshot = path;
+      paintScreenshot(kind);
+    } catch (err) {
+      showToast('Screenshot failed: ' + errorMessage(err));
+    }
+  }
+
+  async function attachScreenshotInto(kind) {
+    try {
+      const path = await pickScreenshotFromPc();
+      if (!path) return;
+      if (kind === 'edit') state.editScreenshotPath = path;
+      else state.attachedScreenshot = path;
+      paintScreenshot(kind);
+    } catch (err) {
+      showToast('Could not attach the image: ' + errorMessage(err));
+    }
+  }
+
+  /* Remote art only from the CDNs the CSP already allows. A
+     cover_url is user/sync/catalog data: without this, a poisoned
+     row could point <img> at an arbitrary tracker (browser
+     preview has no CSP) or at asset:/data: local-image tricks.
+     Local paths stay allowed only in the Steam librarycache
+     shape the backend itself produces — a synced row naming
+     C:\\Users\\...\\photo.jpg must never render. */
+  const COVER_HOSTS = ['cdn.cloudflare.steamstatic.com',
+    'shared.akamai.steamstatic.com', 'images.igdb.com', 'i.ytimg.com'];
+  function okRemoteImage(url, hosts) {
+    try {
+      const parsed = new URL(String(url));
+      return parsed.protocol === 'https:' && hosts.includes(parsed.hostname)
+        ? parsed.href : null;
+    } catch { return null; }
+  }
+  function coverSrc(url) {
+    if (!url) return null;
+    const text = String(url).trim();
+    if (!text) return null;
+    if (/^[a-zA-Z]:[\\/]/.test(text) || text.startsWith('\\\\') || text.startsWith('/')) {
+      return /[\\/]appcache[\\/]librarycache[\\/]/i.test(text)
+        ? fileSrc(text) : null;
+    }
+    return okRemoteImage(text, COVER_HOSTS);
+  }
+
+  // Cover-art fallback chain, best first. Mirrors cover_urls() in
+  // savepoint-core: not every game has the portrait library capsule, so
+  // the UI walks down to landscape art before giving up to the designed
+  // placeholder. A cover is never a broken-image square.
+  const COVER_FILES = [
+    'library_600x900_2x.jpg',
+    'library_600x900.jpg',
+    'header.jpg',
+    'capsule_616x353.jpg',
+    'capsule_231x87.jpg',
+  ];
+
+  function coverChain(url, appid, coverUrls) {
+    let id = appid === null || appid === undefined ? null : String(appid);
+    if (!id && url) {
+      const match = String(url).match(/steam\/apps\/(\d+)\//);
+      if (match) id = match[1];
+    }
+    if (id && /^\d+$/.test(id)) {
+      // Newer games only have art on the store_item_assets host (the
+      // tiny_image host); older ones only on the legacy CDN. Interleave
+      // per file so portrait art on either host beats landscape on the
+      // other. Mirrors cover_urls() in savepoint-core.
+      const bases = [
+        'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + id + '/',
+        'https://cdn.cloudflare.steamstatic.com/steam/apps/' + id + '/',
+      ];
+      // If the payload URL itself carries an asset base for this appid,
+      // trust it first — it survives future host migrations.
+      const payloadBase = url
+        ? String(url).match(new RegExp(
+            '^(https://(?:cdn\\.cloudflare\\.steamstatic\\.com|' +
+            'shared\\.akamai\\.steamstatic\\.com)[^?#]*/steam/apps/' + id + '/)'))
+        : null;
+      if (payloadBase && !bases.includes(payloadBase[1])) bases.unshift(payloadBase[1]);
+      const chain = [];
+      const push = (candidate) => {
+        const src = coverSrc(candidate);
+        if (src && !chain.includes(src)) chain.push(src);
+      };
+      // Backend candidates come first: they carry exact art — the
+      // local Steam cache file and the GetItems library_capsule URLs
+      // (hash folders included) — while every path guessed below
+      // 404s for newer games. Guesses stay as fallback for entries
+      // persisted before exact covers existed.
+      if (Array.isArray(coverUrls)) coverUrls.forEach(push);
+      for (const file of COVER_FILES) {
+        for (const base of bases) push(base + file);
+      }
+      push(url);
+      return chain;
+    }
+    const src = coverSrc(url);
+    return src ? [src] : [];
+  }
+
+  function createCover(url, name, className, appid, coverUrls) {
+    const cover = document.createElement('span');
+    cover.className = className || 'cover';
+
+    const label = (name || 'Untitled game').trim() || 'Untitled game';
+    let hash = 0;
+    for (let i = 0; i < label.length; i += 1) {
+      hash = (hash * 31 + label.charCodeAt(i)) >>> 0;
+    }
+    cover.style.setProperty('--cover-hue', String(hash % 360));
+
+    // Designed placeholder underneath: monogram + full title on a
+    // per-game gradient. It is what shows while art loads and what
+    // remains when Steam has no art at any size.
+    const fallback = document.createElement('span');
+    fallback.className = 'cover-fallback';
+    fallback.setAttribute('aria-hidden', 'true');
+    const monogram = document.createElement('span');
+    monogram.className = 'cover-monogram';
+    const initial = label.match(/[A-Za-z0-9]/);
+    monogram.textContent = initial ? initial[0].toUpperCase() : '?';
+    const fallbackTitle = document.createElement('span');
+    fallbackTitle.className = 'cover-fallback-title';
+    fallbackTitle.textContent = label;
+    fallback.appendChild(monogram);
+    fallback.appendChild(fallbackTitle);
+    cover.appendChild(fallback);
+
+    const chain = coverChain(url, appid, coverUrls);
+    if (chain.length) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      let index = 0;
+      img.addEventListener('load', () => {
+        cover.classList.add('has-art');
+        // Best-effort WebP thumbnail cache for next launch (offline,
+        // fast shelf/diary). Remote http(s) art only; never blocks.
+        if (/^https:\/\//.test(chain[index])) {
+          window.SPCoverCache?.put?.(chain[index]);
+        }
+      });
+      img.addEventListener('error', () => {
+        index += 1;
+        if (index < chain.length) {
+          img.src = chain[index];
+        } else {
+          img.remove();
+          cover.classList.add('no-art');
+        }
+      });
+      img.src = chain[0];
+      // Swap in the cached WebP thumbnail when we already have one.
+      if (/^https:\/\//.test(chain[0])) {
+        window.SPCoverCache?.resolve?.(chain[0]).then((cached) => {
+          if (cached && cached !== chain[0] && img.isConnected) img.src = cached;
+        }).catch(() => {});
+      }
+      cover.appendChild(img);
+    } else {
+      cover.classList.add('no-art');
+    }
+    return cover;
+  }
+
+  function isSameGame(a, b) {
+    if (!a || !b) return false;
+    const ai = Number(a.igdb_id), bi = Number(b.igdb_id);
+    if (Number.isInteger(ai) && ai > 0 && Number.isInteger(bi) && bi > 0) {
+      return ai === bi;
+    }
+    if (a.appid !== null && a.appid !== undefined &&
+        b.appid !== null && b.appid !== undefined) {
+      return String(a.appid) === String(b.appid);
+    }
+    return (a.name || '') === (b.name || '') &&
+      (a.cover_url || null) === (b.cover_url || null);
+  }
+
+  /* ---------------- Diary ---------------- */
+
+  function sortEntries() {
+    state.entries = state.entries
+      .map((entry, index) => ({ entry, index, time: (parseDate(entry.finished_at) || new Date(0)).getTime() }))
+      .sort((a, b) => (b.time - a.time) || (a.index - b.index))
+      .map((item) => item.entry);
+  }
+
+  // Clip lifecycle from the core: 'processing' while the
+  // background job adjusts the clip, 'failed' when a step failed
+  // or was interrupted (best clip kept), 'ready' otherwise.
+  // Entries saved before the field existed read as ready.
+  function entryStatus(entry) {
+    return entry && (entry.status === 'processing' || entry.status === 'failed')
+      ? entry.status
+      : 'ready';
+  }
+
+  // Custom lists are labels on entries (Letterboxd shelves-lite):
+  // typed comma-separated, stored sanitized by the core.
+  function parseListsInput(value) {
+    return String(value || '').split(',').map((x) => x.trim()).filter(Boolean);
+  }
+  function entryLists(entry) {
+    return Array.isArray(entry.lists) ? entry.lists : [];
+  }
+  function parseHoursInput(value) {
+    const text = String(value ?? '').trim();
+    if (!text) return null;
+    const hours = Number(text);
+    return Number.isFinite(hours) && hours > 0 ? hours : NaN;
+  }
+  function formatHours(hours) {
+    const h = Number(hours);
+    if (!Number.isFinite(h) || h <= 0) return '';
+    return (Number.isInteger(h) ? String(h) : h.toFixed(1)) + 'h';
+  }
+
+  function createEntryCard(entry) {
+    const name = entry.game_name || 'Untitled game';
+    const status = entryStatus(entry);
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'card' + (status !== 'ready' ? ' is-' + status : '');
+    card.setAttribute(
+      'aria-label',
+      'View ' + name + ', rated ' + formatRating(entry.rating) + ' out of 10' +
+        (status === 'processing' ? ', clip processing' : '') +
+        (status === 'failed' ? ', clip processing failed' : '')
+    );
+
+    const wrap = document.createElement('span');
+    wrap.className = 'cover-wrap';
+    wrap.appendChild(createCover(entry.cover_url || entry.screenshot_path, name, undefined, entry.appid));
+
+    const badge = document.createElement('span');
+    badge.className = 'rating-badge ' + ratingTierClass(entry.rating);
+    badge.textContent = formatRating(entry.rating);
+    wrap.appendChild(badge);
+
+    if (status !== 'ready') {
+      const chip = document.createElement('span');
+      chip.className = 'status-chip is-' + status;
+      if (status === 'processing') {
+        const spinner = document.createElement('span');
+        spinner.className = 'status-spinner';
+        spinner.setAttribute('aria-hidden', 'true');
+        chip.appendChild(spinner);
+        chip.appendChild(document.createTextNode('Processing'));
+      } else {
+        chip.textContent = 'Clip issue';
+      }
+      wrap.appendChild(chip);
+    }
+
+    if (entry.favorite) {
+      const chip = document.createElement('span');
+      chip.className = 'favorite-chip';
+      chip.textContent = 'Top 4';
+      wrap.appendChild(chip);
+    }
+    if (entry.replay) {
+      const chip = document.createElement('span');
+      chip.className = 'replay-chip';
+      chip.textContent = 'Replay';
+      wrap.appendChild(chip);
+    }
+
+    const overlay = document.createElement('span');
+    overlay.className = 'card-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    /* One score only: the notch badge (signature, works without
+       a mouse). Hover carries what the card cannot fit: full
+       title, date, hours, and the action. */
+    const overlayTitle = document.createElement('span');
+    overlayTitle.className = 'card-overlay-title';
+    overlayTitle.textContent = name;
+    const overlayMeta = document.createElement('span');
+    overlayMeta.className = 'card-overlay-meta';
+    overlayMeta.textContent = formatDate(entry.finished_at) +
+      (formatHours(entry.hours_played) ? ' · ' + formatHours(entry.hours_played) : '');
+    const overlayAction = document.createElement('span');
+    overlayAction.className = 'card-overlay-action';
+    overlayAction.textContent = status === 'processing'
+      ? 'View entry · processing'
+      : entry.clip_path ? 'View entry · clip' : entry.screenshot_path ? 'View entry · screenshot' : 'View entry';
+    overlay.appendChild(overlayTitle);
+    overlay.appendChild(overlayMeta);
+    overlay.appendChild(overlayAction);
+    wrap.appendChild(overlay);
+    card.appendChild(wrap);
+
+    const title = document.createElement('span');
+    title.className = 'card-name';
+    title.textContent = name;
+    card.appendChild(title);
+
+    const meta = document.createElement('span');
+    meta.className = 'card-meta';
+    meta.textContent = formatDate(entry.finished_at) +
+      (formatHours(entry.hours_played) ? ' · ' + formatHours(entry.hours_played) : '') +
+      (status === 'processing'
+        ? ' · processing clip…'
+        : status === 'failed'
+          ? ' · clip processing failed'
+          : entry.clip_path ? ' · clip attached' : entry.screenshot_path ? ' · screenshot' : '');
+    card.appendChild(meta);
+
+    card.addEventListener('click', () => openDetail(entry));
+    return card;
+  }
+
+  /* Diary insights (Letterboxd Year in Review + Wrapped, computed
+     locally from entries the user already logged — no new data). */
+  function diaryYears() {
+    const years = new Set();
+    state.entries.forEach((e) => {
+      const d = parseDate(e.finished_at);
+      if (d) years.add(d.getFullYear());
+    });
+    return [...years].sort((a, b) => b - a);
+  }
+
+  function yearStats(year) {
+    const entries = state.entries.filter((e) => {
+      const d = parseDate(e.finished_at);
+      return d && d.getFullYear() === year;
+    });
+    const ratings = entries.map((e) => clampRating(e.rating)).filter((r) => r !== null);
+    const months = Array(12).fill(0);
+    entries.forEach((e) => { months[parseDate(e.finished_at).getMonth()] += 1; });
+    const busiest = months.indexOf(Math.max(...months));
+    const distribution = Array(12).fill(0); // buckets 0..10 + 11
+    ratings.forEach((r) => { distribution[r >= 11 ? 11 : Math.floor(r)] += 1; });
+    const top = [...entries].sort((a, b) => b.rating - a.rating)[0] || null;
+    return {
+      year,
+      entries,
+      count: entries.length,
+      average: ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null,
+      clips: entries.filter((e) => e.clip_path).length,
+      replays: entries.filter((e) => e.replay).length,
+      hours: entries.reduce((sum, e) => sum + (Number(e.hours_played) || 0), 0),
+      hoursKnown: entries.filter((e) => Number(e.hours_played) > 0).length,
+      busiestMonth: entries.length ? busiest : null,
+      busiestCount: entries.length ? months[busiest] : 0,
+      distribution,
+      months,
+      top,
+    };
+  }
+
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function renderInsights() {
+    const years = diaryYears();
+    if (!years.length || !els.diaryInsights) {
+      if (els.diaryInsights) els.diaryInsights.hidden = true;
+      return;
+    }
+    if (!years.includes(state.insightsYear)) state.insightsYear = years[0];
+    els.insightsYear.textContent = '';
+    years.forEach((y) => {
+      const opt = document.createElement('option');
+      opt.value = String(y); opt.textContent = String(y);
+      opt.selected = y === state.insightsYear;
+      els.insightsYear.appendChild(opt);
+    });
+    const st = yearStats(state.insightsYear);
+    els.diaryInsights.hidden = false;
+    els.insightsBody.textContent = '';
+
+    const grid = document.createElement('div');
+    grid.className = 'insights-grid';
+    const stat = (value, label) => {
+      const box = document.createElement('div');
+      box.className = 'insight-stat';
+      const b = document.createElement('b'); b.textContent = value;
+      const span = document.createElement('span'); span.textContent = label;
+      box.append(b, span); grid.appendChild(box);
+    };
+    stat(String(st.count), st.count === 1 ? 'game finished' : 'games finished');
+    stat(st.average === null ? '—' : st.average.toFixed(1), 'average score');
+    stat(String(st.clips), st.clips === 1 ? 'ending clip kept' : 'ending clips kept');
+    stat(String(st.replays), st.replays === 1 ? 'replay' : 'replays');
+    if (st.hoursKnown) {
+      stat(formatHours(Math.round(st.hours * 10) / 10),
+        'hours logged (' + st.hoursKnown + ' of ' + st.count + ' entries)');
+    }
+    if (st.busiestMonth !== null) {
+      stat(MONTHS[st.busiestMonth],
+        'busiest month · ' + st.busiestCount + (st.busiestCount === 1 ? ' ending' : ' endings'));
+    }
+    els.insightsBody.appendChild(grid);
+
+    /* Endings per month as a hard line (Dan: bars were not it).
+       A line needs a series, and months are the honest one;
+       score distribution stays as mono counts under the chart.
+       SVG by hand: blueprint grid, square points, accent line,
+       flat area at low opacity, no soft gradient. */
+    const months = st.months;
+    /* Integer axis with headroom: with 2 endings in Dec the old
+       max=2 put the peak on the top gridline, its value label
+       clipped, and preserveAspectRatio="none" stretched the
+       720-wide viewBox across the full panel (~1300px), smearing
+       text and points horizontally. Headroom + true aspect
+       (CSS height auto) fixes both. */
+    const maxMonth = Math.max(...months, 1) + 1;
+    const W = 720, H = 240, PAD = { l: 36, r: 28, t: 26, b: 32 };
+    const x = (i) => PAD.l + (i * (W - PAD.l - PAD.r)) / 11;
+    const y = (n) => H - PAD.b - (n / maxMonth) * (H - PAD.t - PAD.b);
+    const pts = months.map((n, i) => [x(i), y(n)]);
+    const line = pts.map(([px, py], i) => (i ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1)).join(' ');
+    const area = line + ' L' + x(11).toFixed(1) + ' ' + (H - PAD.b) + ' L' + x(0).toFixed(1) + ' ' + (H - PAD.b) + ' Z';
+    const tickStep = maxMonth > 6 ? Math.ceil(maxMonth / 4) : 1;
+    const ticks = [];
+    for (let n = 0; n <= maxMonth; n += tickStep) ticks.push(n);
+    const gridLines = ticks.map((n) => {
+      const gy = y(n);
+      return '<line x1="' + PAD.l + '" y1="' + gy + '" x2="' + (W - PAD.r) + '" y2="' + gy + '" class="chart-grid"/>' +
+        '<text x="' + (PAD.l - 8) + '" y="' + (gy + 4) + '" class="chart-axis" text-anchor="end">' +
+        n + '</text>';
+    }).join('');
+    const chart = document.createElement('div');
+    chart.className = 'insight-chart';
+    chart.setAttribute('role', 'img');
+    chart.setAttribute('aria-label', 'Endings per month in ' + st.year + ': ' +
+      months.map((n, i) => MONTHS[i] + ' ' + n).join(', '));
+    chart.innerHTML =
+      '<p class="chart-title">Endings per month</p>' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" role="presentation" aria-hidden="true">' +
+      gridLines +
+      '<path d="' + area + '" class="chart-area"/>' +
+      '<path d="' + line + '" class="chart-line"/>' +
+      pts.map(([px, py], i) => months[i]
+        ? '<rect x="' + (px - 4) + '" y="' + (py - 4) + '" width="8" height="8" class="chart-point"/>' +
+          '<text x="' + px + '" y="' + (py - 12) + '" class="chart-value" text-anchor="middle">' + months[i] + '</text>'
+        : '').join('') +
+      MONTHS.map((m, i) => '<text x="' + x(i) + '" y="' + (H - 8) + '" class="chart-axis" text-anchor="' +
+        (i === 0 ? 'start' : i === 11 ? 'end' : 'middle') + '">' + m + '</text>').join('') +
+      '</svg>' +
+      '<p class="chart-distribution">Scores: ' +
+      st.distribution.map((n, b) => n ? (b === 11 ? '11' : b + 's') + ' ×' + n : '').filter(Boolean).join(' · ') +
+      '</p>';
+    els.insightsBody.appendChild(chart);
+
+    if (st.top) {
+      const note = document.createElement('p');
+      note.className = 'insights-note';
+      note.textContent = 'Highest rated: ' + (st.top.game_name || 'Untitled game') +
+        ' · ' + formatRating(st.top.rating) + '/10';
+      els.insightsBody.appendChild(note);
+    }
+  }
+
+  /* Shareable year card (Wrapped-style): drawn on a local canvas,
+     saved as PNG by the user. Nothing is uploaded. */
+  function downloadYearCard() {
+    const st = yearStats(state.insightsYear || new Date().getFullYear());
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080; canvas.height = 1350;
+    const ctx = canvas.getContext('2d');
+    /* Poster & Blueprint year card: outlined wordmark over a violet
+       poster year, mono annotations, barcode signature at the foot. */
+    ctx.fillStyle = '#050807'; ctx.fillRect(0, 0, 1080, 1350);
+    ctx.fillStyle = window.SPAccent.current().hex; ctx.fillRect(0, 0, 1080, 14);
+    ctx.strokeStyle = '#f4f2ec'; ctx.lineWidth = 2;
+    ctx.font = '400 92px Anton, Inter, sans-serif';
+    ctx.strokeText('SAVEPOINT', 72, 150);
+    ctx.fillStyle = window.SPAccent.current().hex;
+    ctx.font = '400 210px Anton, Inter, sans-serif';
+    ctx.fillText(String(st.year), 68, 340);
+    ctx.font = '600 34px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = '#a8b0a9';
+    ctx.fillText('MY YEAR IN ENDINGS', 72, 405);
+    const lines = [
+      [String(st.count), st.count === 1 ? 'game finished' : 'games finished'],
+      [st.average === null ? '—' : st.average.toFixed(1), 'average score'],
+      [String(st.clips), 'ending clips kept'],
+      [String(st.replays), st.replays === 1 ? 'replay' : 'replays'],
+    ];
+    if (st.hoursKnown) lines.push([formatHours(Math.round(st.hours * 10) / 10), 'hours logged']);
+    if (st.busiestMonth !== null) lines.push([MONTHS[st.busiestMonth], 'busiest month']);
+    let y = 545;
+    lines.forEach(([value, label]) => {
+      ctx.fillStyle = window.SPAccent.current().hex;
+      ctx.font = '400 84px Anton, Inter, sans-serif';
+      ctx.fillText(value, 72, y);
+      ctx.fillStyle = '#f4f2ec';
+      ctx.font = '400 40px Inter, sans-serif';
+      ctx.fillText(label, 72 + Math.max(220, ctx.measureText(value).width + 60), y - 8);
+      y += 130;
+    });
+    if (st.top) {
+      ctx.fillStyle = '#a8b0a9'; ctx.font = '400 36px Inter, sans-serif';
+      ctx.fillText('Highest rated', 72, y + 30);
+      ctx.fillStyle = '#f4f2ec'; ctx.font = '700 48px Inter, sans-serif';
+      const name = String(st.top.game_name || 'Untitled game');
+      ctx.fillText(name.length > 34 ? name.slice(0, 33) + '…' : name, 72, y + 95);
+      ctx.fillStyle = window.SPAccent.current().hex; ctx.font = '400 64px Anton, Inter, sans-serif';
+      ctx.fillText(formatRating(st.top.rating) + '/10', 72, y + 175);
+    }
+    ctx.fillStyle = '#a8b0a9';
+    ctx.font = '600 30px ui-monospace, Consolas, monospace';
+    ctx.fillText('EVERY ENDING, KEPT.', 72, 1245);
+    /* Barcode signature: flat violet bars, poster reference. */
+    ctx.fillStyle = window.SPAccent.current().hex;
+    let bx = 72;
+    [6, 2, 10, 3, 2, 14, 4, 2, 8, 3, 12, 2, 5, 9, 2, 4, 14, 3, 6, 2].forEach((w) => {
+      ctx.fillRect(bx, 1270, w, 44);
+      bx += w + 7;
+    });
+    canvas.toBlob((blob) => {
+      if (!blob) { showToast('Could not draw the year card.', 'warning'); return; }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'savepoint-' + st.year + '.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      window.SPAnalytics?.track('year_card_downloaded');
+      showToast('Year card saved as PNG — post it wherever you like.');
+    }, 'image/png');
+  }
+
+  /* Profile (Dan, 2026-12-26): Top 4 lives here, inspectable by
+     others from the feed — not as a strip inside the Diary. */
+  function renderProfile() {
+    if (!els.profileHead) return;
+    let session = null;
+    try { session = JSON.parse(localStorage.getItem('savepoint.session')); } catch { /* offline */ }
+    const count = state.entries.length;
+    const rated = state.entries.map((e) => clampRating(e.rating)).filter((r) => r !== null);
+    const average = rated.length
+      ? (rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(1) : '—';
+    const clips = state.entries.filter((e) => e.clip_path).length;
+    els.profileHead.textContent = '';
+    const avatarUrl = session?.avatar
+      ? okRemoteImage(session.avatar, ['cdn.discordapp.com']) : null;
+    if (avatarUrl) {
+      const img = document.createElement('img');
+      img.className = 'profile-avatar'; img.src = avatarUrl; img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => img.remove();
+      els.profileHead.appendChild(img);
+    }
+    const copy = document.createElement('div');
+    const name = document.createElement('h3');
+    name.className = 'profile-name';
+    name.textContent = session?.name || 'Player';
+    const meta = document.createElement('p');
+    meta.className = 'profile-meta';
+    meta.textContent = (session ? 'Signed in with Discord' : 'Not signed in — profile stays on this PC') +
+      ' · ' + count + (count === 1 ? ' ending' : ' endings') +
+      ' · ' + average + ' average · ' + clips + (clips === 1 ? ' clip' : ' clips');
+    copy.append(name, meta);
+    els.profileHead.appendChild(copy);
+    renderTopFour();
+    els.profileRecent.textContent = '';
+    state.entries.slice(0, 8).forEach((entry) =>
+      els.profileRecent.appendChild(createEntryCard(entry)));
+    els.profileEmpty.hidden = count > 0;
+    els.profileRecent.hidden = count === 0;
+  }
+
+  function renderTopFour() {
+    if (!els.topFour) return;
+    const favorites = state.entries.filter((e) => e.favorite).slice(0, 4);
+    els.topFour.hidden = false;
+    els.topFourGrid.textContent = '';
+    favorites.forEach((entry) => els.topFourGrid.appendChild(createEntryCard(entry)));
+    for (let i = favorites.length; i < 4; i += 1) {
+      const slot = document.createElement('div');
+      slot.className = 'top-four-slot';
+      slot.textContent = 'Pin a favorite';
+      els.topFourGrid.appendChild(slot);
+    }
+  }
+
+  function renderListFilters() {
+    if (!els.listFilters) return;
+    const lists = [...new Set(state.entries.flatMap(entryLists))]
+      .sort((a, b) => a.localeCompare(b));
+    if (state.listFilter && !lists.includes(state.listFilter)) state.listFilter = null;
+    els.listFilters.hidden = lists.length === 0;
+    els.listFilters.textContent = '';
+    const chip = (label, value) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'list-chip' + (state.listFilter === value ? ' is-active' : '');
+      b.textContent = label;
+      b.setAttribute('aria-pressed', String(state.listFilter === value));
+      b.addEventListener('click', () => {
+        state.listFilter = value;
+        renderDiary();
+      });
+      els.listFilters.appendChild(b);
+    };
+    chip('All endings', null);
+    lists.forEach((list) => chip(list, list));
+  }
+
+  function renderDiary() {
+    const count = state.entries.length;
+    els.diaryCount.textContent = String(count);
+
+    if (els.diaryStats) {
+      if (count) {
+        const rated = state.entries
+          .map((e) => clampRating(e.rating))
+          .filter((r) => r !== null);
+        const average = rated.length
+          ? (rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(1)
+          : '—';
+        const clips = state.entries.filter((e) => e.clip_path).length;
+        els.diaryStats.textContent =
+          count + ' finished · ' + average + ' average · ' +
+          clips + (clips === 1 ? ' ending clip' : ' ending clips');
+        els.diaryStats.hidden = false;
+      } else {
+        els.diaryStats.textContent = 'Games you finish will live here.';
+        els.diaryStats.hidden = false;
+      }
+    }
+
+    /* Settle the loading/empty/grid visibility before the
+       decorative sections, and isolate those: a throw in
+       insights/filters/profile must never strand the diary on
+       "Loading your diary…" (2026-12-26). */
+    const visible = state.listFilter
+      ? state.entries.filter((e) => entryLists(e).includes(state.listFilter))
+      : state.entries;
+    els.diaryLoading.hidden = !state.loadingEntries;
+    els.diaryEmpty.hidden = state.loadingEntries || count > 0;
+    els.diaryGrid.hidden = state.loadingEntries || visible.length === 0;
+    try { renderInsights(); } catch (err) { console.error('[savepoint] insights', err); }
+    try { renderListFilters(); } catch (err) { console.error('[savepoint] list filters', err); }
+    if (state.view === 'profile') {
+      try { renderProfile(); } catch (err) { console.error('[savepoint] profile', err); }
+    }
+
+    els.diaryGrid.textContent = '';
+    visible.forEach((entry) => els.diaryGrid.appendChild(createEntryCard(entry)));
+  }
+
+  /* ---------------- Shelf (want / playing / abandoned) ---------------- */
+
+  // Same identity rule as the core: IGDB id when both sides have
+  // one, else appid, otherwise the normalized title.
+  const igdbIdOf = (g) => {
+    const id = Number(g?.igdb_id);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  };
+  function sameGameIdentity(a, b) {
+    const ai = igdbIdOf(a), bi = igdbIdOf(b);
+    if (ai !== null && bi !== null) return ai === bi;
+    if (a?.appid !== null && a?.appid !== undefined &&
+        b?.appid !== null && b?.appid !== undefined) {
+      return String(a.appid) === String(b.appid);
+    }
+    return (a?.name || a?.game_name || '').trim().toLowerCase() ===
+      (b?.name || b?.game_name || '').trim().toLowerCase();
+  }
+  function wishlistItemFor(game) {
+    if (!game) return null;
+    return state.wishlist.find((item) => sameGameIdentity(item, game)) || null;
+  }
+
+  function inDiary(game) {
+    if (!game) return false;
+    if (game.in_diary) return true;
+    return state.entries.some((entry) => sameGameIdentity(entry, game));
+  }
+
+  function renderWishlistSurfaces() {
+    renderWishlist();
+    renderLibrary();
+    renderDiscover();
+  }
+
+  // Add/remove from a Library or Discover card. Already-logged
+  // games are refused here with a toast (the shell refuses too):
+  // the list is for endings still ahead.
+  async function toggleWishlist(game) {
+    const name = game.name || game.game_name || 'Untitled game';
+    const key = String(game.igdb_id ?? game.appid ?? name);
+    if (state.wishlistBusy.has(key)) return;
+    const existing = wishlistItemFor(game);
+    if (!existing && inDiary(game)) {
+      showToast('“' + name + '” is already in your diary — it does not need a spot on the shelf.', 'warning');
+      return;
+    }
+    state.wishlistBusy.add(key);
+    try {
+      if (existing) {
+        await invoke('remove_from_wishlist', { id: existing.id });
+        state.wishlist = state.wishlist.filter((item) => item.id !== existing.id);
+        window.SPAnalytics?.track('want_removed');
+        showToast('Removed “' + name + '” from your shelf.');
+      } else {
+        const added = await invoke('add_to_wishlist', {
+          entry: {
+            game_name: name,
+            appid: game.appid === undefined ? null : game.appid,
+            cover_url: game.cover_url || null,
+            platform: game.platform || null,
+            igdb_id: igdbIdOf(game),
+          },
+        });
+        if (added && added.entry && !wishlistItemFor(added.entry)) {
+          state.wishlist.unshift(added.entry);
+        }
+        if (added && (added.created || added.revived)) window.SPAnalytics?.track('want_added');
+        showToast(added && (added.created || added.revived)
+          ? '“' + name + '” is on your shelf.'
+          : '“' + name + '” is already on your shelf.');
+      }
+    } catch (err) {
+      showToast(errorMessage(err), 'warning');
+    } finally {
+      state.wishlistBusy.delete(key);
+      renderWishlistSurfaces();
+    }
+  }
+
+  // The "+ Want" pill on Library/Discover cards. It sits beside
+  // the card button (never nested inside it) and stays visible
+  // once the game is listed; before that it reveals on hover or
+  // keyboard focus, like the card overlay.
+  function createWishlistToggle(game) {
+    const name = game.name || game.game_name || 'Untitled game';
+    const listed = Boolean(wishlistItemFor(game)) || Boolean(game.in_wishlist);
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'wishlist-toggle' + (listed ? ' is-listed' : '');
+    toggle.textContent = listed ? '✓ Want' : '+ Want';
+    toggle.setAttribute('aria-pressed', String(listed));
+    toggle.setAttribute('aria-label', listed
+      ? 'Remove ' + name + ' from Want to play'
+      : 'Add ' + name + ' to Want to play');
+    toggle.title = listed ? 'On your want-to-play shelf' : 'Want to play this someday';
+    toggle.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleWishlist(game);
+    });
+    return toggle;
+  }
+
+  function wrapCardWithToggle(card, game) {
+    const shell = document.createElement('div');
+    shell.className = 'card-shell';
+    shell.appendChild(card);
+    shell.appendChild(createWishlistToggle(game));
+    return shell;
+  }
+
+  function createWishlistCard(item) {
+    const name = item.game_name || 'Untitled game';
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'card';
+    card.setAttribute('aria-label', 'Log ' + name + ' as finished');
+
+    const wrap = document.createElement('span');
+    wrap.className = 'cover-wrap';
+    wrap.appendChild(createCover(item.cover_url, name, undefined, item.appid));
+
+    const shelfStatus = ['playing', 'abandoned'].includes(item.shelf_status)
+      ? item.shelf_status : 'want';
+    const statusChip = document.createElement('span');
+    statusChip.className = 'shelf-status-chip is-' + shelfStatus;
+    statusChip.textContent = shelfStatus === 'playing' ? 'Playing'
+      : shelfStatus === 'abandoned' ? 'Abandoned' : 'Want';
+    wrap.appendChild(statusChip);
+
+    const overlay = document.createElement('span');
+    overlay.className = 'card-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    const overlayAction = document.createElement('span');
+    overlayAction.className = 'card-overlay-action is-cta';
+    overlayAction.textContent = '+ Log as finished';
+    overlay.appendChild(overlayAction);
+    wrap.appendChild(overlay);
+    card.appendChild(wrap);
+
+    const title = document.createElement('span');
+    title.className = 'card-name';
+    title.textContent = name;
+    card.appendChild(title);
+
+    const meta = document.createElement('span');
+    meta.className = 'card-meta';
+    meta.textContent = (shelfStatus === 'playing' ? 'Playing now'
+      : shelfStatus === 'abandoned' ? 'Abandoned' : 'Want to play') +
+      ' · added ' + formatDate(item.added_at);
+    card.appendChild(meta);
+
+    card.addEventListener('click', () => {
+      openLog({
+        game: {
+          name,
+          appid: item.appid === undefined ? null : item.appid,
+          cover_url: item.cover_url || null,
+          platform: item.platform || null,
+          igdb_id: igdbIdOf(item),
+          source: 'wishlist',
+        },
+        subtitle: 'You wanted to play ' + name + '. Score the ending — saving moves it to your diary.',
+      });
+    });
+
+    const shell = document.createElement('div');
+    shell.className = 'card-shell';
+    shell.appendChild(card);
+
+    const actions = document.createElement('div');
+    actions.className = 'shelf-actions';
+    [['want', 'Want'], ['playing', 'Playing'], ['abandoned', 'Abandoned']]
+      .forEach(([status, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'shelf-action' + (status === shelfStatus ? ' is-current' : '');
+        b.textContent = label;
+        b.setAttribute('aria-pressed', String(status === shelfStatus));
+        b.setAttribute('aria-label', 'Mark ' + name + ' as ' + label);
+        b.addEventListener('click', () => setShelfStatus(item, status));
+        actions.appendChild(b);
+      });
+    shell.appendChild(actions);
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'wishlist-remove';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove ' + name + ' from shelf');
+    remove.title = 'Remove from shelf';
+    remove.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleWishlist({ name, appid: item.appid, cover_url: item.cover_url });
+    });
+    shell.appendChild(remove);
+    return shell;
+  }
+
+  async function setShelfStatus(item, status) {
+    const current = ['playing', 'abandoned'].includes(item.shelf_status)
+      ? item.shelf_status : 'want';
+    if (status === current) return;
+    try {
+      const saved = await invoke('set_wishlist_status', { id: item.id, status });
+      const index = state.wishlist.findIndex((x) => x.id === item.id);
+      if (index >= 0 && saved) state.wishlist[index] = saved;
+      window.SPAnalytics?.track('shelf_status_changed', { status });
+      showToast('“' + (item.game_name || 'Game') + '” → ' +
+        (status === 'playing' ? 'Playing' : status === 'abandoned' ? 'Abandoned' : 'Want') + '.');
+    } catch (err) {
+      showToast(errorMessage(err), 'warning');
+    } finally {
+      renderWishlist();
+    }
+  }
+
+  function renderWishlist() {
+    const count = state.wishlist.length;
+    els.wishlistCount.textContent = String(count);
+    const playing = state.wishlist.filter((x) => x.shelf_status === 'playing').length;
+    els.wishlistSubtitle.textContent = count
+      ? count + (count === 1 ? ' game' : ' games') + ' on the shelf' +
+        (playing ? ' · ' + playing + ' being played now' : '') +
+        '. Click a cover when you beat it.'
+      : 'Games waiting for their ending.';
+    if (els.shelfFilters) {
+      els.shelfFilters.querySelectorAll('[data-shelf]').forEach((b) => {
+        const active = b.dataset.shelf === state.shelfFilter;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+    }
+    const visible = state.shelfFilter === 'all'
+      ? state.wishlist
+      : state.wishlist.filter((x) =>
+          (['playing', 'abandoned'].includes(x.shelf_status) ? x.shelf_status : 'want')
+            === state.shelfFilter);
+    els.wishlistLoading.hidden = !state.loadingWishlist;
+    els.wishlistEmpty.hidden = state.loadingWishlist || count > 0;
+    els.wishlistGrid.hidden = state.loadingWishlist || visible.length === 0;
+    els.wishlistGrid.textContent = '';
+    visible.forEach((item, index) => {
+      const card = createWishlistCard(item);
+      card.style.setProperty('--i', String(Math.min(index, 18)));
+      els.wishlistGrid.appendChild(card);
+    });
+  }
+
+  async function loadWishlist() {
+    state.loadingWishlist = true;
+    renderWishlist();
+    try {
+      const data = await invoke('list_wishlist');
+      state.wishlist = Array.isArray(data) ? data : [];
+      return null;
+    } catch (err) {
+      state.wishlist = [];
+      return 'want-to-play list (' + errorMessage(err) + ')';
+    } finally {
+      state.loadingWishlist = false;
+      // The pill on Library/Discover cards is the want indicator,
+      // and those grids may have rendered before this list landed.
+      renderWishlistSurfaces();
+    }
+  }
+
+  /* ---------------- Library ---------------- */
+
+  function createLibraryCard(game) {
+    const name = game.name || 'Untitled game';
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'card';
+    card.setAttribute('aria-label', 'Log ' + name + ' as finished');
+    if (game.install_dir) card.title = game.install_dir;
+
+    const wrap = document.createElement('span');
+    wrap.className = 'cover-wrap';
+    wrap.appendChild(createCover(game.cover_url, name, undefined, game.appid, game.cover_urls));
+
+    const badges = document.createElement('span');
+    badges.className = 'card-badges';
+    if (inDiary(game)) {
+      const badge = document.createElement('span');
+      badge.className = 'card-badge is-logged';
+      badge.textContent = 'In diary';
+      badges.appendChild(badge);
+    }
+    // No "Want to play" badge: the ✓ Want pill in the opposite
+    // corner is the single indicator (and the control). A second
+    // label only crowded the top of the cover.
+    if (badges.childNodes.length) wrap.appendChild(badges);
+
+    const overlay = document.createElement('span');
+    overlay.className = 'card-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    const overlayAction = document.createElement('span');
+    overlayAction.className = 'card-overlay-action is-cta';
+    overlayAction.textContent = '+ Log as finished';
+    overlay.appendChild(overlayAction);
+    wrap.appendChild(overlay);
+    card.appendChild(wrap);
+
+    const title = document.createElement('span');
+    title.className = 'card-name';
+    title.textContent = name;
+    card.appendChild(title);
+
+    const meta = document.createElement('span');
+    meta.className = 'card-meta';
+    meta.textContent = 'Steam library';
+    card.appendChild(meta);
+
+    card.addEventListener('click', () => {
+      openLog({ game, subtitle: 'Logging ' + name + ' from your library.' });
+    });
+    return wrapCardWithToggle(card, game);
+  }
+
+  function filteredGames(query) {
+    const needle = (query || '').trim().toLowerCase();
+    if (!needle) return state.games.slice();
+    return state.games.filter((game) => {
+      const name = (game.name || '').toLowerCase();
+      const appid = game.appid === null || game.appid === undefined ? '' : String(game.appid);
+      return name.includes(needle) || appid.includes(needle);
+    });
+  }
+
+  function renderLibrary() {
+    const total = state.games.length;
+    const games = filteredGames(els.librarySearch.value);
+    els.libraryCount.textContent = String(total);
+    els.librarySubtitle.textContent = total
+      ? total + ' installed ' + (total === 1 ? 'game' : 'games') +
+        ' detected. Click a cover to log it.'
+      : 'Installed Steam games detected on this PC.';
+
+    els.libraryLoading.hidden = !state.loadingGames;
+    els.libraryGrid.hidden = state.loadingGames || games.length === 0;
+    els.libraryEmpty.hidden = state.loadingGames || games.length > 0;
+
+    if (total === 0) {
+      els.libraryEmptyTitle.textContent = 'Steam library not found';
+      els.libraryEmptyText.textContent = isTauri
+        ? 'No installed Steam games were detected. You can still log a finished game by entering its title manually.'
+        : 'Open the Savepoint desktop app so it can look for your Steam library. You can still preview the log form here.';
+      els.libraryEmptyLog.hidden = false;
+    } else if (games.length === 0) {
+      els.libraryEmptyTitle.textContent = 'No games match your search';
+      els.libraryEmptyText.textContent = 'Try a different title, or clear the search to see your whole library.';
+      els.libraryEmptyLog.hidden = true;
+    }
+
+    els.libraryGrid.textContent = '';
+    games.forEach((game) => els.libraryGrid.appendChild(createLibraryCard(game)));
+  }
+
+  /* ---------------- Discover (Steam popular + catalog search) ---------------- */
+
+  function createDiscoverCard(game, metaText) {
+    const name = game.name || 'Untitled game';
+    // Backend annotates installed/in_diary; recompute from local state too
+    // so badges stay right after logging without re-searching.
+    const installed = Boolean(game.installed) ||
+      state.games.some((g) => String(g.appid) === String(game.appid));
+    const logged = Boolean(game.in_diary) ||
+      state.entries.some((e) => e.appid !== null && e.appid !== undefined &&
+        String(e.appid) === String(game.appid));
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'card';
+    card.setAttribute('aria-label', 'Log ' + name + ' as finished');
+
+    const wrap = document.createElement('span');
+    wrap.className = 'cover-wrap';
+    wrap.appendChild(createCover(game.cover_url, name, undefined, game.appid, game.cover_urls));
+
+    // Want-to-play state lives only on the ✓ Want pill (top right);
+    // badges here are for diary/installed, so nothing overlaps it.
+    if (installed || logged) {
+      const badges = document.createElement('span');
+      badges.className = 'card-badges';
+      if (logged) {
+        const badge = document.createElement('span');
+        badge.className = 'card-badge is-logged';
+        badge.textContent = 'In diary';
+        badges.appendChild(badge);
+      }
+      if (installed) {
+        const badge = document.createElement('span');
+        badge.className = 'card-badge';
+        badge.textContent = 'Installed';
+        badges.appendChild(badge);
+      }
+      wrap.appendChild(badges);
+    }
+
+    const overlay = document.createElement('span');
+    overlay.className = 'card-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    const overlayAction = document.createElement('span');
+    overlayAction.className = 'card-overlay-action is-cta';
+    overlayAction.textContent = logged ? '+ Log again' : '+ Log as finished';
+    overlay.appendChild(overlayAction);
+    wrap.appendChild(overlay);
+    card.appendChild(wrap);
+
+    const title = document.createElement('span');
+    title.className = 'card-name';
+    title.textContent = name;
+    card.appendChild(title);
+
+    const meta = document.createElement('span');
+    meta.className = 'card-meta';
+    meta.textContent = metaText || 'Steam catalog';
+    card.appendChild(meta);
+
+    card.addEventListener('click', () => {
+      openLog({
+        game: {
+          name,
+          appid: game.appid === undefined ? null : game.appid,
+          cover_url: game.cover_url || null,
+          source: 'catalog',
+        },
+        subtitle: 'Logging ' + name + ' from the Steam catalog.',
+      });
+    });
+    return wrapCardWithToggle(card, game);
+  }
+
+  // Two modes, one grid: no query (or under 2 chars) shows the
+  // popular-now list; a real query shows search results. Clearing the
+  // search falls back to popular, which stays loaded for the session.
+  function renderDiscover() {
+    const d = state.discover;
+    const hasQuery = d.query.trim().length >= 2;
+    const games = hasQuery ? d.results : d.popular;
+    const loading = hasQuery ? d.loading : d.popularLoading;
+    const error = hasQuery ? d.error : d.popularError;
+
+    if (hasQuery) {
+      els.discoverSubtitle.textContent = loading
+        ? 'Searching Steam for “' + d.query.trim() + '”…'
+        : d.searched && !error
+          ? d.results.length + (d.results.length === 1 ? ' result' : ' results') +
+            ' for “' + d.query.trim() + '”. Click a cover to log it.'
+          : 'Search any game on Steam and log it — installed or not.';
+    } else if (d.popularLoaded) {
+      els.discoverSubtitle.textContent = d.popularStale
+        ? 'Popular now — showing the cached list; Steam could not be ' +
+          'reached to refresh it. Click a cover to log it.'
+        : 'Popular now on Steam — click a cover to log it, or search ' +
+          'for any game.';
+    } else if (loading) {
+      els.discoverSubtitle.textContent = 'Loading what is popular on Steam…';
+    } else if (error) {
+      els.discoverSubtitle.textContent =
+        'Popular now could not be loaded. You can retry, or search above.';
+    } else {
+      els.discoverSubtitle.textContent =
+        'Search any game on Steam and log it — installed or not.';
+    }
+
+    els.discoverLoading.textContent = hasQuery
+      ? 'Searching Steam…'
+      : 'Loading popular games…';
+    // The hint is only the pre-first-open placeholder; once popular
+    // loading starts, loading/grid/empty states own the tab.
+    els.discoverHint.hidden =
+      hasQuery || loading || d.popularLoaded || Boolean(error);
+    els.discoverLoading.hidden = !loading;
+    els.discoverGrid.hidden = loading || games.length === 0;
+    const showEmpty = !loading && games.length === 0 &&
+      (hasQuery ? Boolean(error) || d.searched : Boolean(error) || d.popularLoaded);
+    els.discoverEmpty.hidden = !showEmpty;
+
+    if (showEmpty) {
+      if (hasQuery && error) {
+        els.discoverEmptyTitle.textContent = 'Search unavailable';
+        els.discoverEmptyText.textContent = error +
+          ' Your diary and library keep working offline.';
+        els.discoverRetry.hidden = false;
+      } else if (hasQuery) {
+        els.discoverEmptyTitle.textContent = 'No games found';
+        els.discoverEmptyText.textContent =
+          'Steam has no match for “' + d.query.trim() +
+          '”. Try a shorter title, or log it manually from the Diary tab.';
+        els.discoverRetry.hidden = true;
+      } else if (error) {
+        els.discoverEmptyTitle.textContent = 'Popular games unavailable';
+        els.discoverEmptyText.textContent = error +
+          ' Your diary and library keep working offline.';
+        els.discoverRetry.hidden = false;
+      } else {
+        els.discoverEmptyTitle.textContent = 'No popular games right now';
+        els.discoverEmptyText.textContent =
+          'Steam returned an empty popular list. Try again in a ' +
+          'moment, or search for a game above.';
+        els.discoverRetry.hidden = false;
+      }
+    }
+
+    els.discoverGrid.textContent = '';
+    games.forEach((game) => els.discoverGrid.appendChild(
+      createDiscoverCard(game, hasQuery ? 'Steam catalog' : 'Popular on Steam')
+    ));
+  }
+
+  // Lazy, once per session: the first Discover opening (or the first
+  // return to an empty search) fetches popular; later openings and
+  // search clears reuse the loaded list with no new call. A failed
+  // load stays unloaded, so retry / reopening tries again.
+  async function loadDiscoverPopular() {
+    const d = state.discover;
+    if (d.popularLoaded || d.popularLoading) return;
+    d.popularLoading = true;
+    d.popularError = null;
+    renderDiscover();
+    try {
+      const data = await fetchStorePage('', d.page || 0);
+      const games = Array.isArray(data)
+        ? data
+        : (data && Array.isArray(data.games) ? data.games : []);
+      d.popular = games;
+      d.popularStale = Boolean(data && !Array.isArray(data) && data.stale);
+      d.popularLoaded = games.length > 0;
+      if (!d.popularLoaded) {
+        d.popularError = 'Steam returned no popular games right now.';
+      }
+    } catch (err) {
+      d.popularError = isTauri
+        ? errorMessage(err)
+        : 'Popular games load in the desktop app.';
+    } finally {
+      d.popularLoading = false;
+      renderDiscover();
+    }
+  }
+
+  /* 40 per page, cached for 30 minutes so going back is instant. */
+  const storePages = new Map();
+  async function fetchStorePage(term, page) {
+    const key = term + '|' + page;
+    let hit = storePages.get(key);
+    if (!hit || Date.now() - hit.at > 30 * 60000) {
+      const data = await invoke('store_page', { term, page });
+      hit = { at: Date.now(), games: data.games, hasMore: data.has_more };
+      storePages.set(key, hit);
+    }
+    state.discover.hasMore = hit.hasMore;
+    return hit;
+  }
+
+  function goToStorePage(step) {
+    const d = state.discover;
+    d.page = Math.max(0, (d.page || 0) + step);
+    d.popularLoaded = false;
+    retryDiscover();
+    document.getElementById('discoverView')?.scrollIntoView({ behavior: 'smooth' });
+  }
+  const pager = document.createElement('nav');
+  pager.className = 'pager';
+  pager.innerHTML = '<button class="btn btn-ghost" type="button">Previous</button><span></span>' +
+    '<button class="btn btn-ghost" type="button">Next</button>';
+  els.discoverSearch.ownerDocument.getElementById('discoverGrid').after(pager);
+  const [prev, next] = pager.querySelectorAll('button');
+  prev.onclick = () => goToStorePage(-1);
+  next.onclick = () => goToStorePage(1);
+  function updatePager() {
+    const d = state.discover;
+    const page = d.page || 0;
+    const busy = d.loading || d.popularLoading;
+    pager.hidden = !page && !d.hasMore;
+    pager.querySelector('span').textContent = 'Page ' + (page + 1);
+    prev.disabled = busy || !page;
+    next.disabled = busy || !d.hasMore;
+  }
+  new MutationObserver(updatePager).observe(document.getElementById('discoverGrid'),
+    { childList: true, attributes: true });
+
+  async function runDiscoverSearch() {
+    const d = state.discover;
+    const query = els.discoverSearch.value.trim();
+    d.query = query;
+    if (query.length < 2) {
+      d.seq++; // an in-flight search must not overwrite popular
+      d.results = [];
+      d.loading = false;
+      d.error = null;
+      d.searched = false;
+      renderDiscover();
+      loadDiscoverPopular();
+      return;
+    }
+    const seq = ++d.seq;
+    d.loading = true;
+    d.error = null;
+    renderDiscover();
+    try {
+      const data = await fetchStorePage(query, d.page || 0);
+      if (seq !== d.seq) return; // a newer search superseded this one
+      d.results = data.games;
+      d.searched = true;
+      window.SPAnalytics?.track('discover_search', { result_bucket: data.games.length === 0 ? '0' : data.games.length < 10 ? '1-9' : '10+' });
+    } catch (err) {
+      if (seq !== d.seq) return;
+      d.results = [];
+      d.searched = true;
+      d.error = isTauri
+        ? errorMessage(err)
+        : 'Catalog search runs in the desktop app.';
+    } finally {
+      if (seq === d.seq) {
+        d.loading = false;
+        renderDiscover();
+      }
+    }
+  }
+
+  function queueDiscoverSearch() {
+    const d = state.discover;
+    d.page = 0;
+    d.popularLoaded = false;
+    window.clearTimeout(d.timer);
+    if (els.discoverSearch.value.trim().length < 2) {
+      // Cleared (or nearly): back to popular immediately, no debounce
+      // wait and no new call if popular is already loaded.
+      runDiscoverSearch();
+      return;
+    }
+    // Debounce: one request per pause in typing, not per keystroke —
+    // kind to Steam's rate limit and to the UI.
+    d.timer = window.setTimeout(runDiscoverSearch, 350);
+  }
+
+  function retryDiscover() {
+    if (els.discoverSearch.value.trim().length >= 2) {
+      runDiscoverSearch();
+    } else {
+      loadDiscoverPopular();
+    }
+  }
+
+  /* ---------------- Capture ---------------- */
+
+  function updateCaptureUI() {
+    const running = state.capture.running;
+    els.captureDot.className = 'capture-dot ' + (
+      running ? 'is-running' : state.captureKnown ? 'is-stopped' : 'is-unknown'
+    );
+    els.captureTitle.textContent = running
+      ? 'Capture running'
+      : state.captureKnown
+        ? 'Capture stopped'
+        : 'Capture unavailable';
+    els.captureMessage.textContent = state.capture.message || (
+      running
+        ? 'Buffering — the last ~' + bufferLabel() + ' can be saved as a clip.'
+        : state.captureKnown
+          ? 'Start the buffer before you finish a game.'
+          : isTauri
+            ? 'Could not read capture status.'
+            : 'Capture runs in the desktop app.'
+    );
+    els.captureMessage.title = els.captureMessage.textContent;
+
+    els.captureToggle.disabled = !isTauri || state.captureLoading || state.captureBusy;
+    els.captureToggle.textContent = state.captureBusy
+      ? 'Working…'
+      : state.captureLoading
+        ? 'Checking…'
+        : running
+          ? 'Stop capture'
+          : 'Start capture';
+    els.captureToggle.setAttribute('aria-pressed', String(running));
+  }
+
+  async function loadCapture() {
+    state.captureLoading = true;
+    updateCaptureUI();
+    try {
+      const data = await invoke('capture_status');
+      if (data && typeof data === 'object') {
+        state.capture = {
+          running: Boolean(data.running),
+          message: typeof data.message === 'string' ? data.message : '',
+        };
+        state.captureKnown = true;
+      }
+      return null;
+    } catch (err) {
+      state.captureKnown = false;
+      state.capture = { running: false, message: 'Could not read capture status.' };
+      return 'capture status (' + errorMessage(err) + ')';
+    } finally {
+      state.captureLoading = false;
+      updateCaptureUI();
+    }
+  }
+
+  async function toggleCapture() {
+    if (!isTauri || state.captureBusy) return;
+    const command = state.capture.running ? 'stop_capture' : 'start_capture';
+    state.captureBusy = true;
+    updateCaptureUI();
+    try {
+      const data = await invoke(command);
+      if (data && typeof data === 'object' && 'running' in data) {
+        state.capture = {
+          running: Boolean(data.running),
+          message: typeof data.message === 'string' ? data.message : '',
+        };
+        state.captureKnown = true;
+      } else {
+        const loadError = await loadCapture();
+        if (loadError) showError('Capture changed, but its status could not be refreshed: ' + loadError);
+      }
+      window.SPAnalytics?.track('capture_toggled', { running: state.capture.running });
+      showToast(
+        state.capture.message ||
+          (state.capture.running ? 'Capture started.' : 'Capture stopped.')
+      );
+    } catch (err) {
+      showToast(
+        'Could not ' + (command === 'start_capture' ? 'start' : 'stop') +
+          ' capture: ' + errorMessage(err),
+        'error'
+      );
+      state.captureKnown = false;
+      state.capture = { running: state.capture.running, message: 'Capture status unknown.' };
+    } finally {
+      state.captureBusy = false;
+      updateCaptureUI();
+    }
+  }
+
+  /* ---------------- Start with Windows ----------------
+     The autostart plugin's registration is the source of truth; this
+     checkbox and the tray check item both mirror it, and Rust emits
+     savepoint://autostart-changed when either side flips it. */
+
+  function updateAutostartUI() {
+    els.autostartToggle.checked = state.autostart.enabled;
+    els.autostartToggle.disabled =
+      !isTauri || !state.autostart.known || state.autostart.busy;
+  }
+
+  async function loadAutostart() {
+    if (!isTauri) {
+      updateAutostartUI();
+      return;
+    }
+    try {
+      state.autostart.enabled = Boolean(await invoke('get_autostart'));
+      state.autostart.known = true;
+    } catch (err) {
+      state.autostart.known = false;
+    }
+    updateAutostartUI();
+  }
+
+  async function toggleAutostart() {
+    if (!isTauri || state.autostart.busy) return;
+    const want = els.autostartToggle.checked;
+    state.autostart.busy = true;
+    updateAutostartUI();
+    try {
+      // Trust the state Rust reports back, not the requested one.
+      state.autostart.enabled = Boolean(
+        await invoke('set_autostart', { enabled: want })
+      );
+      state.autostart.known = true;
+      showToast(
+        state.autostart.enabled
+          ? 'Savepoint will start with Windows, minimized to the tray.'
+          : 'Savepoint will no longer start with Windows.'
+      );
+    } catch (err) {
+      showToast('Could not change autostart: ' + errorMessage(err), 'error');
+    } finally {
+      state.autostart.busy = false;
+      updateAutostartUI();
+    }
+  }
+
+  /* ---------------- Settings ----------------
+     Rust owns the persisted settings; this view mirrors them. Every
+     change saves immediately via set_settings, and the
+     savepoint://settings-changed event (also fired by our own save)
+     keeps this window and the toast in sync. */
+
+  const MODAL_POSITIONS = ['center', 'left-middle', 'bottom-right'];
+
+  function normalizeSettings(data) {
+    const raw = data && typeof data === 'object'
+      ? (data.settings && typeof data.settings === 'object' ? data.settings : data)
+      : {};
+    const duration = Math.round(Number(raw.watermark_duration_secs));
+    const buffer = Math.round(Number(raw.buffer_minutes));
+    return {
+      modal_position: MODAL_POSITIONS.includes(raw.modal_position)
+        ? raw.modal_position
+        : 'center',
+      watermark_enabled: Boolean(raw.watermark_enabled),
+      watermark_duration_secs: Number.isFinite(duration)
+        ? Math.min(15, Math.max(2, duration))
+        : 5,
+      clips_dir: typeof raw.clips_dir === 'string' && raw.clips_dir.trim()
+        ? raw.clips_dir.trim()
+        : null,
+      audio_tracks: {
+        game: !raw.audio_tracks || raw.audio_tracks.game !== false,
+        discord: !raw.audio_tracks || raw.audio_tracks.discord !== false,
+        mic: !raw.audio_tracks || raw.audio_tracks.mic !== false,
+      },
+      game_audio_mode: raw.game_audio_mode === 'system' ? 'system' : 'isolated',
+      card_author: typeof raw.card_author === 'string' && raw.card_author.trim()
+        ? raw.card_author.trim()
+        : 'Player',
+      buffer_minutes: Number.isFinite(buffer)
+        ? Math.min(30, Math.max(1, buffer))
+        : 5,
+      accent_color: window.SPAccent.ids.includes(raw.accent_color)
+        ? raw.accent_color
+        : window.SPAccent.defaultId,
+      share_audience: ['community', 'friends', 'offline'].includes(raw.share_audience)
+        ? raw.share_audience
+        : 'friends',
+      share_audience_asked: Boolean(raw.share_audience_asked),
+    };
+  }
+
+  function setSettingsStatus(text, kind) {
+    els.settingsStatus.textContent = text || '';
+    els.settingsStatus.className =
+      'settings-status' + (kind ? ' is-' + kind : '');
+  }
+
+  function renderSettings() {
+    const editable = isTauri && state.settingsKnown;
+    window.SPAccent.apply(state.settings.accent_color);
+    els.accentOptions.querySelectorAll('input[name="accentColor"]')
+      .forEach((input) => {
+        input.checked = input.value === state.settings.accent_color;
+        input.disabled = !editable;
+      });
+    els.shareAudienceInputs.forEach((input) => {
+      input.checked = input.value === state.settings.share_audience;
+      input.disabled = !editable;
+    });
+    els.modalPositionInputs.forEach((input) => {
+      input.checked = input.value === state.settings.modal_position;
+      input.disabled = !editable;
+    });
+    els.watermarkToggle.checked = state.settings.watermark_enabled;
+    els.watermarkToggle.disabled = !editable;
+    els.watermarkDuration.value = String(state.settings.watermark_duration_secs);
+    els.watermarkDuration.disabled = !editable;
+    if (document.activeElement !== els.cardAuthor) {
+      els.cardAuthor.value = state.settings.card_author;
+    }
+    els.cardAuthor.disabled = !editable;
+    if (document.activeElement !== els.bufferMinutes) {
+      els.bufferMinutes.value = String(state.settings.buffer_minutes);
+    }
+    els.bufferMinutes.disabled = !editable;
+    renderBufferEstimate(state.settings.buffer_minutes);
+    els.bufferMinutesText.textContent = bufferLabel();
+    els.trackGameToggle.checked = state.settings.audio_tracks.game;
+    els.trackDiscordToggle.checked = state.settings.audio_tracks.discord;
+    els.trackMicToggle.checked = state.settings.audio_tracks.mic;
+    [els.trackGameToggle, els.trackDiscordToggle, els.trackMicToggle]
+      .forEach((input) => { input.disabled = !editable; });
+    els.gameAudioModeInputs.forEach((input) => {
+      input.checked = input.value === state.settings.game_audio_mode;
+      input.disabled = !editable;
+    });
+    // Show the resolved folder; do not clobber text being typed.
+    if (document.activeElement !== els.clipsDirInput) {
+      els.clipsDirInput.value =
+        state.settings.clips_dir || state.resolvedClipsDir || '';
+    }
+    els.clipsDirInput.disabled = !editable;
+    els.clipsDirBrowse.disabled = !editable;
+    els.clipsDirDefault.disabled = !editable || !state.settings.clips_dir;
+    els.settingsNote.hidden = isTauri;
+    // Buffer length shows up in the capture panel and the log
+    // form's clip copy too; keep every surface in step.
+    updateCaptureUI();
+    updateClipUI();
+  }
+
+  function renderBufferEstimate(minutes) {
+    const value = Math.round(Number(minutes));
+    if (!Number.isFinite(value)) return;
+    const clamped = Math.min(30, Math.max(1, value));
+    const estimate = bufferDiskEstimate(clamped);
+    els.bufferEstimate.textContent =
+      'About ' + estimate.typical + ' of disk for a typical 1080p60 ' +
+      'buffer, up to about ' + estimate.max + ' at the encoder ' +
+      'bitrate cap. The ring buffer holds roughly that much on ' +
+      'disk while capture runs.';
+  }
+
+  async function loadSettings() {
+    if (!isTauri) {
+      renderSettings();
+      return;
+    }
+    try {
+      state.settings = normalizeSettings(await invoke('get_settings'));
+      state.resolvedClipsDir = String(await invoke('get_clips_dir') || '');
+      state.settingsKnown = true;
+      setSettingsStatus('');
+    } catch (err) {
+      state.settingsKnown = false;
+      setSettingsStatus('Could not load settings: ' + errorMessage(err), 'error');
+    }
+    renderSettings();
+  }
+
+  async function saveSettings(next) {
+    if (!isTauri || !state.settingsKnown) return;
+    const previous = state.settings;
+    const seq = ++state.settingsSeq;
+    state.settings = normalizeSettings(next);
+    renderSettings();
+    setSettingsStatus('Saving…');
+    try {
+      const saved = await invoke('set_settings', { settings: state.settings });
+      if (seq !== state.settingsSeq) return; // a newer change superseded this one
+      const changed = Object.keys(state.settings).filter((k) =>
+        JSON.stringify(state.settings[k]) !== JSON.stringify(previous[k]));
+      state.settings = normalizeSettings(saved);
+      changed.forEach((k) => window.SPAnalytics?.track('settings_changed', { setting: k }));
+      try {
+        state.resolvedClipsDir = String(await invoke('get_clips_dir') || '');
+      } catch (ignored) { /* display refresh only */ }
+      renderSettings();
+      setSettingsStatus('Saved', 'saved');
+    } catch (err) {
+      if (seq !== state.settingsSeq) return;
+      state.settings = previous;
+      renderSettings();
+      setSettingsStatus('Could not save: ' + errorMessage(err), 'error');
+    }
+  }
+
+  /* ---------------- Now playing ---------------- */
+
+  function updateNowPlaying(running) {
+    state.runningGame = running && typeof running === 'object' ? running : null;
+    const name = state.runningGame
+      ? state.runningGame.matched_name || state.runningGame.title
+      : null;
+    if (!name) {
+      els.nowPlaying.hidden = true;
+      els.nowPlayingText.textContent = '';
+      return;
+    }
+    let text = 'Now playing: ' + name;
+    if (state.runningGame.process_name &&
+        state.runningGame.process_name !== name) {
+      text += ' (' + state.runningGame.process_name + ')';
+    }
+    els.nowPlayingText.textContent = text;
+    els.nowPlayingText.title = text;
+    els.nowPlaying.hidden = false;
+  }
+
+  async function loadRunningGame() {
+    if (!isTauri) return;
+    try {
+      updateNowPlaying(await invoke('get_running_game'));
+    } catch (err) {
+      // Detection is a bonus; never block the diary on it.
+      updateNowPlaying(null);
+    }
+  }
+
+  /* ---------------- Data loading ---------------- */
+
+  async function loadEntries() {
+    state.loadingEntries = true;
+    renderDiary();
+    try {
+      const data = await invoke('list_entries');
+      state.entries = Array.isArray(data) ? data : [];
+      sortEntries();
+      return null;
+    } catch (err) {
+      state.entries = [];
+      return 'diary (' + errorMessage(err) + ')';
+    } finally {
+      state.loadingEntries = false;
+      renderDiary();
+    }
+  }
+
+  async function loadGames() {
+    state.loadingGames = true;
+    renderLibrary();
+    renderGameResults();
+    try {
+      const data = await invoke('list_installed_games');
+      state.games = Array.isArray(data) ? data : [];
+      if (!state.libraryCounted) {
+        state.libraryCounted = true;
+        const n = state.games.length;
+        window.SPAnalytics?.track('library_imported', {
+          games_bucket: n === 0 ? '0' : n < 50 ? '1-49' : n < 200 ? '50-199' : '200+',
+        });
+        window.SPCatalog?.indexLocal?.(state.games);
+      }
+      return null;
+    } catch (err) {
+      state.games = [];
+      return 'Steam library (' + errorMessage(err) + ')';
+    } finally {
+      state.loadingGames = false;
+      renderLibrary();
+      renderGameResults();
+    }
+  }
+
+  async function loadAll() {
+    clearError();
+    if (!isTauri) {
+      state.entries = [];
+      state.games = [];
+      state.wishlist = [];
+      state.captureKnown = false;
+      state.capture = { running: false, message: 'Capture runs in the desktop app.' };
+      renderDiary();
+      renderLibrary();
+      renderWishlist();
+      renderGameResults();
+      updateCaptureUI();
+      updateNowPlaying(null);
+      return;
+    }
+    const errors = (await Promise.all([
+      loadEntries(),
+      loadGames(),
+      loadWishlist(),
+      loadCapture(),
+      loadRunningGame().then(() => null),
+    ])).filter(Boolean);
+    if (errors.length) {
+      showError('Some Savepoint data could not be loaded: ' + errors.join('; ') + '.');
+    }
+  }
+
+  /* ---------------- Views & side panels ---------------- */
+
+  function switchView(view) {
+    state.view = view;
+    window.SPAnalytics?.track('tab_viewed', { tab: view });
+    // Each tab starts at its heading; keeping the old scroll offset
+    // slid the new heading under the sticky topbar (clipped title).
+    window.scrollTo(0, 0);
+    els.tabButtons.forEach((button) => {
+      const active = button.dataset.view === view;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    els.diaryView.hidden = view !== 'diary';
+    els.libraryView.hidden = view !== 'library';
+    els.discoverView.hidden = view !== 'discover';
+    els.wishlistView.hidden = view !== 'wishlist';
+    if (els.profileView) els.profileView.hidden = view !== 'profile';
+    els.settingsView.hidden = view !== 'settings';
+    if (view === 'wishlist') renderWishlist();
+    if (view === 'profile') renderProfile();
+    if (view === 'discover') {
+      // Re-render so badges reflect anything logged since last time,
+      // and lazy-load popular on the first opening (no-op after).
+      renderDiscover();
+      loadDiscoverPopular();
+      els.discoverSearch.focus({ preventScroll: true });
+    }
+  }
+
+  function rememberFocus() {
+    if (els.logOverlay.hidden && els.detailOverlay.hidden) {
+      state.lastFocused = document.activeElement;
+    }
+  }
+
+  function restoreFocus() {
+    if (els.logOverlay.hidden && els.detailOverlay.hidden &&
+        state.lastFocused && typeof state.lastFocused.focus === 'function') {
+      state.lastFocused.focus();
+    }
+  }
+
+  /* Detail and log are side panels, not modals: the page beside
+     them stays visible and clickable, so there is no scroll lock.
+     The body classes only tell the shell how much room to make. */
+  function syncModalOpenClass(closing) {
+    const detailOpen = !els.detailOverlay.hidden &&
+      !(closing && els.detailOverlay.classList.contains('is-closing'));
+    const logOpen = !els.logOverlay.hidden &&
+      !(closing && els.logOverlay.classList.contains('is-closing'));
+    document.body.classList.toggle('panel-detail-open', detailOpen);
+    document.body.classList.toggle('panel-log-open', logOpen);
+  }
+
+  /* ---------------- Entry detail ---------------- */
+
+  // Render (or re-render) the detail view for an entry. Split
+  // from openDetail so a background job finishing while the
+  // detail is open can swap processing → player in place,
+  // without stealing focus or making the user reopen it.
+  function renderDetail(entry) {
+    state.activeEntry = entry;
+    const name = entry.game_name || 'Untitled game';
+
+    els.detailCover.textContent = '';
+    els.detailCover.appendChild(createCover(entry.cover_url, name, undefined, entry.appid));
+    els.detailTitle.textContent = name;
+
+    let meta = 'Finished ' + formatDate(entry.finished_at);
+    if (entry.appid !== null && entry.appid !== undefined) {
+      meta += ' · Steam App ' + entry.appid;
+    }
+    els.detailMeta.textContent = meta;
+
+    const facts = [];
+    if (entry.platform) facts.push(entry.platform);
+    if (entry.replay) facts.push('Replay');
+    if (formatHours(entry.hours_played)) facts.push(formatHours(entry.hours_played) + ' played');
+    if (entryLists(entry).length) facts.push('Lists: ' + entryLists(entry).join(', '));
+    if (els.detailFacts) els.detailFacts.textContent = facts.join(' · ');
+    if (els.favoriteEntry) {
+      els.favoriteEntry.textContent = entry.favorite ? 'Unpin from Top 4' : 'Pin to Top 4';
+      els.favoriteEntry.setAttribute('aria-pressed', String(Boolean(entry.favorite)));
+    }
+
+    els.detailRating.textContent = formatRating(entry.rating);
+    els.detailRating.className = 'detail-rating ' + ratingTierClass(entry.rating);
+
+    const review = typeof entry.review === 'string' ? entry.review.trim() : '';
+    els.detailReview.textContent = review || 'No review written.';
+    els.detailReview.classList.toggle('is-empty', !review);
+
+    const status = entryStatus(entry);
+    /* The player adopts the rating row as its reactive score;
+       rescue it before wiping the clip area or it dies with the
+       old player. */
+    const ratingRow = els.detailRating.closest('.detail-rating-row');
+    if (ratingRow && els.detailClip.contains(ratingRow)) {
+      els.detailClip.after(ratingRow);
+    }
+    els.detailClip.textContent = '';
+    if (status === 'processing') {
+      // The entry is already in the diary; the clip is still
+      // being adjusted in the background. Show the processing
+      // state instead of the not-yet-final clip — this view
+      // swaps to the player by itself when the job lands.
+      const panel = document.createElement('div');
+      panel.className = 'detail-processing';
+      panel.setAttribute('role', 'status');
+      const spinner = document.createElement('span');
+      spinner.className = 'status-spinner is-large';
+      spinner.setAttribute('aria-hidden', 'true');
+      panel.appendChild(spinner);
+      const title = document.createElement('p');
+      title.className = 'detail-processing-title';
+      title.textContent = 'Processing clip…';
+      panel.appendChild(title);
+      const hint = document.createElement('p');
+      hint.className = 'detail-processing-hint';
+      hint.textContent =
+        'Trim, audio tracks and the score card are being applied in ' +
+        'the background. This view turns into the player when it is ready.';
+      panel.appendChild(hint);
+      els.detailClip.appendChild(panel);
+    } else {
+      if (status === 'failed') {
+        const warning = document.createElement('p');
+        warning.className = 'detail-clip-warning';
+        warning.setAttribute('role', 'alert');
+        warning.textContent =
+          (typeof entry.status_message === 'string' && entry.status_message) ||
+          'Clip processing failed. The best available clip was kept.';
+        els.detailClip.appendChild(warning);
+      }
+      if (entry.clip_path) {
+        const video = document.createElement('video');
+        video.controls = true;
+        video.preload = 'metadata';
+        video.playsInline = true;
+        video.src = fileSrc(entry.clip_path);
+        els.detailClip.appendChild(video);
+
+        const clipName = document.createElement('p');
+        clipName.className = 'detail-clip-name';
+        clipName.textContent = fileName(entry.clip_path);
+        clipName.title = entry.clip_path;
+        els.detailClip.appendChild(clipName);
+      } else if (entry.external_media_url &&
+          window.SPMedia?.renderEmbed(els.detailClip, entry.external_media_url)) {
+        // External clip link: embed, nothing uploaded.
+      } else {
+        const empty = document.createElement('p');
+        empty.className = 'detail-clip-empty';
+        empty.textContent = entry.screenshot_path
+          ? 'No clip — this ending is a screenshot.'
+          : 'No clip attached to this entry.';
+        els.detailClip.appendChild(empty);
+      }
+    }
+    if (els.detailScreenshotWrap) {
+      const shot = entry.screenshot_path || null;
+      els.detailScreenshotWrap.hidden = !shot;
+      if (shot) els.detailScreenshot.src = fileSrc(shot);
+      else els.detailScreenshot.removeAttribute('src');
+    }
+  }
+
+  /* Diary edit: the detail panel swaps its read-only body for a
+     form (score, review, date, clip) in place. Saving goes through
+     update_entry and re-renders list + detail from the result, so
+     the panel never has to close and reopen. */
+  function setDetailEditing(editing) {
+    state.editingEntry = editing;
+    els.detailReadonly.hidden = editing;
+    els.detailEditForm.hidden = !editing;
+  }
+
+  function setEditRating(value) {
+    const rating = clampRating(value);
+    const shown = rating === null ? 0 : rating;
+    window.SPScore?.paintScoreScale(els.editScoreScale, shown);
+    els.editRatingNumber.value = shown.toFixed(1);
+    els.editRatingDisplay.textContent = shown.toFixed(1);
+    els.editRatingDisplay.className =
+      'rating-display ' + ratingTierClass(shown);
+  }
+
+  function dateInputValue(value) {
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+      return value.slice(0, 10);
+    }
+    const date = parseDate(value);
+    if (!date) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) +
+      '-' + pad(date.getDate());
+  }
+
+  function updateEditClipUI(statusMessage) {
+    if (statusMessage) els.editClipStatus.textContent = statusMessage;
+    els.editClipPath.textContent = state.editClipPath
+      ? fileName(state.editClipPath)
+      : '';
+    els.editClipPath.title = state.editClipPath || '';
+    els.editRemoveClip.hidden = !state.editClipPath;
+    const busy = state.editAttachingClip || state.editSaving;
+    els.editAttachClipFromPc.disabled = busy || state.editClipLocked;
+    els.editAttachClipFromPc.textContent = state.editAttachingClip
+      ? 'Attaching…'
+      : state.editClipPath
+        ? 'Replace clip from PC'
+        : 'Attach clip from PC';
+    els.editRemoveClip.disabled = busy || state.editClipLocked;
+    els.saveEdit.disabled = busy;
+    els.cancelEdit.disabled = busy;
+    els.editClipBox.classList.toggle('has-clip', Boolean(state.editClipPath));
+  }
+
+  function showEditError(message) {
+    els.editError.textContent = message || '';
+    els.editError.hidden = !message;
+  }
+
+  function startEdit() {
+    const entry = state.activeEntry;
+    if (!entry || state.editSaving) return;
+    const video = els.detailClip.querySelector('video');
+    if (video) video.pause();
+    setEditRating(entry.rating);
+    els.editReview.value =
+      typeof entry.review === 'string' ? entry.review : '';
+    els.editFinishedDate.value = dateInputValue(entry.finished_at);
+    els.editReplay.checked = Boolean(entry.replay);
+    els.editHours.value = Number(entry.hours_played) > 0 ? String(entry.hours_played) : '';
+    els.editLists.value = entryLists(entry).join(', ');
+    els.editFinishedDate.max = dateInputValue(new Date());
+    state.editClipPath = entry.clip_path || null;
+    state.editScreenshotPath = entry.screenshot_path || null;
+    paintScreenshot('edit');
+    // While the background job is still adjusting the clip, its
+    // path is not final: score/review/date stay editable, but the
+    // clip itself cannot be swapped or detached until it lands.
+    state.editClipLocked = entryStatus(entry) === 'processing';
+    updateEditClipUI(state.editClipLocked
+      ? 'Clip is processing — wait for it to finish before changing it.'
+      : state.editClipPath
+        ? 'Clip attached — ' + fileName(state.editClipPath)
+        : 'No clip attached.');
+    showEditError('');
+    els.saveEdit.textContent = 'Save changes';
+    setDetailEditing(true);
+    els.editRatingNumber.focus();
+    els.editRatingNumber.select();
+  }
+
+  function cancelEdit() {
+    if (state.editSaving || state.editAttachingClip) return;
+    setDetailEditing(false);
+    showEditError('');
+    // The entry may have flipped processing -> ready while the
+    // form was open; repaint the read-only body from the latest.
+    if (state.activeEntry) renderDetail(state.activeEntry);
+    els.editEntry.focus();
+  }
+
+  async function attachEditClipFromPc() {
+    if (state.editAttachingClip || state.editSaving || state.editClipLocked) return;
+    state.editAttachingClip = true;
+    updateEditClipUI('Attaching clip…');
+    showEditError('');
+    try {
+      const finalPath = await pickClipFromPc();
+      if (finalPath) {
+        state.editClipPath = finalPath;
+        updateEditClipUI('Clip attached — ' + fileName(finalPath));
+      } else {
+        updateEditClipUI(state.editClipPath
+          ? 'Clip attached — ' + fileName(state.editClipPath)
+          : 'No clip attached.');
+      }
+    } catch (err) {
+      updateEditClipUI(state.editClipPath
+        ? 'Clip attached — ' + fileName(state.editClipPath)
+        : 'No clip attached.');
+      showEditError('Could not attach that clip: ' + errorMessage(err));
+    } finally {
+      state.editAttachingClip = false;
+      updateEditClipUI();
+    }
+  }
+
+  async function handleEditSave(event) {
+    event.preventDefault();
+    const entry = state.activeEntry;
+    if (!entry || state.editSaving || state.editAttachingClip) return;
+
+    const rating = clampRating(els.editRatingNumber.value);
+    if (rating === null || els.editRatingNumber.value.trim() === '') {
+      showEditError('Your score needs to be a number between 0 and 10.');
+      els.editRatingNumber.focus();
+      return;
+    }
+    const finishedOn = els.editFinishedDate.value;
+    if (!finishedOn) {
+      showEditError('Pick the date you finished this game.');
+      els.editFinishedDate.focus();
+      return;
+    }
+    const review = els.editReview.value.trim();
+    const clipPath = state.editClipPath || null;
+    const hoursPlayed = parseHoursInput(els.editHours.value);
+    if (Number.isNaN(hoursPlayed)) {
+      showEditError('Hours played needs to be a positive number, or empty.');
+      els.editHours.focus();
+      return;
+    }
+    const replay = els.editReplay.checked;
+    const lists = parseListsInput(els.editLists.value);
+
+    state.editSaving = true;
+    els.saveEdit.textContent = 'Saving…';
+    updateEditClipUI();
+    showEditError('');
+    try {
+      const result = await invoke('update_entry', {
+        id: entry.id,
+        rating,
+        review,
+        finishedOn,
+        clipPath,
+        screenshotPath: state.editScreenshotPath || null,
+        replay,
+        hoursPlayed,
+        lists,
+      });
+      // The shell may return the updated entry; otherwise merge
+      // what was just saved over the copy we already hold.
+      const updated = result && typeof result === 'object' &&
+          (result.id !== undefined || result.game_name)
+        ? { ...entry, ...result }
+        : {
+            ...entry,
+            rating,
+            review,
+            finished_at: finishedOn,
+            clip_path: clipPath,
+            screenshot_path: state.editScreenshotPath || null,
+            replay,
+            hours_played: hoursPlayed,
+            lists,
+          };
+      const changed = [
+        rating !== entry.rating ? 'rating' : null,
+        review !== (entry.review || '') ? 'review' : null,
+        (clipPath || null) !== (entry.clip_path || null) ||
+          (state.editScreenshotPath || null) !== (entry.screenshot_path || null)
+          ? 'media' : null,
+      ].filter(Boolean);
+      window.SPAnalytics?.track('entry_edited', {
+        fields_bucket: changed.length > 1 ? 'multiple' : (changed[0] || 'multiple'),
+      });
+      const index = state.entries.findIndex((item) => item.id === entry.id);
+      if (index >= 0) state.entries[index] = updated;
+      sortEntries();
+      renderDiary();
+      renderDiscover();
+      setDetailEditing(false);
+      els.deleteConfirm.hidden = true;
+      els.deleteEntry.hidden = false;
+      renderDetail(updated);
+      showToast(
+        'Updated “' + (updated.game_name || 'entry') + '” in your diary.'
+      );
+      els.editEntry.focus();
+    } catch (err) {
+      showEditError('Could not save these changes: ' + errorMessage(err));
+    } finally {
+      state.editSaving = false;
+      els.saveEdit.textContent = 'Save changes';
+      updateEditClipUI();
+    }
+  }
+
+  // Origin awareness: the panel's motion starts at the height of
+  // the card that was clicked, not from nowhere.
+  let lastClickY = null;
+  document.addEventListener('click', (e) => { lastClickY = e.clientY; }, true);
+  function setPanelOrigin(overlay) {
+    const panel = overlay.querySelector('.modal');
+    if (panel && lastClickY !== null) panel.style.transformOrigin = 'right ' + lastClickY + 'px';
+  }
+
+  /* One panel at a time, swapped directly: clicking any card with
+     a panel open replaces its content instead of stacking panels
+     (the old behaviour left the log panel covering the detail, so
+     the click looked dead until the first panel was closed).
+     Unsaved typing asks once; cancelling keeps the panel. */
+  function logFormDirty() {
+    return Boolean(
+      els.gameTitle.value.trim() || els.reviewInput.value.trim() ||
+      state.attachedClip || state.attachedScreenshot ||
+      (els.ratingNumber.value && els.ratingNumber.value !== '8.0')
+    );
+  }
+  function editFormDirty() {
+    if (!state.editingEntry || !state.activeEntry) return false;
+    return els.editReview.value !== (state.activeEntry.review || '') ||
+      Number(els.editRatingNumber.value) !== Number(state.activeEntry.rating) ||
+      (state.editClipPath || null) !== (state.activeEntry.clip_path || null) ||
+      (state.editScreenshotPath || null) !== (state.activeEntry.screenshot_path || null);
+  }
+  function closePanelNow(which) {
+    if (which === 'detail') {
+      const video = els.detailClip.querySelector('video');
+      if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
+      setDetailEditing(false);
+      state.activeEntry = null;
+      els.detailOverlay.hidden = true;
+      els.detailOverlay.classList.remove('is-closing');
+    } else {
+      els.logOverlay.hidden = true;
+      els.logOverlay.classList.remove('is-closing');
+    }
+  }
+  /* Returns false when the user keeps unsaved work. */
+  function swapPanelTo(target) {
+    const other = target === 'detail' ? 'log' : 'detail';
+    const otherOverlay = other === 'detail' ? els.detailOverlay : els.logOverlay;
+    if (otherOverlay.hidden) return true;
+    const dirty = other === 'log' ? logFormDirty() : editFormDirty();
+    if (dirty && !window.confirm(
+      'Discard the unsaved ' + (other === 'log' ? 'log' : 'edit') +
+      ' and open this instead?')) {
+      return false;
+    }
+    closePanelNow(other);
+    return true;
+  }
+
+  function openDetail(entry) {
+    if (!swapPanelTo('detail')) return;
+    rememberFocus();
+    setDetailEditing(false);
+    showEditError('');
+    renderDetail(entry);
+
+    els.detailError.hidden = true;
+    els.detailError.textContent = '';
+    els.deleteConfirm.hidden = true;
+    els.deleteEntry.hidden = false;
+    els.deleteEntry.disabled = false;
+    els.confirmDelete.disabled = false;
+    els.confirmDelete.textContent = 'Yes, delete';
+
+    els.detailOverlay.classList.remove('is-closing');
+    els.detailOverlay.dataset.entryId = entry.id;
+    setPanelOrigin(els.detailOverlay);
+    els.detailOverlay.hidden = false;
+    window.SPAnalytics?.track('panel_opened', { panel: 'detail' });
+    syncModalOpenClass();
+    els.detailClose.focus();
+  }
+
+  // After a diary reload, if the detail view is open on an entry
+  // whose clip state changed (processing → ready/failed), swap
+  // its contents in place. Focus and scroll stay where they are.
+  function syncOpenDetail() {
+    if (els.detailOverlay.hidden || !state.activeEntry) return;
+    const updated = state.entries.find((item) => item.id === state.activeEntry.id);
+    if (!updated) return;
+    if (state.editingEntry) {
+      // Keep the form exactly as typed; cancel/save repaint from
+      // this fresher copy.
+      state.activeEntry = updated;
+      return;
+    }
+    if (entryStatus(updated) !== entryStatus(state.activeEntry) ||
+        updated.clip_path !== state.activeEntry.clip_path ||
+        updated.status_message !== state.activeEntry.status_message) {
+      renderDetail(updated);
+    } else {
+      state.activeEntry = updated;
+    }
+  }
+
+  /* Closing slides out on the same 220ms curve the shell reflows
+     on, then hides. Reduced motion hides at once. */
+  function hidePanel(overlay, done) {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || overlay.hidden) { overlay.hidden = true; done(); return; }
+    overlay.classList.add('is-closing');
+    syncModalOpenClass(true);
+    setTimeout(() => {
+      overlay.classList.remove('is-closing');
+      overlay.hidden = true;
+      done();
+    }, 220);
+  }
+
+  function closeDetail() {
+    const video = els.detailClip.querySelector('video');
+    if (video) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
+    setDetailEditing(false);
+    state.editClipPath = null;
+    state.activeEntry = null;
+    hidePanel(els.detailOverlay, () => { syncModalOpenClass(); restoreFocus(); });
+  }
+
+  async function toggleFavorite() {
+    const entry = state.activeEntry;
+    if (!entry || !els.favoriteEntry) return;
+    els.favoriteEntry.disabled = true;
+    try {
+      const saved = await invoke('set_favorite', {
+        id: entry.id,
+        favorite: !entry.favorite,
+      });
+      const updated = saved && saved.id ? { ...entry, ...saved }
+        : { ...entry, favorite: !entry.favorite };
+      const index = state.entries.findIndex((item) => item.id === entry.id);
+      if (index >= 0) state.entries[index] = updated;
+      if (updated.favorite) window.SPAnalytics?.track('favorite_pinned');
+      renderDiary();
+      renderProfile();
+      document.dispatchEvent(new CustomEvent('savepoint:favorites-changed', {
+        detail: state.entries.filter((e) => e.favorite).slice(0, 4),
+      }));
+      renderDetail(updated);
+      showToast(updated.favorite
+        ? '“' + (updated.game_name || 'Game') + '” pinned to your Top 4.'
+        : 'Removed from your Top 4.');
+    } catch (err) {
+      // Core refuses a fifth pin with a clear message.
+      showToast(errorMessage(err), 'warning');
+    } finally {
+      els.favoriteEntry.disabled = false;
+    }
+  }
+
+  async function deleteActiveEntry() {
+    if (!state.activeEntry || state.deleting) return;
+    const entry = state.activeEntry;
+    state.deleting = true;
+    els.confirmDelete.disabled = true;
+    els.confirmDelete.textContent = 'Deleting…';
+    els.detailError.hidden = true;
+    try {
+      const result = await invoke('delete_entry', { id: entry.id });
+      if (result === false) throw new Error('The entry was not deleted.');
+      window.SPAnalytics?.track('entry_deleted');
+      state.entries = state.entries.filter((item) => item.id !== entry.id);
+      renderDiary();
+      renderDiscover();
+      closeDetail();
+      showToast('Deleted “' + (entry.game_name || 'Untitled game') + '” from your diary.');
+    } catch (err) {
+      els.detailError.textContent = 'Could not delete this entry: ' + errorMessage(err);
+      els.detailError.hidden = false;
+    } finally {
+      state.deleting = false;
+      els.confirmDelete.disabled = false;
+      els.confirmDelete.textContent = 'Yes, delete';
+    }
+  }
+
+  /* ---------------- Log form ---------------- */
+
+  function setRating(value) {
+    const rating = clampRating(value);
+    const shown = rating === null ? 0 : rating;
+    window.SPScore?.paintScoreScale(els.logScoreScale, shown);
+    els.ratingNumber.value = formatRating(shown);
+    els.ratingDisplay.textContent = formatRating(shown);
+    els.ratingDisplay.className = 'rating-display ' + ratingTierClass(shown);
+  }
+
+  function updateSelectedHint() {
+    if (state.selectedGame) {
+      let hint = state.selectedGame.source === 'catalog'
+        ? 'Linked to the game catalog'
+        : state.selectedGame.source === 'wishlist'
+          ? 'From your want-to-play shelf'
+          : 'Linked to your Steam library';
+      if (state.selectedGame.appid !== null && state.selectedGame.appid !== undefined) {
+        hint += ' · App ' + state.selectedGame.appid;
+      }
+      if (state.selectedGame.igdb_id) {
+        hint += ' · IGDB ' + state.selectedGame.igdb_id;
+      }
+      hint += '. Editing the title will unlink it.';
+      els.selectedGameHint.textContent = hint;
+    } else {
+      els.selectedGameHint.textContent = 'Manual entry — no Steam game linked.';
+    }
+  }
+
+  // The picker rests closed: the selected game (cover + name) is
+  // the control, and the search/list only opens when it is clicked.
+  // Picking a game closes it again.
+  function renderGamePicker() {
+    const game = state.selectedGame;
+    els.gamePickerPanel.hidden = !state.gamePickerOpen;
+    els.gamePickerToggle.setAttribute(
+      'aria-expanded', String(state.gamePickerOpen)
+    );
+    els.gamePickerToggle.classList.toggle('has-game', Boolean(game));
+    els.gamePickerCover.textContent = '';
+    if (game) {
+      els.gamePickerCover.appendChild(
+        createCover(game.cover_url, game.name, undefined, game.appid, game.cover_urls)
+      );
+      els.gamePickerName.textContent = game.name || 'Untitled game';
+      let meta = game.source === 'catalog'
+        ? 'Steam catalog'
+        : game.source === 'wishlist'
+          ? 'Want to play shelf'
+          : 'Steam library';
+      if (game.appid !== null && game.appid !== undefined) {
+        meta += ' · App ' + game.appid;
+      }
+      els.gamePickerMeta.textContent = state.gamePickerOpen
+        ? meta + ' — pick another, or click to close'
+        : meta + ' — click to change';
+      els.gamePickerToggle.title = 'Change game';
+    } else {
+      const placeholder = document.createElement('span');
+      placeholder.className = 'game-picker-placeholder';
+      placeholder.textContent = '+';
+      els.gamePickerCover.appendChild(placeholder);
+      els.gamePickerName.textContent = 'Pick an installed game';
+      els.gamePickerMeta.textContent = state.gamePickerOpen
+        ? 'Search below, or click to close'
+        : 'Click to search your Steam library';
+      els.gamePickerToggle.title = 'Pick an installed game';
+    }
+  }
+
+  function setGamePickerOpen(open, focusSearch) {
+    state.gamePickerOpen = open;
+    renderGamePicker();
+    if (open) {
+      renderGameResults();
+      if (focusSearch) {
+        els.gameSearch.focus();
+        els.gameSearch.select();
+      }
+    }
+  }
+
+  function selectGame(game) {
+    state.selectedGame = {
+      name: game.name || game.game_name || '',
+      appid: game.appid === undefined ? null : game.appid,
+      cover_url: game.cover_url || null,
+      source: game.source || 'library',
+      platform: game.platform || null,
+      igdb_id: igdbIdOf(game),
+    };
+    els.gameTitle.value = state.selectedGame.name;
+    if (els.platformInput && game.platform) els.platformInput.value = game.platform;
+    updateSelectedHint();
+    state.gamePickerOpen = false;
+    renderGamePicker();
+    renderGameResults();
+  }
+
+  function renderGameResults() {
+    const container = els.gameResults;
+    container.textContent = '';
+
+    const message = (text) => {
+      const div = document.createElement('div');
+      div.className = 'game-results-message';
+      div.textContent = text;
+      container.appendChild(div);
+    };
+
+    if (state.loadingGames) {
+      message('Loading installed games…');
+      return;
+    }
+    if (state.games.length === 0) {
+      message(isTauri
+        ? 'No installed games found. Enter the title manually below.'
+        : 'Installed games appear in the desktop app. Enter the title manually below.');
+      return;
+    }
+
+    const games = filteredGames(els.gameSearch.value);
+    if (games.length === 0) {
+      message('No installed games match “' + els.gameSearch.value.trim() +
+        '”. Enter the title manually below.');
+      return;
+    }
+
+    const limit = 80;
+    games.slice(0, limit).forEach((game) => {
+      const selected = isSameGame(state.selectedGame, game);
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'game-result' + (selected ? ' is-selected' : '');
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', String(selected));
+
+      row.appendChild(createCover(game.cover_url, game.name || 'Untitled game', undefined, game.appid, game.cover_urls));
+
+      const copy = document.createElement('span');
+      copy.className = 'game-result-copy';
+      const name = document.createElement('span');
+      name.className = 'game-result-name';
+      name.textContent = game.name || 'Untitled game';
+      copy.appendChild(name);
+      const meta = document.createElement('span');
+      meta.className = 'game-result-meta';
+      meta.textContent = 'Steam library';
+      if (game.install_dir) meta.title = game.install_dir;
+      copy.appendChild(meta);
+      row.appendChild(copy);
+
+      if (selected) {
+        const tag = document.createElement('span');
+        tag.className = 'game-result-selected';
+        tag.textContent = 'Selected';
+        row.appendChild(tag);
+      }
+
+      row.addEventListener('click', () => {
+        selectGame(game);
+        els.ratingNumber.focus();
+      });
+      container.appendChild(row);
+    });
+
+    if (games.length > limit) {
+      const more = document.createElement('div');
+      more.className = 'game-results-more';
+      more.textContent = 'Showing ' + limit + ' of ' + games.length +
+        ' games — keep typing to narrow it down.';
+      container.appendChild(more);
+    }
+  }
+
+  function updateClipUI(statusMessage) {
+    if (statusMessage) els.clipStatus.textContent = statusMessage;
+    els.clipPath.textContent = state.attachedClip
+      ? fileName(state.attachedClip)
+      : '';
+    els.clipPath.title = state.attachedClip || '';
+    els.removeClip.hidden = !state.attachedClip;
+    const busy = state.attachingClip || state.saving;
+    els.attachClip.disabled = busy;
+    els.attachClip.textContent = state.attachingClip
+      ? 'Attaching clip…'
+      : state.attachedClip
+        ? 'Replace with last ' + bufferLabel()
+        : 'Attach last ' + bufferLabel();
+    els.attachClipFromPc.disabled = busy;
+    els.attachClipFromPc.textContent = state.attachedClip
+      ? 'Replace clip from PC'
+      : 'Attach clip from PC';
+    els.removeClip.disabled = busy;
+    els.clipHint.textContent =
+      'Capture must be running to save the last ~' + bufferLabel() +
+      ', or attach a video file from this PC.';
+    els.saveEntry.disabled = busy;
+    els.logForm.querySelector('.clip-box')?.classList.toggle('has-clip', Boolean(state.attachedClip));
+  }
+
+  function showFormError(message) {
+    els.formError.textContent = message;
+    els.formError.hidden = !message;
+  }
+
+  function logStatus() {
+    const checked = els.logStatusInputs.find((input) => input.checked);
+    return checked ? checked.value : 'completed';
+  }
+
+  /* Completed is the diary (score, date, clip). Want / Playing /
+     Abandoned are shelf states: the diary-only fields step aside
+     and the save button says where the game lands. */
+  function updateLogStatusUI() {
+    const status = logStatus();
+    const completed = status === 'completed';
+    els.logForm.querySelectorAll('[data-completed-only]')
+      .forEach((field) => { field.hidden = !completed; });
+    els.saveEntry.textContent = completed ? 'Save to diary' : 'Save to shelf';
+    els.statusHint.textContent = completed
+      ? 'Completed goes to your diary with score and clip. The rest ' +
+        'live on your shelf until the ending.'
+      : 'This game goes on your shelf as ' +
+        (status === 'want' ? 'Want' : status === 'playing' ? 'Playing' : 'Abandoned') +
+        '. Log it as Completed when you beat it.';
+  }
+
+  function resetLogForm() {
+    state.selectedGame = null;
+    state.gamePickerOpen = false;
+    state.attachedClip = null;
+    state.attachedScreenshot = null;
+    paintScreenshot('log');
+    els.logForm.reset();
+    els.gameSearch.value = '';
+    els.gameTitle.value = '';
+    els.reviewInput.value = '';
+    els.finishedDate.value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+      .toISOString().slice(0, 10);
+    els.finishedDate.max = els.finishedDate.value;
+    setRating(8);
+    updateSelectedHint();
+    renderGamePicker();
+    renderGameResults();
+    updateClipUI('No clip attached yet.');
+    showFormError('');
+    els.logSubtitle.textContent = 'Pick an installed game or enter a title manually.';
+    els.logStatusInputs.forEach((input) => {
+      input.checked = input.value === 'completed';
+    });
+    updateLogStatusUI();
+  }
+
+  function openLog(options) {
+    const opts = options || {};
+    if (!swapPanelTo('log')) return;
+    rememberFocus();
+    resetLogForm();
+    if (opts.game) selectGame(opts.game);
+    if (opts.title) els.gameTitle.value = opts.title;
+    if (opts.clipPath) {
+      state.attachedClip = opts.clipPath;
+      updateClipUI('Clip attached — ' + fileName(opts.clipPath));
+    }
+    if (opts.subtitle) els.logSubtitle.textContent = opts.subtitle;
+    els.logOverlay.classList.remove('is-closing');
+    els.logOverlay.hidden = false;
+    window.SPAnalytics?.track('panel_opened', { panel: 'log' });
+    syncModalOpenClass();
+    if (els.gameTitle.value) {
+      els.ratingNumber.focus();
+    } else {
+      els.gamePickerToggle.focus();
+    }
+  }
+
+  function closeLog() {
+    if (state.saving) return;
+    hidePanel(els.logOverlay, () => { syncModalOpenClass(); restoreFocus(); });
+  }
+
+  function openLogFromRunning(running) {
+    updateNowPlaying(running);
+    if (!running || typeof running !== 'object') {
+      openLog({
+        subtitle: 'Hotkey pressed, but no running game was detected. Fill in the details manually — your clip is still being saved.',
+      });
+      return;
+    }
+    const title = running.matched_name || running.title || '';
+    const linked = (running.matched_appid !== null && running.matched_appid !== undefined) ||
+      Boolean(running.cover_url);
+    openLog({
+      game: linked
+        ? {
+            name: title,
+            appid: running.matched_appid === undefined ? null : running.matched_appid,
+            cover_url: running.cover_url || null,
+          }
+        : null,
+      title,
+      subtitle: title
+        ? 'Detected “' + title + '” running. Score it while the ending is fresh.'
+        : 'Fill in the details while the ending is fresh.',
+    });
+  }
+
+  async function attachClip(options) {
+    const fromHotkey = Boolean(options && options.fromHotkey);
+    if (state.attachingClip) return;
+    state.attachingClip = true;
+    updateClipUI('Saving the last ~' + bufferLabel() + '…');
+    try {
+      const result = await invoke('save_clip');
+      if (typeof result === 'string' && result.trim()) {
+        state.attachedClip = result;
+        updateClipUI('Clip attached — ' + fileName(result));
+        if (!fromHotkey) showToast('Clip attached: ' + fileName(result));
+      } else {
+        updateClipUI(state.attachedClip
+          ? 'No new clip was saved, so the previous clip is still attached. Make sure capture is running.'
+          : 'No clip was saved. Make sure capture is running, then try again.');
+        showToast('No clip was saved. Is capture running?', 'warning');
+      }
+    } catch (err) {
+      updateClipUI(state.attachedClip
+        ? 'Could not save a new clip, so the previous clip is still attached.'
+        : 'Could not save a clip. Make sure capture is running, then try again.');
+      showToast('Could not save clip: ' + errorMessage(err), 'error');
+    } finally {
+      state.attachingClip = false;
+      updateClipUI();
+    }
+  }
+
+  async function attachClipFromPc() {
+    if (state.attachingClip || state.saving) return;
+    state.attachingClip = true;
+    updateClipUI('Attaching clip…');
+    showFormError('');
+    try {
+      const finalPath = await pickClipFromPc();
+      if (finalPath) {
+        state.attachedClip = finalPath;
+        updateClipUI('Clip attached — ' + fileName(finalPath));
+        showToast('Clip attached: ' + fileName(finalPath));
+      } else {
+        updateClipUI(state.attachedClip
+          ? 'Clip attached — ' + fileName(state.attachedClip)
+          : 'No clip attached yet.');
+      }
+    } catch (err) {
+      updateClipUI(state.attachedClip
+        ? 'Clip attached — ' + fileName(state.attachedClip)
+        : 'No clip attached yet.');
+      showFormError('Could not attach that clip: ' + errorMessage(err));
+    } finally {
+      state.attachingClip = false;
+      updateClipUI();
+    }
+  }
+
+  /* Shelf save from the log form: add (or find) the game on the
+     shelf, then set its status. A game already in the diary is
+     refused by the shell, same rule as the + Want toggle. */
+  async function saveToShelf(title, status) {
+    const game = {
+      name: title,
+      appid: state.selectedGame ? state.selectedGame.appid : null,
+      cover_url: state.selectedGame ? state.selectedGame.cover_url : null,
+      platform: state.selectedGame ? state.selectedGame.platform : null,
+      igdb_id: state.selectedGame ? state.selectedGame.igdb_id : null,
+    };
+    state.saving = true;
+    els.saveEntry.textContent = 'Saving…';
+    showFormError('');
+    try {
+      let item = wishlistItemFor(game);
+      if (!item) {
+        const added = await invoke('add_to_wishlist', {
+          entry: {
+            game_name: title,
+            appid: game.appid,
+            cover_url: game.cover_url,
+            platform: els.platformInput?.value.trim() || game.platform || null,
+            igdb_id: game.igdb_id,
+          },
+        });
+        item = added && added.entry ? added.entry : null;
+        if (item && !wishlistItemFor(item)) state.wishlist.unshift(item);
+        if (added && (added.created || added.revived)) {
+          window.SPAnalytics?.track('want_added');
+        }
+      }
+      if (item && status !== 'want') {
+        const saved = await invoke('set_wishlist_status', {
+          id: item.id, status,
+        });
+        const index = state.wishlist.findIndex((x) => x.id === item.id);
+        if (index >= 0 && saved) state.wishlist[index] = saved;
+        window.SPAnalytics?.track('shelf_status_changed', { status });
+      }
+      state.saving = false;
+      closeLog();
+      renderWishlistSurfaces();
+      switchView('wishlist');
+      showToast('“' + title + '” is on your shelf as ' +
+        (status === 'want' ? 'Want' : status === 'playing' ? 'Playing' : 'Abandoned') + '.');
+    } catch (err) {
+      showFormError('Could not save this game: ' + errorMessage(err));
+    } finally {
+      state.saving = false;
+      updateLogStatusUI();
+    }
+  }
+
+  async function handleSave(event) {
+    event.preventDefault();
+    if (state.saving || state.attachingClip) return;
+
+    const title = els.gameTitle.value.trim();
+    if (!title) {
+      showFormError('Give the game a title first — pick an installed game or type one manually.');
+      els.gameTitle.focus();
+      return;
+    }
+    const status = logStatus();
+    if (status !== 'completed') {
+      await saveToShelf(title, status);
+      return;
+    }
+    const rating = clampRating(els.ratingNumber.value);
+    if (rating === null) {
+      showFormError('Your score needs to be a number between 0 and 10.');
+      els.ratingNumber.focus();
+      return;
+    }
+
+    const hoursPlayed = parseHoursInput(els.hoursInput.value);
+    if (Number.isNaN(hoursPlayed)) {
+      showFormError('Hours played needs to be a positive number, or empty.');
+      els.hoursInput.focus();
+      return;
+    }
+    const external = window.SPMedia
+      ? window.SPMedia.validate(els.externalMediaInput?.value)
+      : { ok: true, value: null };
+    if (!external.ok) {
+      showFormError(external.error);
+      els.externalMediaInput?.focus();
+      return;
+    }
+    const entry = {
+      game_name: title,
+      platform: els.platformInput?.value.trim() || null,
+      external_media_url: external.value,
+      appid: state.selectedGame ? state.selectedGame.appid : null,
+      cover_url: state.selectedGame ? state.selectedGame.cover_url : null,
+      igdb_id: state.selectedGame ? state.selectedGame.igdb_id : null,
+      rating,
+      review: els.reviewInput.value.trim(),
+      clip_path: state.attachedClip || null,
+      screenshot_path: state.attachedScreenshot || null,
+      finished_at: els.finishedDate.value || null,
+      replay: els.replayInput.checked,
+      hours_played: hoursPlayed,
+      lists: parseListsInput(els.listsInput.value),
+    };
+
+    state.saving = true;
+    els.saveEntry.textContent = 'Saving…';
+    updateClipUI();
+    showFormError('');
+    try {
+      // Same background pipeline as the modal: the entry lands in
+      // the diary immediately (processing while trim/track/burn
+      // run on a worker) and flips to ready when done. Form
+      // closes now.
+      await invoke('save_entry_background', {
+        job: {
+          entry,
+          trim: null,
+          watermark: Boolean(
+            entry.clip_path && state.settings.watermark_enabled
+          ),
+          audio_tracks: state.settings.audio_tracks,
+        },
+      });
+      state.saving = false;
+      window.SPAnalytics?.track('game_logged', { has_clip: Boolean(entry.clip_path), has_screenshot: Boolean(entry.screenshot_path), rating_bucket: rating >= 11 ? '11' : rating >= 9 ? '9-10' : rating >= 7 ? '7-8' : '0-6', source: state.selectedGame?.source || 'panel' });
+      if (entry.clip_path) window.SPAnalytics?.track('clip_saved', { source: 'panel' });
+      closeLog();
+      switchView('diary');
+      // Peak-end: finishing a game is the product's high point, so
+      // this one feedback is bigger than normal (exaggeration).
+      showToast(
+        '“' + title + '” is in the diary — the clip finishes ' +
+        'processing in the background.',
+        'celebrate'
+      );
+    } catch (err) {
+      showFormError('Could not save this entry: ' + errorMessage(err));
+    } finally {
+      state.saving = false;
+      els.saveEntry.textContent = 'Save to diary';
+      updateClipUI();
+    }
+  }
+
+  /* ---------------- Hotkey ---------------- */
+
+  async function setupHotkey() {
+    const eventApi = window.__TAURI__ && window.__TAURI__.event;
+    if (!eventApi || typeof eventApi.listen !== 'function') return;
+    try {
+      // The hotkey no longer opens the big form or saves from here: Rust
+      // detects the game, saves the clip in the background and shows the
+      // compact toast. The main window only reacts when the toast asks
+      // for the full log, or when an entry was added from the toast.
+      await eventApi.listen('savepoint://open-log', (event) => {
+        const payload = (event && event.payload) || {};
+        const running = payload.game || null;
+        updateNowPlaying(running);
+        const title = running ? (running.matched_name || running.title || '') : '';
+        const linked = running &&
+          ((running.matched_appid !== null && running.matched_appid !== undefined) ||
+            Boolean(running.cover_url));
+        openLog({
+          game: linked
+            ? {
+                name: title,
+                appid: running.matched_appid === undefined ? null : running.matched_appid,
+                cover_url: running.cover_url || null,
+              }
+            : null,
+          title,
+          clipPath: payload.clip_path || null,
+          subtitle: title
+            ? 'Detected “' + title + '” running. Score it while the ending is fresh.'
+            : 'Fill in the details while the ending is fresh.',
+        });
+        if (payload.rating !== null && payload.rating !== undefined) {
+          els.ratingNumber.value = payload.rating;
+          els.ratingNumber.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (payload.review) els.reviewInput.value = payload.review;
+      });
+      await eventApi.listen('savepoint://wishlist-changed', async () => {
+        await loadWishlist();
+        renderLibrary();
+        renderDiscover();
+      });
+      await eventApi.listen('savepoint://diary-changed', async () => {
+        await loadEntries();
+        // Logging a game also drops it from Want to play.
+        await loadWishlist();
+        renderLibrary();
+        renderDiscover();
+        // Entry inserted as processing, or flipped to
+        // ready/failed: if its detail is open, swap in place.
+        syncOpenDetail();
+      });
+      // Background save finished (modal or this form): diary is
+      // already refreshed via diary-changed; surface warnings.
+      await eventApi.listen('savepoint://entry-saved', (event) => {
+        const payload = (event && event.payload) || {};
+        if (payload.warning) {
+          showToast(
+            'Saved “' + (payload.game_name || 'entry') + '” — ' + payload.warning,
+            'warning'
+          );
+        }
+      });
+      // Tray toggles land here so the capture panel and the autostart
+      // checkbox never disagree with the tray menu.
+      await eventApi.listen('savepoint://capture-changed', (event) => {
+        const payload = (event && event.payload) || {};
+        if (typeof payload.running === 'boolean') {
+          state.capture = {
+            running: payload.running,
+            message: typeof payload.message === 'string' ? payload.message : '',
+          };
+          state.captureKnown = true;
+          updateCaptureUI();
+        }
+      });
+      await eventApi.listen('savepoint://autostart-changed', (event) => {
+        state.autostart.enabled = Boolean(event && event.payload);
+        state.autostart.known = true;
+        updateAutostartUI();
+      });
+      await eventApi.listen('savepoint://settings-changed', (event) => {
+        state.settings = normalizeSettings(event && event.payload);
+        state.settingsKnown = true;
+        renderSettings();
+      });
+    } catch (err) {
+      showError('The Savepoint hotkey could not be registered: ' + errorMessage(err));
+    }
+  }
+
+  /* ---------------- Events ---------------- */
+
+  function bindEvents() {
+    els.logButton.addEventListener('click', () => openLog());
+    els.diaryEmptyLog.addEventListener('click', () => openLog());
+    els.libraryEmptyLog.addEventListener('click', () => openLog());
+    els.wishlistEmptyDiscover.addEventListener('click', () => switchView('discover'));
+    els.captureToggle.addEventListener('click', toggleCapture);
+    els.autostartToggle.addEventListener('change', toggleAutostart);
+    // Checked/disabled state for these inputs is renderSettings'
+    // job (it owns `editable`); here we only bind the change.
+    els.shareAudienceInputs.forEach((input) => {
+      input.addEventListener('change', () => {
+        if (!input.checked) return;
+        // Choosing in Settings answers the one-time question too.
+        saveSettings({ ...state.settings, share_audience: input.value, share_audience_asked: true });
+      });
+    });
+    els.modalPositionInputs.forEach((input) => {
+      input.addEventListener('change', () => {
+        if (input.checked) {
+          saveSettings({ ...state.settings, modal_position: input.value });
+        }
+      });
+    });
+    window.SPAccent.list.forEach((accent) => {
+      const label = document.createElement('label');
+      label.className = 'accent-option';
+      label.style.setProperty('--swatch', accent.hex);
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'accentColor';
+      input.value = accent.id;
+      input.disabled = true;
+      const swatch = document.createElement('span');
+      swatch.className = 'accent-swatch';
+      swatch.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span');
+      name.className = 'accent-name';
+      name.textContent = accent.name;
+      label.append(input, swatch, name);
+      input.addEventListener('change', () => {
+        if (!input.checked) return;
+        // Instant feedback; renderSettings re-applies the saved
+        // value, so a failed save visibly rolls back.
+        window.SPAccent.apply(input.value);
+        saveSettings({ ...state.settings, accent_color: input.value });
+      });
+      els.accentOptions.appendChild(label);
+    });
+    els.logStatusInputs.forEach((input) => {
+      input.addEventListener('change', updateLogStatusUI);
+    });
+    els.watermarkToggle.addEventListener('change', () => {
+      saveSettings({
+        ...state.settings,
+        watermark_enabled: els.watermarkToggle.checked,
+      });
+    });
+    els.watermarkDuration.addEventListener('change', () => {
+      saveSettings({
+        ...state.settings,
+        watermark_duration_secs: Number(els.watermarkDuration.value),
+      });
+    });
+    els.cardAuthor.addEventListener('change', () => {
+      saveSettings({
+        ...state.settings,
+        card_author: els.cardAuthor.value.trim() || 'Player',
+      });
+    });
+    els.bufferMinutes.addEventListener('input', () => {
+      // Live estimate while typing; the save happens on change.
+      renderBufferEstimate(els.bufferMinutes.value);
+    });
+    els.bufferMinutes.addEventListener('change', () => {
+      if (!els.bufferMinutes.value.trim()) {
+        renderSettings();
+        return;
+      }
+      saveSettings({
+        ...state.settings,
+        buffer_minutes: Number(els.bufferMinutes.value),
+      });
+    });
+    [
+      [els.trackGameToggle, 'game'],
+      [els.trackDiscordToggle, 'discord'],
+      [els.trackMicToggle, 'mic'],
+    ].forEach(([input, key]) => {
+      input.addEventListener('change', () => {
+        saveSettings({
+          ...state.settings,
+          audio_tracks: { ...state.settings.audio_tracks, [key]: input.checked },
+        });
+      });
+    });
+    els.gameAudioModeInputs.forEach((input) => {
+      input.addEventListener('change', () => {
+        if (input.checked) {
+          saveSettings({ ...state.settings, game_audio_mode: input.value });
+        }
+      });
+    });
+    els.clipsDirInput.addEventListener('change', () => {
+      const value = els.clipsDirInput.value.trim();
+      saveSettings({ ...state.settings, clips_dir: value || null });
+    });
+    els.clipsDirBrowse.addEventListener('click', async () => {
+      if (!isTauri || !state.settingsKnown) return;
+      try {
+        const picked = await invoke('pick_clips_dir');
+        if (typeof picked === 'string' && picked.trim()) {
+          saveSettings({ ...state.settings, clips_dir: picked.trim() });
+        }
+      } catch (err) {
+        setSettingsStatus('Could not open folder picker: ' + errorMessage(err), 'error');
+      }
+    });
+    els.clipsDirDefault.addEventListener('click', () => {
+      saveSettings({ ...state.settings, clips_dir: null });
+    });
+    els.retryButton.addEventListener('click', loadAll);
+    els.dismissError.addEventListener('click', clearError);
+    els.nowPlayingLog.addEventListener('click', () => openLogFromRunning(state.runningGame));
+
+    els.tabButtons.forEach((button) => {
+      button.addEventListener('click', () => switchView(button.dataset.view));
+    });
+
+    els.librarySearch.addEventListener('input', renderLibrary);
+    els.discoverSearch.addEventListener('input', queueDiscoverSearch);
+    els.discoverRetry.addEventListener('click', retryDiscover);
+    els.gameSearch.addEventListener('input', renderGameResults);
+    els.gamePickerToggle.addEventListener('click', () => {
+      setGamePickerOpen(!state.gamePickerOpen, true);
+    });
+    els.gameSearch.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setGamePickerOpen(false, false);
+        els.gamePickerToggle.focus();
+      }
+    });
+
+    els.gameTitle.addEventListener('input', () => {
+      if (state.selectedGame &&
+          els.gameTitle.value.trim() !== state.selectedGame.name) {
+        state.selectedGame = null;
+        updateSelectedHint();
+        renderGamePicker();
+        renderGameResults();
+      }
+    });
+
+    window.SPScore?.buildScoreScale(els.logScoreScale, (v) => setRating(v));
+    window.SPScore?.scoreScaleKeys(els.logScoreScale, () => els.ratingNumber.value, (v) => setRating(v));
+    window.SPScore?.buildScoreScale(els.editScoreScale, (v) => setEditRating(v));
+    window.SPScore?.scoreScaleKeys(els.editScoreScale, () => els.editRatingNumber.value, (v) => setEditRating(v));
+    els.ratingNumber.addEventListener('input', () => {
+      if (els.ratingNumber.value === '') return;
+      const rating = clampRating(els.ratingNumber.value);
+      if (rating === null) return;
+      window.SPScore?.paintScoreScale(els.logScoreScale, rating);
+      els.ratingDisplay.textContent = rating.toFixed(1);
+      els.ratingDisplay.className = 'rating-display ' + ratingTierClass(rating);
+    });
+    els.ratingNumber.addEventListener('change', () => setRating(els.ratingNumber.value));
+
+    els.attachClip.addEventListener('click', () => attachClip());
+    els.attachClipFromPc.addEventListener('click', attachClipFromPc);
+    els.removeClip.addEventListener('click', () => {
+      state.attachedClip = null;
+      updateClipUI('No clip attached yet.');
+    });
+    els.captureScreenshot?.addEventListener('click', () => captureScreenshotInto('log'));
+    els.attachScreenshotFromPc?.addEventListener('click', () => attachScreenshotInto('log'));
+    els.removeScreenshot?.addEventListener('click', () => {
+      state.attachedScreenshot = null;
+      paintScreenshot('log');
+    });
+    els.editCaptureScreenshot?.addEventListener('click', () => captureScreenshotInto('edit'));
+    els.editAttachScreenshotFromPc?.addEventListener('click', () => attachScreenshotInto('edit'));
+    els.editRemoveScreenshot?.addEventListener('click', () => {
+      state.editScreenshotPath = null;
+      paintScreenshot('edit');
+    });
+
+    els.logForm.addEventListener('submit', handleSave);
+    els.cancelLog.addEventListener('click', closeLog);
+    els.logClose.addEventListener('click', closeLog);
+
+    els.editEntry.addEventListener('click', startEdit);
+    if (els.favoriteEntry) els.favoriteEntry.addEventListener('click', toggleFavorite);
+    if (els.insightsYear) els.insightsYear.addEventListener('change', () => {
+      state.insightsYear = Number(els.insightsYear.value);
+      renderInsights();
+    });
+    if (els.downloadYearCard) {
+      els.downloadYearCard.addEventListener('click', downloadYearCard);
+    }
+    if (els.shelfFilters) {
+      els.shelfFilters.querySelectorAll('[data-shelf]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.shelfFilter = b.dataset.shelf;
+          renderWishlist();
+        });
+      });
+    }
+    els.cancelEdit.addEventListener('click', cancelEdit);
+    els.detailEditForm.addEventListener('submit', handleEditSave);
+    els.editAttachClipFromPc.addEventListener('click', attachEditClipFromPc);
+    els.editRemoveClip.addEventListener('click', () => {
+      state.editClipPath = null;
+      updateEditClipUI('No clip attached.');
+    });
+    els.editRatingNumber.addEventListener('input', () => {
+      if (els.editRatingNumber.value === '') return;
+      const rating = clampRating(els.editRatingNumber.value);
+      if (rating === null) return;
+      window.SPScore?.paintScoreScale(els.editScoreScale, rating);
+      els.editRatingDisplay.textContent = rating.toFixed(1);
+      els.editRatingDisplay.className =
+        'rating-display ' + ratingTierClass(rating);
+    });
+    els.editRatingNumber.addEventListener('change', () => {
+      setEditRating(els.editRatingNumber.value);
+    });
+    els.detailClose.addEventListener('click', closeDetail);
+    els.deleteEntry.addEventListener('click', () => {
+      els.deleteEntry.hidden = true;
+      els.deleteConfirm.hidden = false;
+      els.cancelDelete.focus();
+    });
+    els.cancelDelete.addEventListener('click', () => {
+      els.deleteConfirm.hidden = true;
+      els.deleteEntry.hidden = false;
+      els.deleteEntry.focus();
+    });
+    els.confirmDelete.addEventListener('click', deleteActiveEntry);
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (!els.logOverlay.hidden && state.gamePickerOpen) {
+        setGamePickerOpen(false, false);
+        els.gamePickerToggle.focus();
+      } else if (!els.logOverlay.hidden) closeLog();
+      else if (!els.detailOverlay.hidden && state.editingEntry) cancelEdit();
+      else if (!els.detailOverlay.hidden) closeDetail();
+    });
+  }
+
+  /* ---------------- Init ---------------- */
+
+  /* Catalog (IGDB, any platform) + cover-cache/IGDB settings.
+     Picking a catalog/manual game opens the normal log panel with
+     the platform pre-marked; status picker covers shelf too. */
+  function setupCatalog() {
+    const mount = document.getElementById('catalogMount');
+    if (mount && window.SPCatalog?.mount) {
+      window.SPCatalog.mount(mount, {
+        onPick: (game) => openLog({ game: { ...game, appid: null, source: 'catalog' } }),
+        onManual: (game) => openLog({ game: { ...game, appid: null, cover_url: null, source: 'manual' } }),
+      });
+    }
+    const idInput = document.getElementById('igdbClientId');
+    const secretInput = document.getElementById('igdbClientSecret');
+    const status = document.getElementById('igdbStatus');
+    const paintCreds = () => {
+      const has = Boolean(window.SPCatalog?.hasCreds?.());
+      if (status) status.textContent = has
+        ? 'Key saved on this PC. Catalog search is on.'
+        : 'No key saved — manual entry still works in Discover.';
+    };
+    document.getElementById('igdbSave')?.addEventListener('click', () => {
+      const id = idInput?.value.trim(), secret = secretInput?.value.trim();
+      if (!id || !secret) {
+        if (status) status.textContent = 'Paste both the Client ID and the Client Secret.';
+        return;
+      }
+      window.SPCatalog?.setCreds?.(id, secret);
+      if (secretInput) secretInput.value = '';
+      paintCreds();
+      showToast('Catalog key saved on this PC.');
+    });
+    document.getElementById('igdbClear')?.addEventListener('click', () => {
+      window.SPCatalog?.clearCreds?.();
+      if (idInput) idInput.value = '';
+      if (secretInput) secretInput.value = '';
+      paintCreds();
+    });
+    paintCreds();
+
+    const cacheStatus = document.getElementById('coverCacheStatus');
+    const paintCache = async () => {
+      if (!cacheStatus || !window.SPCoverCache?.stats) return;
+      try {
+        const s = await window.SPCoverCache.stats();
+        const mb = s.bytes ? ' · ~' + (s.bytes / 1048576).toFixed(1) + ' MB' : '';
+        cacheStatus.textContent = s.count + ' covers cached' + mb + '.';
+      } catch { cacheStatus.textContent = 'Cover cache unavailable in this webview.'; }
+    };
+    document.getElementById('coverCacheClear')?.addEventListener('click', async () => {
+      await window.SPCoverCache?.clear?.().catch(() => {});
+      paintCache();
+      showToast('Cover cache cleared.');
+    });
+    paintCache();
+  }
+
+  /* Auto-update asks first (Rust dialog); these events only feed
+     the opt-in analytics taxonomy — no version string leaves. */
+  function setupUpdateEvents() {
+    const listen = window.__TAURI__?.event?.listen;
+    if (!listen) return;
+    listen('savepoint://update-offered', () =>
+      window.SPAnalytics?.track('update_offered')).catch(() => {});
+    listen('savepoint://update-accepted', () =>
+      window.SPAnalytics?.track('update_accepted')).catch(() => {});
+    listen('savepoint://update-postponed', () =>
+      window.SPAnalytics?.track('update_postponed')).catch(() => {});
+  }
+
+  function init() {
+    /* Every boot step is isolated (2026-12-26: one ReferenceError
+       in bindEvents killed init before loadAll, leaving every
+       section on its loading skeleton forever). A broken step
+       logs and shows in the error banner; data loading always
+       runs, and each section settles on its own. */
+    const step = (label, fn) => {
+      try { fn(); } catch (err) {
+        console.error('[savepoint] boot step failed:', label, err);
+        try {
+          showError('Part of Savepoint could not start (' + label +
+            '). Your diary data is untouched — restart the app, and ' +
+            'if it persists, report this message.');
+        } catch { /* banner itself broken; console has it */ }
+      }
+    };
+    step('events', bindEvents);
+    step('warning', () => { els.appWarning.hidden = isTauri; });
+    step('rating', () => setRating(8));
+    step('diary', renderDiary);
+    step('library', renderLibrary);
+    step('discover', renderDiscover);
+    step('shelf', renderWishlist);
+    step('game picker', renderGamePicker);
+    step('game results', renderGameResults);
+    step('capture', updateCaptureUI);
+    step('autostart', updateAutostartUI);
+    step('settings', renderSettings);
+    step('clip', () => updateClipUI('No clip attached yet.'));
+    step('hotkey', setupHotkey);
+    step('catalog', setupCatalog);
+    step('update events', setupUpdateEvents);
+    loadAll();
+    loadAutostart();
+    loadSettings();
+    /* Account sync (src/sync.js): when rows arrive from another
+       device, reload diary + shelf in place. A missing 011
+       migration is named once, calmly. */
+    document.addEventListener('savepoint:sync-applied', () => {
+      loadEntries();
+      loadWishlist();
+    });
+    document.addEventListener('savepoint:sync-needs-migration', () => {
+      showToast('Cross-device sync needs supabase/011_sync.sql run in the Supabase SQL editor. Until then this device keeps its own diary and shelf.', 'warning');
+    });
+  }
+
+  init();
+})();

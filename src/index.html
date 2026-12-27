@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Savepoint</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="system.css">
+  <script src="posthog-config.js"></script>
+  <script src="accent.js"></script>
+  <script src="analytics.js" defer></script>
+  <script src="motion.js" defer></script>
+  <script src="score.js" defer></script>
+  <script src="cover-cache.js" defer></script>
+  <script src="catalog.js" defer></script>
+  <script src="media.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1>Savepoint</h1>
+          <p class="tagline">Every ending, kept.</p>
+        </div>
+      </div>
+
+      <div class="capture-panel" aria-label="Capture status">
+        <span id="captureDot" class="capture-dot is-unknown" aria-hidden="true"></span>
+        <div class="capture-copy">
+          <strong id="captureTitle">Capture</strong>
+          <span id="captureMessage">Checking capture status…</span>
+        </div>
+        <button id="captureToggle" class="btn btn-ghost btn-small" type="button" disabled>
+          Checking…
+        </button>
+      </div>
+
+      <button id="logButton" class="btn btn-primary" type="button">
+        + Log a finished game
+      </button>
+    </header>
+
+    <div id="appWarning" class="banner banner-warning" role="note" hidden>
+      <strong>You are viewing Savepoint in a browser.</strong>
+      <span>
+        Open the Savepoint desktop app to detect your Steam library, capture clips,
+        and save entries. This page is only the app interface.
+      </span>
+    </div>
+
+    <div id="errorBanner" class="banner banner-error" role="alert" hidden>
+      <span id="errorText"></span>
+      <span class="banner-actions">
+        <button id="retryButton" class="btn btn-ghost btn-small" type="button">Retry</button>
+        <button id="dismissError" class="btn btn-ghost btn-small" type="button">Dismiss</button>
+      </span>
+    </div>
+
+    <div id="nowPlaying" class="now-playing" hidden>
+      <span class="now-playing-dot" aria-hidden="true"></span>
+      <span id="nowPlayingText" class="now-playing-text"></span>
+      <button id="nowPlayingLog" class="btn btn-ghost btn-small" type="button">
+        Log this game
+      </button>
+    </div>
+
+    <nav class="tabs" aria-label="Savepoint sections">
+      <button class="tab-button is-active" type="button" data-view="diary" aria-selected="true">
+        Diary <span id="diaryCount" class="tab-count">0</span>
+      </button>
+      <button class="tab-button" type="button" data-view="library" aria-selected="false">
+        Library <span id="libraryCount" class="tab-count">0</span>
+      </button>
+      <button class="tab-button" type="button" data-view="discover" aria-selected="false">
+        Discover
+      </button>
+      <button class="tab-button" type="button" data-view="wishlist" aria-selected="false">
+        Shelf <span id="wishlistCount" class="tab-count">0</span>
+      </button>
+      <button class="tab-button" type="button" data-view="profile" aria-selected="false">
+        Profile
+      </button>
+      <button class="tab-button" type="button" data-view="settings" aria-selected="false">
+        Settings
+      </button>
+    </nav>
+
+    <main>
+      <section id="diaryView" aria-labelledby="diaryHeading">
+        <h2 id="diaryHeading" class="sr-only">Diary</h2>
+        <div class="section-head section-head-quiet">
+          <p class="eyebrow">Your finished games</p>
+          <p id="diaryStats" class="diary-stats" hidden></p>
+        </div>
+
+
+        <div id="listFilters" class="list-filters" hidden></div>
+
+        <div id="diaryLoading" class="loading-state" role="status">Loading your diary…</div>
+        <div id="diaryGrid" class="cover-grid" hidden></div>
+        <div id="diaryInsights" class="insights" hidden>
+          <div class="feature-head">
+            <h3>Your year in endings</h3>
+            <div class="insights-controls">
+              <label class="sr-only" for="insightsYear">Year</label>
+              <select id="insightsYear" class="insights-year"></select>
+              <button id="downloadYearCard" class="btn btn-ghost btn-small" type="button">
+                Download year card (PNG)
+              </button>
+            </div>
+          </div>
+          <div id="insightsBody"></div>
+        </div>
+
+
+        <div id="diaryEmpty" class="empty-state" hidden>
+          <div class="empty-mark" aria-hidden="true"></div>
+          <h3>No games logged yet</h3>
+          <p>
+            Finish a game, press your Savepoint hotkey, and give it a score.
+            Your covers, reviews, and ending clips will collect here.
+          </p>
+          <button id="diaryEmptyLog" class="btn btn-primary" type="button">
+            Log your first game
+          </button>
+        </div>
+      </section>
+
+      <section id="libraryView" aria-labelledby="libraryHeading" hidden>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">On this PC</p>
+            <h2 id="libraryHeading" class="sr-only">Library</h2>
+            <p id="librarySubtitle" class="section-subtitle">
+              Installed Steam games detected on this PC.
+            </p>
+          </div>
+          <label class="search-field">
+            <span class="sr-only">Search installed games</span>
+            <input id="librarySearch" type="search" placeholder="Search installed games…"
+                   autocomplete="off">
+          </label>
+        </div>
+
+        <div id="libraryLoading" class="loading-state" role="status">
+          Looking for your Steam library…
+        </div>
+        <div id="libraryGrid" class="cover-grid" hidden></div>
+
+        <div id="libraryEmpty" class="empty-state" hidden>
+          <div class="empty-mark" aria-hidden="true"></div>
+          <h3 id="libraryEmptyTitle">Steam library not found</h3>
+          <p id="libraryEmptyText">
+            No installed Steam games were detected. You can still log a finished
+            game by entering its title manually.
+          </p>
+          <button id="libraryEmptyLog" class="btn btn-primary" type="button">
+            Log a game manually
+          </button>
+        </div>
+      </section>
+      <section id="discoverView" aria-labelledby="discoverHeading" hidden>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Steam catalog</p>
+            <h2 id="discoverHeading" class="sr-only">Discover</h2>
+            <p id="discoverSubtitle" class="section-subtitle">
+              Popular now on Steam — click a cover to log it, or search
+              for any game.
+            </p>
+          </div>
+          <label class="search-field discover-search">
+            <span class="sr-only">Search the Steam catalog</span>
+            <input id="discoverSearch" type="search"
+                   placeholder="Search games on Steam…"
+                   autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+
+        <div id="discoverHint" class="empty-state">
+          <div class="empty-mark" aria-hidden="true"></div>
+          <h3>Find a game to log</h3>
+          <p>
+            Popular games load here when you open Discover, or search a
+            title above. Pick a cover, give it a score from 0 to 10, and
+            it lands in your diary — even if it is not installed on this PC.
+          </p>
+        </div>
+
+        <div id="discoverLoading" class="loading-state" role="status" hidden>
+          Loading popular games…
+        </div>
+        <div id="discoverGrid" class="cover-grid" hidden></div>
+
+        <div id="discoverEmpty" class="empty-state" hidden>
+          <div class="empty-mark" aria-hidden="true"></div>
+          <h3 id="discoverEmptyTitle">No games found</h3>
+          <p id="discoverEmptyText"></p>
+          <button id="discoverRetry" class="btn btn-ghost" type="button" hidden>
+            Try again
+          </button>
+        </div>
+        <div class="feature-head">
+          <h3>Any platform — game catalog</h3>
+          <p>Finished it on PlayStation, Switch, Xbox or anywhere else? Search the IGDB catalog (your own free key, in Settings) or add it by hand, and mark the platform yourself. No platform connectors, no account linking.</p>
+        </div>
+        <div id="catalogMount"></div>
+      </section>
+      <section id="wishlistView" aria-labelledby="wishlistHeading" hidden>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Someday shelf</p>
+            <h2 id="wishlistHeading" class="sr-only">Shelf</h2>
+            <p id="wishlistSubtitle" class="section-subtitle">
+              Games waiting for their ending.
+            </p>
+          </div>
+        </div>
+
+        <div id="shelfFilters" class="segmented" role="tablist" aria-label="Shelf status">
+          <button class="segmented-btn is-active" type="button" data-shelf="all" role="tab" aria-selected="true">All</button>
+          <button class="segmented-btn" type="button" data-shelf="want" role="tab" aria-selected="false">Want</button>
+          <button class="segmented-btn" type="button" data-shelf="playing" role="tab" aria-selected="false">Playing</button>
+          <button class="segmented-btn" type="button" data-shelf="abandoned" role="tab" aria-selected="false">Abandoned</button>
+        </div>
+
+        <div id="wishlistLoading" class="loading-state" role="status" hidden>
+          Loading your list…
+        </div>
+        <div id="wishlistGrid" class="cover-grid" hidden></div>
+
+        <div id="wishlistEmpty" class="empty-state" hidden>
+          <div class="empty-mark" aria-hidden="true"></div>
+          <h3>Nothing on the shelf yet</h3>
+          <p>
+            See a game you want to finish someday? Tap “+ Want” on any
+            cover in Library or Discover and it waits here. Move it to
+            Playing when you start, Abandoned when you drop it — and
+            when you beat it, log it from here into your diary.
+          </p>
+          <button id="wishlistEmptyDiscover" class="btn btn-primary" type="button">
+            Browse Discover
+          </button>
+        </div>
+      </section>
+
+      <section id="profileView" aria-labelledby="profileHeading" hidden>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Your profile</p>
+            <h2 id="profileHeading" class="sr-only">Profile</h2>
+            <p id="profileSubtitle" class="section-subtitle">
+              What other players see when they open you from the feed.
+            </p>
+          </div>
+        </div>
+        <div id="profileHead" class="profile-head"></div>
+        <div id="topFour" class="top-four" hidden>
+          <div class="feature-head">
+            <h3>Top 4 favorites</h3>
+            <p>Pin up to four endings from their detail panel. They live here, on your profile — not in the diary.</p>
+          </div>
+          <div id="topFourGrid" class="top-four-grid"></div>
+        </div>
+        <div class="feature-head">
+          <h3>Recent endings</h3>
+        </div>
+        <div id="profileRecent" class="cover-grid"></div>
+        <div id="profileEmpty" class="empty-state" hidden>
+          <div class="empty-mark" aria-hidden="true"></div>
+          <h3>Nothing here yet</h3>
+          <p>Finish a game and log it — your profile fills itself.</p>
+        </div>
+      </section>
+
+      <section id="settingsView" aria-labelledby="settingsHeading" hidden>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Preferences</p>
+            <h2 id="settingsHeading" class="sr-only">Settings</h2>
+            <p class="section-subtitle">
+              How the quick-log modal appears and what happens to your clips.
+              Changes save automatically.
+            </p>
+          </div>
+          <p id="settingsStatus" class="settings-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <div id="settingsNote" class="banner banner-warning settings-note" role="note" hidden>
+          <strong>Settings need the desktop app.</strong>
+          <span>
+            You are viewing Savepoint in a browser, so these controls are
+            disabled. Open the Savepoint desktop app to change them.
+          </span>
+        </div>
+
+        <div class="settings-grid">
+          <div class="settings-card">
+            <h3>Accent colour</h3>
+            <p class="settings-card-text">
+              One accent carries score, recording and selection across
+              the whole app — overlay, toasts and the year card too.
+              Ultraviolet is the Savepoint default; pick another and
+              everything follows instantly.
+            </p>
+            <div id="accentOptions" class="accent-options" role="radiogroup"
+                 aria-label="Accent colour"></div>
+          </div>
+
+          <div class="settings-card">
+            <h3>Default sharing audience</h3>
+            <p class="settings-card-text">
+              Where a finished game posts by default when you are
+              signed in. This governs auto-posting only: sharing by
+              hand from an entry can always override it, including
+              when the default is Offline.
+            </p>
+            <div class="status-picker" role="radiogroup" aria-label="Default sharing audience">
+              <label class="status-option">
+                <input type="radio" name="shareAudience" value="community" disabled>
+                <span class="status-box" aria-hidden="true"></span>
+                <span class="status-name">Community</span>
+              </label>
+              <label class="status-option">
+                <input type="radio" name="shareAudience" value="friends" disabled>
+                <span class="status-box" aria-hidden="true"></span>
+                <span class="status-name">Friends only</span>
+              </label>
+              <label class="status-option">
+                <input type="radio" name="shareAudience" value="offline" disabled>
+                <span class="status-box" aria-hidden="true"></span>
+                <span class="status-name">Offline only</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h3>Quick-log modal position</h3>
+            <p class="settings-card-text">
+              Where the score modal appears on screen when you press the
+              Savepoint hotkey.
+            </p>
+            <div class="settings-options" role="radiogroup" aria-label="Quick-log modal position">
+              <label class="settings-option">
+                <input type="radio" name="modalPosition" value="center" disabled>
+                <span class="settings-option-copy">
+                  <strong>Center</strong>
+                  <span>Middle of the screen — hard to miss, easy to score and dismiss.</span>
+                </span>
+              </label>
+              <label class="settings-option">
+                <input type="radio" name="modalPosition" value="left-middle" disabled>
+                <span class="settings-option-copy">
+                  <strong>Left middle</strong>
+                  <span>Against the left edge, vertically centered, clear of most HUDs.</span>
+                </span>
+              </label>
+              <label class="settings-option">
+                <input type="radio" name="modalPosition" value="bottom-right" disabled>
+                <span class="settings-option-copy">
+                  <strong>Bottom right</strong>
+                  <span>Classic toast corner — least intrusive while a game is still up.</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h3>Score card on clips</h3>
+            <label class="settings-toggle">
+              <input id="watermarkToggle" type="checkbox" disabled>
+              <span>Burn a score card into saved clips</span>
+            </label>
+            <p class="settings-card-text">
+              When on, Savepoint burns an acrylic arc band across the
+              bottom of the clip — flat game cover, game name, your review
+              typing itself out, your signature and the score large on
+              the right, PlayStation trophy style. It re-encodes in the
+              background after you save, so the modal closes immediately.
+              If it fails, the entry still saves with the original clip.
+            </p>
+            <label class="settings-duration">
+              <span>Signed by</span>
+              <span class="settings-duration-control">
+                <input id="cardAuthor" type="text" maxlength="40" value="Player"
+                       autocomplete="off" disabled
+                       aria-label="Name signed under the review on the score card">
+              </span>
+            </label>
+            <label class="settings-duration">
+              <span>Card duration</span>
+              <span class="settings-duration-control">
+                <input id="watermarkDuration" type="number" min="2" max="15" step="1"
+                       value="5" inputmode="numeric" disabled
+                       aria-label="Score card duration in seconds, 2 to 15">
+                <span>seconds</span>
+              </span>
+            </label>
+          </div>
+
+          <div class="settings-card">
+            <h3>Clip audio</h3>
+            <p class="settings-card-text">
+              Which recorded layers make it into the final clip. You can
+              still change this per clip in the quick-log modal.
+            </p>
+            <div class="settings-options">
+              <label class="settings-toggle">
+                <input id="trackGameToggle" type="checkbox" disabled>
+                <span>Game audio</span>
+              </label>
+              <label class="settings-toggle">
+                <input id="trackDiscordToggle" type="checkbox" disabled>
+                <span>Discord voice</span>
+              </label>
+              <label class="settings-toggle">
+                <input id="trackMicToggle" type="checkbox" disabled>
+                <span>Microphone</span>
+              </label>
+            </div>
+            <p class="settings-card-text">
+              Game layer source: isolated captures only the detected
+              game's own sound (Chrome and notifications stay out);
+              system captures everything except Discord.
+            </p>
+            <div class="settings-options" role="radiogroup" aria-label="Game audio source">
+              <label class="settings-option">
+                <input type="radio" name="gameAudioMode" value="isolated" disabled>
+                <span class="settings-option-copy">
+                  <strong>Isolated game only</strong>
+                  <span>Only the detected game's process. Falls back to system until a game is detected.</span>
+                </span>
+              </label>
+              <label class="settings-option">
+                <input type="radio" name="gameAudioMode" value="system" disabled>
+                <span class="settings-option-copy">
+                  <strong>System minus Discord</strong>
+                  <span>Everything the PC plays except Discord voice.</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h3>Clips folder</h3>
+            <p class="settings-card-text">
+              Where saved ending clips are written. By default they go to
+              your Videos folder, in a Savepoint subfolder, so they are
+              easy to find and share. Changing this only affects new
+              clips — clips already saved stay where they are and keep
+              working in your diary.
+            </p>
+            <label class="settings-clips-label" for="clipsDirInput">Folder</label>
+            <div class="settings-clips-row">
+              <input id="clipsDirInput" type="text" spellcheck="false"
+                     autocomplete="off" disabled
+                     aria-label="Folder where saved clips are written">
+              <button id="clipsDirBrowse" class="btn btn-ghost btn-small" type="button" disabled>
+                Browse…
+              </button>
+            </div>
+            <div class="settings-clips-row">
+              <button id="clipsDirDefault" class="btn btn-ghost btn-small" type="button" disabled>
+                Use default (Videos\Savepoint)
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h3>Startup</h3>
+            <label class="autostart-toggle settings-toggle">
+              <input id="autostartToggle" type="checkbox" disabled>
+              <span>Start with Windows</span>
+            </label>
+            <p class="settings-card-text">
+              Savepoint starts minimized to the system tray when Windows
+              starts, so the hotkey and capture buffer are ready before
+              you play.
+            </p>
+          </div>
+
+          <div class="settings-card">
+            <h3>Capture buffer</h3>
+            <label class="settings-duration settings-buffer-field">
+              <span>Recording buffer</span>
+              <span class="settings-duration-control">
+                <input id="bufferMinutes" type="number" min="1" max="30" step="1"
+                       value="5" inputmode="numeric" disabled
+                       aria-label="Recording buffer in minutes, 1 to 30">
+                <span>minutes</span>
+              </span>
+            </label>
+            <p id="bufferEstimate" class="settings-card-text" role="status"></p>
+            <p class="settings-card-text">
+              While capture is running, Savepoint keeps the last
+              <span id="bufferMinutesText">5 minutes</span> buffered on disk.
+              Pressing the hotkey saves that whole window as your ending
+              clip — you can trim it down in the quick-log modal before
+              saving the entry. Longer buffers keep more of the ending,
+              and hold more disk while capture runs.
+            </p>
+          </div>
+
+          <div class="settings-card">
+            <h3>Usage stats</h3>
+            <label class="settings-toggle">
+              <input id="analyticsToggle" type="checkbox">
+              <span>Share anonymous usage events</span>
+            </label>
+            <p class="settings-card-text">
+              Off unless you turn it on. When on, Savepoint sends named
+              events only — which tabs and actions get used, whether a
+              log had a clip, a score range — so we can see where people
+              click and what to improve. Never game names, reviews,
+              clips, file paths or usernames, and no click tracking.
+              Turning it off stops collection immediately and deletes
+              anything queued on this PC.
+            </p>
+            <p id="analyticsNote" class="settings-card-text" hidden>
+              Not configured in this build (posthog-config.js is empty),
+              so nothing can be sent either way.
+            </p>
+          </div>
+
+          <div class="settings-card">
+            <h3>Game catalog (IGDB)</h3>
+            <p class="settings-card-text">
+              Search any game on any platform in Discover. IGDB needs a
+              free Twitch app key of your own — it stays on this PC and
+              is never sent anywhere except Twitch/IGDB. Without a key,
+              manual entry still works. How to get one: docs/CATALOG.md.
+            </p>
+            <label class="settings-clips-label" for="igdbClientId">Twitch Client ID</label>
+            <input id="igdbClientId" type="text" autocomplete="off" spellcheck="false">
+            <label class="settings-clips-label" for="igdbClientSecret">Twitch Client Secret</label>
+            <input id="igdbClientSecret" type="password" autocomplete="off" spellcheck="false">
+            <div class="settings-clips-row">
+              <button id="igdbSave" class="btn btn-ghost btn-small" type="button">Save key</button>
+              <button id="igdbClear" class="btn btn-ghost btn-small" type="button">Remove key</button>
+            </div>
+            <p id="igdbStatus" class="settings-card-text" role="status"></p>
+          </div>
+
+          <div class="settings-card">
+            <h3>Cover cache</h3>
+            <p class="settings-card-text">
+              Covers are cached on this PC as resized WebP thumbnails so
+              the diary, shelf and Discover open fast and work offline.
+            </p>
+            <p id="coverCacheStatus" class="settings-card-text" role="status">—</p>
+            <div class="settings-clips-row">
+              <button id="coverCacheClear" class="btn btn-ghost btn-small" type="button">Clear cover cache</button>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h3>Discord bot</h3>
+            <p class="settings-card-text">
+              Add the Savepoint bot to your Discord server and link a
+              channel: endings you share can be announced there. Only
+              what you share is ever sent — your private diary never is.
+            </p>
+            <div id="discordBotMount"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span class="app-footer-note">
+        Savepoint lives in the system tray — closing this window keeps the
+        hotkey and capture buffer running. Quit from the tray icon.
+        Local-first: your diary and clips stay on this PC.
+      </span>
+    </footer>
+  </div>
+
+  <!-- Entry detail: right-hand side panel, page stays navigable -->
+  <div id="detailOverlay" class="modal-overlay" hidden>
+    <div class="modal modal-detail" role="dialog" aria-modal="false" aria-labelledby="detailTitle">
+      <button id="detailClose" class="icon-button modal-close" type="button"
+              aria-label="Close entry details">&times;</button>
+
+      <div class="detail-layout">
+        <div id="detailCover" class="detail-cover"></div>
+
+        <div class="detail-info">
+          <p class="eyebrow">Finished game</p>
+          <h2 id="detailTitle">Untitled game</h2>
+          <p id="detailMeta" class="detail-meta"></p>
+
+          <div id="detailReadonly">
+          <div class="detail-rating-row">
+            <span id="detailRating" class="detail-rating">—</span>
+            <span class="detail-rating-scale">/ 10</span>
+          </div>
+
+          <p id="detailFacts" class="detail-facts"></p>
+
+          <h3 class="detail-subheading">Review</h3>
+          <p id="detailReview" class="detail-review">No review written.</p>
+
+          <h3 class="detail-subheading">Ending clip</h3>
+          <div id="detailClip" class="detail-clip"></div>
+
+          <div id="detailScreenshotWrap" hidden>
+            <h3 class="detail-subheading">Screenshot</h3>
+            <img id="detailScreenshot" class="detail-screenshot" alt="Screenshot of the ending">
+          </div>
+
+          <p id="detailError" class="form-error" role="alert" hidden></p>
+
+          <div class="detail-actions">
+            <button id="favoriteEntry" class="btn btn-ghost" type="button" aria-pressed="false">
+              Pin to Top 4
+            </button>
+            <button id="editEntry" class="btn btn-ghost" type="button">
+              Edit entry
+            </button>
+            <button id="deleteEntry" class="btn btn-danger-ghost" type="button">
+              Delete entry
+            </button>
+            <span id="deleteConfirm" class="delete-confirm" hidden>
+              <span>Delete this entry for good?</span>
+              <button id="confirmDelete" class="btn btn-danger btn-small" type="button">
+                Yes, delete
+              </button>
+              <button id="cancelDelete" class="btn btn-ghost btn-small" type="button">
+                Keep it
+              </button>
+            </span>
+          </div>
+          </div>
+
+          <form id="detailEditForm" hidden novalidate>
+            <fieldset class="field status-field">
+              <legend class="field-label">Status</legend>
+              <div class="status-picker" role="radiogroup" aria-label="Game status">
+                <label class="status-option">
+                  <input type="radio" name="editStatus" value="completed" checked>
+                  <span class="status-box" aria-hidden="true"></span>
+                  <span class="status-name">Completed</span>
+                </label>
+                <label class="status-option is-disabled" title="A diary entry is a finished game. Delete the entry to move it back to the shelf.">
+                  <input type="radio" name="editStatus" value="want" disabled>
+                  <span class="status-box" aria-hidden="true"></span>
+                  <span class="status-name">Want</span>
+                </label>
+                <label class="status-option is-disabled" title="A diary entry is a finished game. Delete the entry to move it back to the shelf.">
+                  <input type="radio" name="editStatus" value="playing" disabled>
+                  <span class="status-box" aria-hidden="true"></span>
+                  <span class="status-name">Playing</span>
+                </label>
+                <label class="status-option is-disabled" title="A diary entry is a finished game. Delete the entry to move it back to the shelf.">
+                  <input type="radio" name="editStatus" value="abandoned" disabled>
+                  <span class="status-box" aria-hidden="true"></span>
+                  <span class="status-name">Abandoned</span>
+                </label>
+              </div>
+              <p class="field-hint">
+                A diary entry is a finished game. To move it back to the
+                shelf, delete the entry and add it again from Discover.
+              </p>
+            </fieldset>
+
+            <div class="field">
+              <span class="field-label">Your score</span>
+              <div class="score-control">
+            <output id="editRatingDisplay" class="rating-display" for="editRatingNumber">8.0</output>
+            <div class="score-main">
+              <div id="editScoreScale" class="score-scale" role="slider" tabindex="0"
+                   aria-label="Score from 0 to 10, arrow keys adjust by half a point"
+                   aria-valuemin="0" aria-valuemax="11" aria-valuenow="8"></div>
+              <div class="score-row">
+                <span class="score-ticks-label" aria-hidden="true"><span>0</span><span>5</span><span>10</span></span>
+                <span class="rating-number-row">
+                  <input id="editRatingNumber" type="number" min="0" max="11" step="0.1" value="8.0"
+                         inputmode="decimal" aria-label="Type the score, 0 to 10">
+                  <span class="rating-scale">/ 10</span>
+                </span>
+              </div>
+              <p class="score-hint">0 unplayable · 10 all-timer · 11 beyond the scale</p>
+            </div>
+          </div>
+            </div>
+
+            <div class="field">
+              <label for="editFinishedDate">Finished on</label>
+              <input id="editFinishedDate" type="date">
+            </div>
+
+            <div class="field-row">
+              <label class="settings-toggle">
+                <input id="editReplay" type="checkbox">
+                <span>Replay (finished it before)</span>
+              </label>
+              <label class="field-inline" for="editHours">Hours played
+                <input id="editHours" type="number" min="0" max="10000" step="0.1"
+                       inputmode="decimal" placeholder="—">
+              </label>
+            </div>
+
+            <div class="field">
+              <label for="editLists">Lists <span class="label-optional">(comma-separated)</span></label>
+              <input id="editLists" type="text" maxlength="240" autocomplete="off"
+                     placeholder="e.g. soulslikes finished, for 2027">
+            </div>
+
+            <div class="field">
+              <label for="editReview">Review <span class="label-optional">(optional)</span></label>
+              <textarea id="editReview" maxlength="280" rows="4"
+                        placeholder="What will you remember about this one?"></textarea>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Ending clip or screenshot</span>
+              <div id="editClipBox" class="clip-box">
+                <div class="clip-copy">
+                  <strong id="editClipStatus">No clip attached.</strong>
+                  <span id="editClipPath" class="clip-path"></span>
+                </div>
+                <div class="clip-actions">
+                  <button id="editAttachClipFromPc" class="btn btn-ghost btn-small" type="button">
+                    Attach clip from PC
+                  </button>
+                  <button id="editRemoveClip" class="btn btn-ghost btn-small" type="button" hidden>
+                    Remove clip
+                  </button>
+                </div>
+              </div>
+              <div class="screenshot-box">
+                <div class="clip-copy">
+                  <strong id="editScreenshotStatus">No screenshot.</strong>
+                  <span id="editScreenshotPath" class="clip-path"></span>
+                </div>
+                <img id="editScreenshotPreview" class="screenshot-preview" alt="" hidden>
+                <div class="clip-actions">
+                  <button id="editCaptureScreenshot" class="btn btn-ghost btn-small" type="button">Capture screenshot</button>
+                  <button id="editAttachScreenshotFromPc" class="btn btn-ghost btn-small" type="button">Attach image from PC</button>
+                  <button id="editRemoveScreenshot" class="btn btn-ghost btn-small" type="button" hidden>Remove</button>
+                </div>
+              </div>
+              <p class="field-hint">
+                Attaching copies the file into your clips folder. Removing
+                detaches it from this entry when you save.
+              </p>
+            </div>
+
+            <p id="editError" class="form-error" role="alert" hidden></p>
+
+            <div class="form-actions">
+              <button id="cancelEdit" class="btn btn-ghost" type="button">Cancel</button>
+              <button id="saveEdit" class="btn btn-primary" type="submit">Save changes</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log a finished game: right-hand side panel, page stays navigable -->
+  <div id="logOverlay" class="modal-overlay" hidden>
+    <div class="modal modal-log" role="dialog" aria-modal="false" aria-labelledby="logHeading">
+      <button id="logClose" class="icon-button modal-close" type="button"
+              aria-label="Close log form">&times;</button>
+
+      <form id="logForm" novalidate>
+        <p class="eyebrow">New diary entry</p>
+        <h2 id="logHeading">Log a finished game</h2>
+        <p id="logSubtitle" class="modal-subtitle">
+          Pick an installed game or enter a title manually.
+        </p>
+
+        <div class="field">
+          <span class="field-label" id="gamePickerLabel">Game</span>
+          <button id="gamePickerToggle" class="game-picker-toggle" type="button"
+                  aria-expanded="false" aria-controls="gamePickerPanel"
+                  aria-haspopup="listbox" aria-labelledby="gamePickerLabel gamePickerName">
+            <span id="gamePickerCover" class="game-picker-cover" aria-hidden="true"></span>
+            <span class="game-picker-copy">
+              <strong id="gamePickerName">Pick an installed game</strong>
+              <span id="gamePickerMeta">Click to search your Steam library</span>
+            </span>
+            <span class="game-picker-chevron" aria-hidden="true">⌄</span>
+          </button>
+          <div id="gamePickerPanel" hidden>
+            <label class="sr-only" for="gameSearch">Search installed games</label>
+            <input id="gameSearch" type="search" placeholder="Search your Steam library…"
+                   autocomplete="off">
+            <div id="gameResults" class="game-results" role="listbox"
+                 aria-label="Installed games"></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="gameTitle">Game title</label>
+          <input id="gameTitle" type="text" placeholder="e.g. Hollow Knight"
+                 autocomplete="off" required>
+          <p id="selectedGameHint" class="field-hint">
+            Manual entry — no Steam game linked.
+          </p>
+        </div>
+
+        <div class="field-row">
+          <label class="field-inline" for="platformInput">Platform
+            <input id="platformInput" type="text" maxlength="60" autocomplete="off"
+                   placeholder="e.g. PlayStation 5, Switch, PC">
+          </label>
+          <label class="field-inline" for="externalMediaInput">Clip link (optional)
+            <input id="externalMediaInput" type="url" maxlength="500" autocomplete="off"
+                   placeholder="YouTube / Streamable / Vimeo link">
+          </label>
+        </div>
+        <p class="field-hint">
+          A clip link shares without uploading media: the community sees
+          the embed, the file stays wherever you posted it.
+        </p>
+
+
+        <fieldset class="field status-field">
+          <legend class="field-label">Status</legend>
+          <div class="status-picker" role="radiogroup" aria-label="Game status">
+            <label class="status-option">
+              <input type="radio" name="logStatus" value="completed" checked>
+              <span class="status-box" aria-hidden="true"></span>
+              <span class="status-name">Completed</span>
+            </label>
+            <label class="status-option">
+              <input type="radio" name="logStatus" value="want">
+              <span class="status-box" aria-hidden="true"></span>
+              <span class="status-name">Want</span>
+            </label>
+            <label class="status-option">
+              <input type="radio" name="logStatus" value="playing">
+              <span class="status-box" aria-hidden="true"></span>
+              <span class="status-name">Playing</span>
+            </label>
+            <label class="status-option">
+              <input type="radio" name="logStatus" value="abandoned">
+              <span class="status-box" aria-hidden="true"></span>
+              <span class="status-name">Abandoned</span>
+            </label>
+          </div>
+          <p class="field-hint" id="statusHint">
+            Completed goes to your diary with score and clip. The rest
+            live on your shelf until the ending.
+          </p>
+        </fieldset>
+
+        <div class="field" data-completed-only>
+          <span class="field-label">Your score</span>
+          <div class="score-control">
+            <output id="ratingDisplay" class="rating-display" for="ratingNumber">8.0</output>
+            <div class="score-main">
+              <div id="logScoreScale" class="score-scale" role="slider" tabindex="0"
+                   aria-label="Score from 0 to 10, arrow keys adjust by half a point"
+                   aria-valuemin="0" aria-valuemax="11" aria-valuenow="8"></div>
+              <div class="score-row">
+                <span class="score-ticks-label" aria-hidden="true"><span>0</span><span>5</span><span>10</span></span>
+                <span class="rating-number-row">
+                  <input id="ratingNumber" type="number" min="0" max="11" step="0.1" value="8.0"
+                         inputmode="decimal" aria-label="Type the score, 0 to 10">
+                  <span class="rating-scale">/ 10</span>
+                </span>
+              </div>
+              <p class="score-hint">0 unplayable · 10 all-timer · 11 beyond the scale</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="field" data-completed-only>
+          <label for="finishedDate">Finished on</label>
+          <input id="finishedDate" type="date">
+          <p class="field-hint">Defaults to today — backdate it for games you finished earlier.</p>
+        </div>
+
+        <div class="field-row" data-completed-only>
+          <label class="settings-toggle">
+            <input id="replayInput" type="checkbox">
+            <span>Replay (finished it before)</span>
+          </label>
+          <label class="field-inline" for="hoursInput">Hours played
+            <input id="hoursInput" type="number" min="0" max="10000" step="0.1"
+                   inputmode="decimal" placeholder="—">
+          </label>
+        </div>
+
+        <div class="field" data-completed-only>
+          <label for="listsInput">Lists <span class="label-optional">(comma-separated)</span></label>
+          <input id="listsInput" type="text" maxlength="240" autocomplete="off"
+                 placeholder="e.g. soulslikes finished, for 2027">
+        </div>
+
+        <div class="field" data-completed-only>
+          <label for="reviewInput">Review <span class="label-optional">(optional)</span></label>
+          <textarea id="reviewInput" maxlength="280" rows="4"
+                    placeholder="What will you remember about this one?"></textarea>
+        </div>
+
+        <div class="field" data-completed-only>
+          <span class="field-label">Ending clip or screenshot</span>
+          <div class="clip-box">
+            <div class="clip-copy">
+              <strong id="clipStatus">No clip attached yet.</strong>
+              <span id="clipPath" class="clip-path"></span>
+            </div>
+            <div class="clip-actions">
+              <button id="attachClip" class="btn btn-ghost btn-small" type="button">
+                Attach last 5 minutes
+              </button>
+              <button id="attachClipFromPc" class="btn btn-ghost btn-small" type="button">
+                Attach clip from PC
+              </button>
+              <button id="removeClip" class="btn btn-ghost btn-small" type="button" hidden>
+                Remove clip
+              </button>
+            </div>
+          </div>
+          <div class="screenshot-box">
+            <div class="clip-copy">
+              <strong id="screenshotStatus">No screenshot.</strong>
+              <span id="screenshotPath" class="clip-path"></span>
+            </div>
+            <img id="screenshotPreview" class="screenshot-preview" alt="" hidden>
+            <div class="clip-actions">
+              <button id="captureScreenshot" class="btn btn-ghost btn-small" type="button">Capture screenshot</button>
+              <button id="attachScreenshotFromPc" class="btn btn-ghost btn-small" type="button">Attach image from PC</button>
+              <button id="removeScreenshot" class="btn btn-ghost btn-small" type="button" hidden>Remove</button>
+            </div>
+          </div>
+          <p id="clipHint" class="field-hint">
+            Capture must be running to save the last ~5 minutes, or attach
+            a video file from this PC.
+          </p>
+        </div>
+
+        <p id="formError" class="form-error" role="alert" hidden></p>
+
+        <div class="form-actions">
+          <button id="cancelLog" class="btn btn-ghost" type="button">Cancel</button>
+          <button id="saveEntry" class="btn btn-primary" type="submit">Save to diary</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+  <script src="player.js" defer></script>
+  <script src="community.js" defer></script>
+  <script src="sync.js" defer></script>
+  <script src="keyboard.js" defer></script>
+  <script src="palette.js" defer></script>
+  <script src="supabase-config.js"></script>
+  <script src="terms.js"></script>
+  <script src="account.js" defer></script>
+  <script src="privacy.js" defer></script>
+  <script src="drafts.js" defer></script>
+  <script src="discord-bot.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+[package]
+name = "savepoint"
+version = "0.1.0"
+edition = "2021"
+description = "Savepoint — a local Letterboxd for games: log finished games with a clip of the ending"
+license = "MIT"
+
+[lib]
+name = "savepoint_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+# Optional "Start with Windows" (off by default; the plugin's own
+# registration — Windows Run key — is the source of truth, no settings
+# file of our own). Registered with a --minimized arg so an autostarted
+# Savepoint lives in the tray until summoned.
+tauri-plugin-autostart = "2"
+# Native folder picker for the clips folder setting.
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+savepoint-core = { path = "../crates/savepoint-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Synchronous HTTP for the keyless Steam storefront endpoints (catalog
+# search + popular list). Called only from spawn_blocking with a hard
+# timeout, so the UI thread never waits on the network; no async HTTP
+# runtime needed for two GET endpoints.
+ureq = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# WASAPI multilayer audio (game/Discord/mic). Pinned exactly: the API
+# surface changed across 0.2x releases (WaveFormat::new by value,
+# initialize_client with session GUID, include_tree=false meaning
+# EXCLUDE_TARGET_PROCESS_TREE), and src/audio.rs is written and
+# checked against 0.28.0 specifically. Bump deliberately.
+wasapi = "=0.28.0"
