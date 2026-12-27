@@ -2433,6 +2433,67 @@ fn quit_from_tray(app: tauri::AppHandle) {
     });
 }
 
+/// Stop the capture buffer because the process is about to exit or
+/// hand over to the updater's installer. Returns whether the buffer
+/// was wanted, so a failed update can resume it.
+///
+/// This exists because tray Quit used to be the only path that
+/// stopped capture: the updater closed the app itself and
+/// `app.restart()`/exit orphaned the ffmpeg child (Windows does not
+/// kill children with the parent), whose open DLL handles in the
+/// install directory then failed the NSIS install with "Error
+/// opening file for writing: ...\ffmpeg\avcodec-62.dll".
+/// `Capture::stop` clears `wanted`, so the buffer guard cannot
+/// revive ffmpeg while the installer runs.
+///
+/// Waits up to `wait_for_lock` for the capture lock (a clip save
+/// holds it while assembling); if the lock never frees, hard-kills
+/// the ffmpeg by PID instead of leaving an orphan. The NSIS
+/// pre-install hook (src-tauri/windows/hooks.nsh) is the final
+/// backstop for anything still holding the install directory.
+fn stop_capture_for_exit(app: &tauri::AppHandle, wait_for_lock: Duration) -> bool {
+    let Some(state) = app.try_state::<AppState>() else {
+        return false;
+    };
+    let deadline = Instant::now() + wait_for_lock;
+    loop {
+        match state.capture.try_lock() {
+            Ok(mut capture) => {
+                let was_wanted = capture.wanted;
+                capture.stop();
+                return was_wanted;
+            }
+            Err(_) => {
+                if Instant::now() >= deadline {
+                    capture::kill_capture_ffmpeg_hard();
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+    }
+}
+
+/// Undo [`stop_capture_for_exit`] after a failed update install:
+/// mark the buffer wanted again and let the guard revive it on its
+/// next tick. A buffer the user had explicitly stopped stays off.
+fn resume_capture_after_failed_update(app: &tauri::AppHandle, was_wanted: bool) {
+    if !was_wanted {
+        return;
+    }
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    let status = match state.capture.lock() {
+        Ok(mut capture) => {
+            capture.wanted = true;
+            capture_status_of(&mut capture)
+        }
+        Err(_) => return,
+    };
+    publish_capture(app, &status);
+}
+
 /// Build the system tray: Open / Start-Stop capture buffer / Start with
 /// Windows (check) / Quit. Left click opens the main window; the menu
 /// is right-click only. Failure is non-fatal (logged in setup): the app
@@ -2691,8 +2752,32 @@ fn spawn_update_check(app: tauri::AppHandle) {
             if accepted { "savepoint://update-accepted" } else { "savepoint://update-postponed" },
             (),
         );
-        if accepted && update.download_and_install(|_, _| {}, || {}).await.is_ok() {
-            app.restart();
+        if !accepted {
+            return;
+        }
+        // Stop capture BEFORE the installer runs: the buffer's
+        // ffmpeg holds the bundled DLLs in the install directory
+        // open, and the installer closing/restarting the app does
+        // not kill that child (see stop_capture_for_exit). Generous
+        // lock wait so an in-flight clip save can finish first.
+        let app_for_stop = app.clone();
+        let was_wanted = tauri::async_runtime::spawn_blocking(move || {
+            stop_capture_for_exit(&app_for_stop, Duration::from_secs(20))
+        })
+        .await
+        .unwrap_or(false);
+        match update.download_and_install(|_, _| {}, || {}).await {
+            Ok(()) => app.restart(),
+            Err(_) => {
+                // Install failed and we are still the old version:
+                // bring the buffer back instead of leaving capture
+                // silently off until the next launch.
+                let app_for_resume = app.clone();
+                let _ = tauri::async_runtime::spawn_blocking(move || {
+                    resume_capture_after_failed_update(&app_for_resume, was_wanted)
+                })
+                .await;
+            }
         }
     });
 }
@@ -3183,8 +3268,24 @@ pub fn run() {
             get_autostart,
             set_autostart
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Savepoint");
+        .build(tauri::generate_context!())
+        .expect("error while building Savepoint")
+        .run(|app, event| {
+            // Every exit path stops capture, not just tray Quit:
+            // app.exit, app.restart (updater) and last-window-close
+            // all land here, and none of them kills the ffmpeg
+            // child on Windows. An orphaned ffmpeg holds the
+            // bundled DLLs in the install directory open and breaks
+            // the next install. Short lock wait: exit must not hang
+            // behind a clip save; the hard-kill fallback and the
+            // NSIS pre-install hook cover that case.
+            if matches!(
+                event,
+                tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+            ) {
+                stop_capture_for_exit(app, Duration::from_millis(250));
+            }
+        });
 }
 
 #[cfg(test)]

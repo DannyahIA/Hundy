@@ -57,7 +57,12 @@
     "targets": [
       "nsis",
       "msi"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installerHooks": "./windows/hooks.nsh"
+      }
+    }
   },
   "identifier": "dev.dannyahia.savepoint",
   "productName": "Savepoint",

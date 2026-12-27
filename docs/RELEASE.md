@@ -1,5 +1,26 @@
 # Publicar uma versão
 
+## v0.1.2 — instalador não trava mais no ffmpeg
+
+O auto-update fechava o app, mas o ffmpeg do buffer de captura
+continuava rodando órfão segurando as DLLs em
+`%LOCALAPPDATA%\Savepoint\ffmpeg\`, e o instalador NSIS falhava com
+"Error opening file for writing: ...\avcodec-62.dll". Correções em
+três camadas: o app para a captura antes de baixar/instalar o
+update (e retoma se a instalação falhar), toda saída do app para a
+captura (`RunEvent::ExitRequested`/`Exit`, não só o Quit da
+bandeja), e o hook `NSIS_HOOK_PREINSTALL`/`PREUNINSTALL`
+(`src-tauri/windows/hooks.nsh`, ligado em `tauri.conf.json`) encerra
+processos Savepoint/ffmpeg de dentro da pasta de instalação antes
+de copiar/remover arquivos — essa camada é a que salva o update
+vindo de uma versão antiga ou de um órfão de crash. O MSI não tem
+hook equivalente; instalação manual via MSI depende da parada na
+saída do app e do prompt do Windows Installer.
+
+Se um instalador antigo já estiver travado nesse erro: encerre o
+`ffmpeg.exe` no Gerenciador de Tarefas (Detalhes) e clique em
+Repetir.
+
 ## v0.1.1 (com auto-update)
 
 A v0.1.1 liga o auto-update. O workflow de release

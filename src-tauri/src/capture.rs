@@ -51,6 +51,7 @@ use savepoint_core::{
 };
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -86,6 +87,49 @@ fn wait_with_timeout(child: &mut Child, timeout: std::time::Duration) -> std::io
     }
 }
 
+/// PID of the running capture ffmpeg, 0 when none. Mirrored outside
+/// the Capture lock so exit/update paths can hard-kill the child
+/// even when the lock is held by a clip save: an orphaned ffmpeg
+/// keeps the bundled DLLs in the install directory open, which is
+/// what made the NSIS auto-update fail with "Error opening file for
+/// writing: ...\ffmpeg\avcodec-62.dll" after the app had closed
+/// (Windows does not kill children when a parent exits). Cleared on
+/// stop and when a dead child is reaped; the only reader is
+/// [`kill_capture_ffmpeg_hard`] at exit/update time.
+static CAPTURE_FFMPEG_PID: AtomicU32 = AtomicU32::new(0);
+
+/// Last-resort kill of the capture ffmpeg by PID, for exit paths
+/// that could not take the Capture lock. Normal stops go through
+/// [`Capture::stop`], which asks ffmpeg to finish its segment
+/// cleanly first; this is only for "the process is going away and
+/// the child must not outlive it".
+pub fn kill_capture_ffmpeg_hard() {
+    let pid = CAPTURE_FFMPEG_PID.swap(0, Ordering::SeqCst);
+    if pid == 0 {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("taskkill")
+            .args(["/F", "/PID", &pid.to_string()])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .status();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = Command::new("kill")
+            .args(["-9", &pid.to_string()])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
 pub struct Capture {
     child: Option<Child>,
     audio: AudioCapture,
@@ -116,6 +160,17 @@ pub struct Capture {
     /// Game-audio capture mode from Settings; applied at start and
     /// by the foreground watcher while running.
     pub game_audio_mode: GameAudioMode,
+}
+
+/// Dropping the capture must never orphan its ffmpeg: the child
+/// holds the bundled DLLs in the install directory open, and an
+/// orphan blocks the installer from overwriting them. Exit paths
+/// stop capture explicitly (see lib.rs `stop_capture_for_exit`);
+/// this is the backstop for every other teardown order.
+impl Drop for Capture {
+    fn drop(&mut self) {
+        self.stop();
+    }
 }
 
 fn now_unix() -> u64 {
@@ -389,6 +444,7 @@ impl Capture {
             Some(child) => match child.try_wait() {
                 Ok(Some(_)) => {
                     self.child = None;
+                    CAPTURE_FFMPEG_PID.store(0, Ordering::SeqCst);
                     self.message = "capture stopped (ffmpeg exited)".into();
                     false
                 }
@@ -455,6 +511,7 @@ impl Capture {
         let (child, source, encoder) = started.ok_or_else(|| {
             format!("capture could not start with any encoder/source. Last failure: {last_error}")
         })?;
+        CAPTURE_FFMPEG_PID.store(child.id(), Ordering::SeqCst);
         self.child = Some(child);
         self.wanted = true;
         self.source = Some(source);
@@ -493,10 +550,18 @@ impl Capture {
                 let _ = stdin.write_all(b"q");
             }
             // Bounded: a stuck ffmpeg gets killed, never waited on forever.
-            let _ = wait_with_timeout(
+            if wait_with_timeout(
                 &mut child,
                 std::time::Duration::from_secs(STOP_TIMEOUT_SECS),
-            );
+            )
+            .is_err()
+            {
+                // Even the wait failed: kill outright rather than
+                // leave a child holding the install directory open.
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            CAPTURE_FFMPEG_PID.store(0, Ordering::SeqCst);
         }
         self.message = "capture buffer is off".into();
     }
