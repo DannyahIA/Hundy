@@ -5,6 +5,7 @@
 > Draft, no legal review yet; review before public launch.
 
 Responsável / Maintainer: Daniel Tavares (pessoa física / individual).
+Contato / Contact: danieltavares.mata@gmail.com.
 
 ## PT-BR
 

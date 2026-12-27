@@ -2,7 +2,7 @@
   "bundle": { "createUpdaterArtifacts": true },
   "plugins": {
     "updater": {
-      "pubkey": "COLE_AQUI_A_CHAVE_PUBLICA",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI0Q0MyNTAzQzAwQThFMDkKUldRSmpnckFBeVhNdEFBSkFJRGFPWWZONW1QSy8wSDRjVm5CdnZ5QVJoMk5JZTJTSDdNRTJ0dUkK",
       "endpoints": ["https://github.com/DannyahIA/savepoint/releases/latest/download/latest.json"]
     }
   }

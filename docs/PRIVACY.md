@@ -16,9 +16,7 @@
 ### Quem é o controlador
 
 Savepoint é mantido por Daniel Tavares (pessoa física).
-Contato do encarregado de dados (DPO): ⚠️ **[PENDENTE: e-mail público de contato — caixa no Resend com o nome final do app / PENDING: public contact email — Resend mailbox under the app's final name]**.
-Enquanto esse campo não for preenchido, o app não deve ser
-lançado publicamente.
+Contato do encarregado de dados (DPO): danieltavares.mata@gmail.com.
 
 ### O princípio: local primeiro
 
@@ -110,8 +108,7 @@ apagar sua conta e dados pelo app a qualquer momento.
 ### Controller
 
 Savepoint is maintained by Daniel Tavares (an individual).
-Data protection contact: ⚠️ **[PENDENTE: e-mail público de contato — caixa no Resend com o nome final do app / PENDING: public contact email — Resend mailbox under the app's final name]**. The app should
-not launch publicly until this is filled in.
+Data protection contact: danieltavares.mata@gmail.com.
 
 ### Local first
 

@@ -1,45 +1,58 @@
 # Publicar uma versão
 
-## v0.1.0 (sem auto-update)
+## v0.1.1 (com auto-update)
 
-A v0.1.0 sai **sem auto-update**: `src-tauri/tauri.updater.conf.json`
-ainda tem a pubkey placeholder (`COLE_AQUI_A_CHAVE_PUBLICA`), então o
-workflow de release (`.github/workflows/release.yml`) builda só com
-`--config src-tauri/tauri.release.conf.json` (ffmpeg embutido). O app
-só registra o plugin de update se a config `updater` existir no build
-(`src-tauri/src/lib.rs`), então sem ela nada quebra — só não há
-verificação de atualização. Quem instalar a v0.1.0 atualiza na mão
-baixando o instalador novo.
+A v0.1.1 liga o auto-update. O workflow de release
+(`.github/workflows/release.yml`) builda com
+`--config src-tauri/tauri.release.conf.json` (ffmpeg embutido) **e**
+`--config src-tauri/tauri.updater.conf.json` (updater), usando os
+secrets `TAURI_SIGNING_PRIVATE_KEY` e
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. O app só registra o plugin de
+update e verifica atualização se a config `updater` existir no build
+(`src-tauri/src/lib.rs`: `plugins.contains_key("updater")` →
+`spawn_update_check`); sem ela, nada quebra e não há verificação.
+Quem instalou a v0.1.0 (sem updater) atualiza na mão uma vez para a
+v0.1.1; daí em diante o app pergunta antes de instalar a próxima.
 
-Passos:
+### Passos do Dan (uma vez, antes da tag v0.1.1)
 
-1. Confira a versão (`0.1.0`) em `src-tauri/tauri.conf.json`,
-   `src-tauri/Cargo.toml` (ambos já em `0.1.0`).
-2. `supabase-config.js` e `posthog-config.js` precisam estar no commit
-   do build com as chaves públicas, senão o instalador sai sem
-   comunidade/analytics.
-3. Crie e envie a tag: `git tag v0.1.0 && git push origin v0.1.0`.
+1. Gere o par de chaves do signer (na sua máquina, fora do repo):
+   `cargo tauri signer generate -w ~/.tauri/savepoint.key`
+   Defina uma senha e guarde a chave privada (`~/.tauri/savepoint.key`)
+   e a senha fora do repo, em local seguro. Perder a chave ou a senha
+   = ninguém mais recebe atualização automática.
+2. Cole a chave **pública** que o comando imprime em
+   `src-tauri/tauri.updater.conf.json`, substituindo o placeholder
+   `COLE_AQUI_A_CHAVE_PUBLICA` no campo `plugins.updater.pubkey`.
+   Confira o endpoint:
+   `https://github.com/DannyahIA/savepoint/releases/latest/download/latest.json`.
+3. No GitHub (repo `DannyahIA/savepoint` → Settings → Secrets and
+   variables → Actions), crie os secrets:
+   - `TAURI_SIGNING_PRIVATE_KEY`: conteúdo do arquivo
+     `~/.tauri/savepoint.key` (a chave privada inteira).
+   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: a senha definida no passo 1.
+4. Confira a versão `0.1.1` em `src-tauri/tauri.conf.json`,
+   `src-tauri/Cargo.toml` e `crates/savepoint-core/Cargo.toml`
+   (já bumpada). `supabase-config.js` e `posthog-config.js` precisam
+   estar no commit do build com as chaves públicas, senão o
+   instalador sai sem comunidade/analytics.
+5. Commit na sua autoria e tag:
+   `git add -A && git commit -m "Savepoint v0.1.1" && git push`
+   depois `git tag v0.1.1 && git push origin v0.1.1`.
    O workflow roda em `windows-latest`, baixa o ffmpeg pinado
    (`scripts/fetch-ffmpeg.ps1`) e cria um release **draft** com os
-   instaladores NSIS/MSI.
-4. Confira o draft no GitHub, baixe o instalador, teste numa máquina
-   limpa e só então publique o release.
+   instaladores NSIS/MSI, os artefatos de update assinados e o
+   `latest.json`.
+6. Confira o draft no GitHub, baixe o instalador, teste numa máquina
+   limpa e só então publique o release. O repositório (ou ao menos
+   os releases) precisa ser público para o app baixar atualizações
+   do endpoint `latest.json`.
 
-Sem assinatura de código, o SmartScreen do Windows mostra o aviso de
-app desconhecido: "Mais informações" → "Executar assim mesmo".
+Sem assinatura de código, o SmartScreen do Windows pode mostrar o
+aviso de app desconhecido: "Mais informações" → "Executar assim
+mesmo". Isso é separado da assinatura do updater acima.
 
-## v0.2 em diante (ligar o auto-update)
+## Histórico: v0.1.0 (sem auto-update)
 
-1. Uma vez: `cargo tauri signer generate -w ~/.tauri/savepoint.key`.
-   Guarde a chave privada e a senha fora do repo (perder = ninguém
-   mais recebe atualização).
-2. Cole a chave pública em `src-tauri/tauri.updater.conf.json` e
-   confira o nome do repositório no endpoint.
-3. No GitHub, crie os secrets `TAURI_SIGNING_PRIVATE_KEY` e
-   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-4. No workflow, restaure as duas envs `TAURI_SIGNING_*` e adicione
-   `--config src-tauri/tauri.updater.conf.json` aos `args` do
-   tauri-action (os comentários no YAML marcam os dois lugares).
-5. Suba a versão, crie a tag, confira o rascunho e publique. O
-   repositório (ou ao menos os releases) precisa ser público para o
-   app baixar atualizações.
+A v0.1.0 saiu sem auto-update porque a pubkey ainda era placeholder.
+Quem a instalou atualiza manualmente para a v0.1.1.

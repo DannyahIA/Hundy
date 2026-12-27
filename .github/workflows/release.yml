@@ -15,14 +15,10 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # v0.2+: restore TAURI_SIGNING_PRIVATE_KEY and
-          # TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets here for the updater.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Savepoint ${{ github.ref_name }}
           releaseDraft: true
-          # v0.1.0 ships without auto-update: tauri.updater.conf.json still has a
-          # placeholder pubkey. From v0.2, after generating the signer keypair
-          # and setting the TAURI_SIGNING_* secrets, add back:
-          #   --config src-tauri/tauri.updater.conf.json
-          args: --config src-tauri/tauri.release.conf.json
+          args: --config src-tauri/tauri.release.conf.json --config src-tauri/tauri.updater.conf.json
