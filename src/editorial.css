@@ -1,0 +1,512 @@
+/* Savepoint — Editorial organizado (B+C), 2026-12-27.
+   Loaded last. Alma: B Brutalismo editorial. Organização:
+   C Launcher moderno (sidebar quieta tipo Hydra, chrome mínimo).
+   Blueprint é tempero (year card, vazio, celebração, ticket),
+   não base. Contrato: hierarquia tamanho→contraste→cor→posição
+   →respiro; grade de 8pt (4 meio-passo); escala tipográfica
+   1.25 com degraus nomeados em tokens.css. Espécimes da página
+   do design system são normativos; divergência é bug.
+   Momento pôster (um por tela) × momento ferramenta (quieto). */
+
+/* ---------- kill the old ornament layer ---------- */
+.barcode, .hero::before, .empty-state::after,
+.toast.is-celebrate::after { background: none; }
+.insights { background-image: none; }
+.eyebrow, .tagline, .card-meta, .detail-meta, .diary-stats,
+.tab-count, .capture-copy strong, .field-label, .kudos-count,
+.palette-foot, .post-meta {
+  font-size: var(--text-meta);
+  line-height: var(--leading-meta);
+}
+body { font-size: var(--text-corpo); line-height: var(--leading-body); }
+
+/* ---------- launcher shell: quiet sidebar (C) ---------- */
+@media (min-width: 901px) {
+  .app-shell {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr auto;
+    min-height: 100vh;
+    transition: none;
+  }
+  body.panel-detail-open .app-shell,
+  body.panel-log-open .app-shell,
+  body:has(#detailOverlay:not([hidden])) .app-shell {
+    width: auto;
+    margin: 0;
+    padding-right: var(--panel-w);
+  }
+  body.panel-log-open .app-shell { padding-right: var(--panel-w-log); }
+  .topbar {
+    grid-column: 1; grid-row: 1;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-md);
+    padding: var(--space-lg) var(--space-md) var(--space-md);
+    border-bottom: 0;
+  }
+  .brand { margin-right: 0; gap: var(--space-sm); min-width: 0; }
+  .brand > div { min-width: 0; }
+  .brand-mark { flex: none; }
+  /* 232px sidebar: wordmark must fit beside the mark, never cut */
+  .brand h1 {
+    font-size: var(--text-titulo-card);
+    line-height: var(--leading-title-sm);
+    letter-spacing: .02em;
+    white-space: nowrap;
+  }
+  .tagline {
+    font-size: var(--text-meta); line-height: var(--leading-meta);
+    letter-spacing: .08em;
+  }
+  /* Capture status stacks: dot + copy on one line, toggle full
+     width below -- nothing squeezed or truncated at 232px. */
+  .capture-panel {
+    order: 3; flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-sm);
+    padding: 0; min-width: 0;
+  }
+  .capture-copy { flex: 1 1 96px; min-width: 0; }
+  .capture-copy strong, .capture-copy span { overflow-wrap: anywhere; }
+  #captureToggle { flex: 1 1 100%; }
+  #logButton { order: 2; width: 100%; }
+  .tabs {
+    grid-column: 1; grid-row: 2 / span 4;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-half);
+    padding: var(--space-sm) var(--space-md);
+    border-bottom: 0;
+    overflow: visible;
+  }
+  .tab-button {
+    text-align: left;
+    padding: var(--space-xs) var(--space-sm);
+    font-size: var(--text-apoio);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .app-shell > .banner, .app-shell > .now-playing {
+    grid-column: 2;
+    margin: var(--space-md) var(--space-lg) 0;
+  }
+  main {
+    grid-column: 2; grid-row: 1 / span 5;
+    padding: var(--space-lg);
+    min-width: 0;
+  }
+  .app-footer { grid-column: 1; grid-row: 6; }
+}
+/* One Log action per screen: while the Diary hero is up, its
+   englobed header carries the button and the sidebar one hides.
+   Other screens (and the empty diary) keep the sidebar button. */
+body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
+  display: none;
+}
+.tagline { color: var(--muted-foreground); }
+.tab-button { color: var(--muted-foreground); background: none; border: 0; }
+.tab-button:hover { color: var(--bone); background: var(--surface-1); }
+.tab-button.is-active, .tab-button[aria-selected="true"] {
+  color: var(--bone);
+  background: var(--surface-2);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+.tab-count { color: var(--faint); float: right; }
+
+/* ---------- screen headers: editorial, subordinated ---------- */
+.section-head { margin-bottom: var(--space-lg); gap: var(--space-md); }
+.section-head h2, .community h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-display-sm);
+  line-height: var(--leading-display-sm);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: .01em;
+}
+.section-subtitle {
+  font-size: var(--text-apoio);
+  line-height: var(--leading-sm);
+  color: var(--muted-foreground);
+  max-width: 56ch;
+}
+.feature-head { margin: var(--space-xl) 0 var(--space-md); }
+.feature-head h3 {
+  font-family: var(--font-display);
+  font-size: var(--text-titulo-card);
+  line-height: var(--leading-title-sm);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+.feature-head p { font-size: var(--text-apoio); color: var(--muted-foreground); max-width: 64ch; }
+
+/* ---------- Diary hero: the poster moment ---------- */
+.diary-hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 39%);
+  grid-template-rows: auto 1fr;
+  min-height: 480px;
+  margin: calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg)) var(--space-lg);
+  background: var(--night);
+  color: var(--bone);
+}
+.diary-hero[hidden] { display: none; }
+/* z2: accent mass, bleeds to the banner's own edges only; it
+   sits over the title block so a long title is cut at the seam,
+   never printed across the mass or the game card inside it. */
+.hero-mass {
+  position: absolute; inset: 0 0 0 auto; z-index: 2;
+  width: 39%;
+  background: var(--accent);
+  overflow: hidden;
+}
+/* The game's art fills the WHOLE mass (Dan, 2026-12-27):
+   full-bleed edge to edge, no contained card, no border, no
+   shadow, no margin. The accent survives as a seam line on the
+   mass's left edge plus button/meta/selection elsewhere, so the
+   identity holds on any of the 7 accents. No art (or art that
+   fails every fallback) removes .has-art and the solid accent
+   mass + cut initial return exactly as before. */
+.hero-art {
+  position: absolute; z-index: 1;
+  inset: 0;
+  margin: 0;
+}
+.hero-art-cover {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+/* While art loads (or if it never lands) the accent mass shows
+   through under the cut initial -- never a placeholder slab. */
+.hero-art-cover .cover-fallback { opacity: 0; }
+.hero-mass.has-art { border-left: 4px solid var(--accent); }
+/* Scrim only where text lives: dark at the top for the Log
+   action, dark at the bottom for score/rec. Middle stays art. */
+.hero-mass.has-art::after {
+  content: ""; position: absolute; inset: 0; z-index: 2;
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / .45), transparent 22%),
+    linear-gradient(to top, rgb(0 0 0 / .6), transparent 46%);
+  pointer-events: none;
+}
+/* The cut outlined initial is a graphic layer OVER the mass --
+   over the solid accent, and over the art when art is the mass's
+   background (Dan, 2026-12-27: the bg never overwrites the
+   style). z3 inside the mass: above art (z1) and scrim (z2),
+   below the score box and header, which are siblings above the
+   whole mass. Over art it inverts (white stroke, difference),
+   same signature as the score. */
+.hero-initial {
+  position: absolute; z-index: 3;
+  top: calc(-1 * var(--space-xl)); right: calc(-1 * var(--space-lg));
+  font-family: var(--font-display);
+  font-size: var(--text-ghost);
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 2px var(--accent-ink);
+  opacity: .55;
+  pointer-events: none;
+}
+.hero-mass.has-art .hero-initial {
+  -webkit-text-stroke: 2px #fff;
+  mix-blend-mode: difference;
+  opacity: .9;
+}
+/* z4: screen header over the poster, inverted, functional */
+.hero-head {
+  position: relative; z-index: 4;
+  grid-column: 1 / -1;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-lg) 0;
+}
+.hero-eyebrow {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  line-height: var(--leading-meta); font-weight: var(--weight-meta);
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--accent-bright); margin: 0 0 var(--space-xs);
+}
+.hero-subtitle {
+  font-family: var(--font-display);
+  font-size: var(--text-display-sm); line-height: var(--leading-display-sm);
+  text-transform: uppercase; margin: 0;
+}
+.hero-log { flex: none; }
+/* z1: dominant title block, under the mass seam */
+.hero-body {
+  position: relative; z-index: 1;
+  padding: var(--space-xl) var(--space-lg) var(--space-lg);
+  align-self: end;
+  min-width: 0;
+}
+.hero-meta {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  line-height: var(--leading-meta); font-weight: var(--weight-meta);
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--accent-bright); margin: 0 0 var(--space-sm);
+}
+.hero-finished {
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-poster-sm), 7cqi, var(--text-poster));
+  line-height: .9; text-transform: uppercase;
+  color: transparent; -webkit-text-stroke: 2px var(--bone);
+  margin: 0;
+}
+.hero-title {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: clamp(var(--text-poster), 11cqi, var(--text-poster-max));
+  line-height: .92; text-transform: uppercase;
+  margin: 0;
+  /* overflow cut by the banner seam, never over the score box */
+  max-width: 108%;
+  overflow-wrap: anywhere;
+}
+.hero-review {
+  font-size: var(--text-corpo); line-height: var(--leading-body);
+  color: var(--muted-foreground);
+  max-width: 44ch; margin: var(--space-md) 0 0;
+  display: -webkit-box; -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical; overflow: hidden;
+}
+.hero-actions { margin-top: var(--space-md); display: flex; gap: var(--space-sm); }
+/* z3: score on the mass, transparent, art + initial behind */
+.hero-scorebox {
+  position: relative; z-index: 3;
+  padding: var(--space-xl) var(--space-lg) var(--space-lg);
+  align-self: end; text-align: right;
+  color: var(--accent-ink);
+}
+.hero-yourscore, .hero-rec {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  line-height: var(--leading-meta); font-weight: var(--weight-meta);
+  letter-spacing: .12em; text-transform: uppercase; margin: 0;
+}
+.hero-rec { margin-top: var(--space-half); }
+.hero-score {
+  font-family: var(--font-display);
+  font-size: clamp(var(--text-poster-xl), 12cqi, var(--text-score));
+  line-height: .9; margin: var(--space-sm) 0 0;
+}
+/* Over the art background the whole score block inverts --
+   "Your score", clip state and the protagonist numeral react
+   against the art itself (white + difference, the reactive
+   signature), never plain bone text with a shadow. The bottom
+   scrim darkens the backdrop so the inversion lands near-white
+   and stays legible. */
+.diary-hero:has(.hero-mass.has-art) .hero-scorebox {
+  color: #fff;
+  mix-blend-mode: difference;
+}
+.diary-hero:has(.hero-mass.has-art) .hero-log {
+  background: var(--accent); color: var(--accent-ink);
+}
+.diary-subhead { margin-top: 0; }
+@media (max-width: 900px) {
+  .diary-hero { margin: 0 0 var(--space-lg); min-height: 400px;
+    grid-template-columns: minmax(0, 1fr) minmax(160px, 39%); }
+  .hero-subtitle { font-size: var(--text-titulo-card); line-height: var(--leading-title-sm); }
+  .hero-body, .hero-scorebox { padding: var(--space-lg) var(--space-md) var(--space-md); }
+  .hero-head { padding: var(--space-md) var(--space-md) 0; }
+}
+
+/* ---------- tool moment: grids, cards, quiet ---------- */
+.cover-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: var(--space-md);
+}
+.card { background: none; border: 0; padding: 0; text-align: left; }
+.card-name {
+  display: block; margin-top: var(--space-xs);
+  font-size: var(--text-apoio); line-height: var(--leading-sm);
+  font-weight: var(--weight-lead); color: var(--bone);
+}
+.card-meta { display: block; color: var(--faint); margin-top: var(--space-half); }
+.rating-badge {
+  font-family: var(--font-display);
+  font-size: var(--text-titulo-card); line-height: 1;
+  mix-blend-mode: difference; color: var(--bone);
+}
+.list-filters, .segmented { gap: var(--space-xs); margin-bottom: var(--space-md); }
+.list-chip, .segmented-btn {
+  font-size: var(--text-apoio); padding: var(--space-xs) var(--space-sm);
+  background: var(--surface-1); color: var(--muted-foreground); border: 0;
+}
+.list-chip.is-active, .segmented-btn.is-active {
+  background: var(--accent); color: var(--accent-ink); font-weight: var(--weight-lead);
+}
+.search-field input, input[type="search"], input[type="text"],
+input[type="number"], input[type="date"], textarea, select {
+  font-size: var(--text-corpo); line-height: var(--leading-body);
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--surface-2); color: var(--bone);
+  border: 1px solid var(--input); border-radius: var(--radius-control);
+}
+.btn {
+  font-size: var(--text-apoio); font-weight: var(--weight-lead);
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-control); border: 0;
+}
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover { background: var(--accent-bright); }
+.btn-ghost { background: var(--surface-2); color: var(--bone); }
+.btn-small { padding: var(--space-half) var(--space-sm); }
+
+/* ---------- insights: numbers protagonist, no blueprint ---------- */
+.insights { padding: 0; border: 0; }
+.insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-md); }
+.insight-stat { background: var(--surface-1); padding: var(--space-md); }
+.insight-stat b {
+  display: block; font-family: var(--font-display); font-weight: 400;
+  font-size: var(--text-display); line-height: var(--leading-display);
+  color: var(--bone);
+}
+.insight-stat span {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .12em; text-transform: uppercase; color: var(--faint);
+}
+.insight-chart { margin-top: var(--space-md); background: var(--surface-1); padding: var(--space-md); }
+
+/* ---------- community / friends ---------- */
+.community-lede { font-size: var(--text-apoio); color: var(--muted-foreground); max-width: 64ch; }
+.post { background: var(--surface-1); padding: var(--space-md); margin-bottom: var(--space-md); border: 0; }
+.post-game {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: var(--text-titulo-tela); line-height: var(--leading-title);
+  text-transform: uppercase;
+}
+.post-review { font-size: var(--text-corpo); line-height: var(--leading-body); }
+.post-actions { gap: var(--space-sm); margin-top: var(--space-sm); }
+.post-action {
+  font-size: var(--text-apoio); font-weight: var(--weight-lead);
+  background: none; border: 0; color: var(--bone);
+  padding: var(--space-half) 0; cursor: pointer;
+}
+.post-action:hover { color: var(--accent-bright); }
+.friends-tools, .friends-list { background: var(--surface-1); padding: var(--space-md); margin-bottom: var(--space-md); }
+.friends-tools h3, .friends-list h3 {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: var(--text-display-sm); line-height: var(--leading-display-sm);
+  text-transform: uppercase; margin: 0 0 var(--space-md);
+}
+/* friend code ticket: barcode small, contained, generated */
+.friend-ticket {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  background: var(--surface-2);
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+  max-width: 480px;
+}
+.friend-ticket .kudos-count { flex-basis: 100%; }
+.friend-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-titulo-card); line-height: var(--leading-title-sm);
+  letter-spacing: .18em; color: var(--bone);
+  font-variant-numeric: tabular-nums;
+}
+.barcode-ticket {
+  display: block; flex-basis: 100%;
+  width: 224px; max-width: 224px; height: 32px;
+}
+.friend-add-row { display: flex; gap: var(--space-xs); margin-bottom: var(--space-sm); }
+.friend-invite {
+  display: flex; align-items: center; gap: var(--space-sm);
+  padding: var(--space-sm) 0; border-top: 1px solid var(--divider);
+}
+
+/* ---------- profile ---------- */
+.profile-head { display: flex; gap: var(--space-md); align-items: center; margin-bottom: var(--space-lg); }
+.profile-name {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: var(--text-display); line-height: var(--leading-display);
+  text-transform: uppercase; margin: 0;
+}
+.profile-meta { font-size: var(--text-apoio); color: var(--muted-foreground); }
+.top-four-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-md); }
+.top-four-slot {
+  aspect-ratio: 3 / 4; display: grid; place-items: center;
+  background: var(--surface-1); color: var(--faint);
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .12em; text-transform: uppercase;
+}
+
+/* ---------- settings: tool moment ---------- */
+.settings-grid { gap: var(--space-md); }
+.settings-card { background: var(--surface-1); padding: var(--space-md); border: 0; }
+.settings-card h3 {
+  font-size: var(--text-lead); line-height: var(--leading-lead);
+  font-weight: var(--weight-lead);
+}
+.settings-card-text { font-size: var(--text-apoio); color: var(--muted-foreground); }
+
+/* ---------- right panel / palette / toast ---------- */
+.modal { background: var(--surface-1); padding: var(--space-lg); }
+.modal h2, .modal h3 {
+  font-family: var(--font-display); font-weight: 400;
+  text-transform: uppercase;
+}
+.detail-title, #detailTitle {
+  font-size: var(--text-display-sm); line-height: var(--leading-display-sm);
+}
+.detail-rating {
+  font-family: var(--font-display);
+  font-size: var(--text-poster-sm); line-height: 1; color: var(--accent-bright);
+}
+.palette {
+  background: var(--surface-3); color: var(--bone);
+  border: 0; border-radius: 0; box-shadow: var(--shadow-hard);
+  padding: 0; width: min(560px, calc(100vw - 32px));
+}
+.palette input {
+  width: 100%; font-size: var(--text-lead); line-height: var(--leading-lead);
+  padding: var(--space-md); background: none; border: 0;
+  border-bottom: 1px solid var(--divider); color: var(--bone);
+}
+.palette li { padding: var(--space-sm) var(--space-md); font-size: var(--text-corpo); }
+.palette li.is-active, .palette li[aria-selected="true"] {
+  background: var(--accent); color: var(--accent-ink);
+}
+.palette-foot { padding: var(--space-sm) var(--space-md); color: var(--faint); }
+.toast-region { display: grid; gap: var(--space-xs); }
+.toast {
+  background: var(--surface-3); color: var(--bone);
+  font-size: var(--text-apoio); line-height: var(--leading-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-left: 4px solid var(--accent); border-radius: 0;
+  box-shadow: var(--shadow-hard);
+}
+
+/* ---------- empty state: poster moment, blueprint seasoning ---------- */
+.empty-state {
+  padding: var(--space-3xl) var(--space-lg);
+  text-align: left;
+  background-image:
+    linear-gradient(rgb(244 242 236 / .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(244 242 236 / .035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.empty-state h3 {
+  font-size: clamp(var(--text-poster-sm), 8cqi, var(--text-poster-xl));
+  line-height: .95; text-transform: uppercase; margin: 0 0 var(--space-md);
+}
+.empty-state p { font-size: var(--text-corpo); color: var(--muted-foreground); max-width: 48ch; }
+.loading-state {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .12em; text-transform: uppercase; color: var(--faint);
+  padding: var(--space-xl) 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .diary-hero *, .tab-button { transition: none; animation: none; }
+}

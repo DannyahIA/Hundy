@@ -1,8 +1,17 @@
-# Savepoint Design System — Poster & Blueprint
+# Savepoint Design System — Editorial organizado (B+C)
 
-**Poster & Blueprint** — metalcore poster energy (giant type, violet, barcode) disciplined by blueprint rigour (grid, mono annotations, rules). Solid brutalism with a game soul.
+**Editorial organizado** — B Brutalismo editorial as the soul, C Launcher moderno as the organisation (quiet sidebar, minimal chrome, air). Modern brutalism/maximalism without clutter: one huge thing per screen, the rest quiet. Blueprint is seasoning for specific things only (year card, empty, celebration, ticket), never the base — the old Poster & Blueprint read beautiful but dated and polluted (Dan, 2026-12-27).
 
-Source of truth for Savepoint's visual system, from three references Dan chose on 2026-12-26. If this file conflicts with older docs, **this file wins**. Tokens live in `src/tokens.css`; the component layer lives in `src/system.css`, loaded last. Old `DESIGN.md` points here.
+Source of truth for Savepoint's visual system. Dan approved the B+C hybrid on the living design-system page on 2026-12-27 ("perfeito" ×3) and delivered its HTML as the normative reference; the specimens there are contract — the app repeats sizes, outlined/filled numbers, buttons, tags and spacing, and divergence is a bug. If this file conflicts with older docs, **this file wins**. Tokens live in `src/tokens.css`; layers load `base.css` → `layout.css` → `system.css` → `editorial.css` (the B+C layer, last). Old `DESIGN.md` points here.
+
+## 0. Foundation contract (2026-12-27)
+
+- **Visual hierarchy:** size → weight/contrast → colour → position → whitespace, in that order of strength. One element commands per screen; everything else obeys.
+- **8pt grid:** every spacing a multiple of 8, 4 as half-step (`--space-half/xs/sm/md/lg/xl/2xl/3xl/4xl`). Internal padding never exceeds the external gap of its group.
+- **Type scale 1.25, named steps only:** meta 12, apoio 14, corpo 16, lead 20, título-card 24, título-tela 30, display-sm 36, display 48, pôster 64/96/128/160/192. No loose font-size; clamp only between named steps.
+- **Hero full-bleed in layers:** poster background bleeds to the content area's edges (z0), screen header over it inverted (z1), dominant title + score mass (z2), meta/actions last (z3). Overflow is cut by the poster's own edges — never over sidebar, buttons or functional text. Layer order is respected always.
+- **Poster moment × tool moment:** hero, year card, empty, celebration, overlay get poster scale (one per screen); grid, Library/Shelf, Settings, forms stay quiet, no ornament.
+- **Barcode:** small and contained inside cards/tickets only (friend code, year card, record card), generated deterministically from the record (game|score|date, or the code itself) with irregular widths — never a repeated 3-symbol texture, never page/banner-wide, and out of the hero entirely.
 
 Context: Tauri + Rust desktop app. Letterboxd for games + Medal-style ending clips. Tabs: Diary / Library / Discover / Shelf / Profile / Community / Friends / Settings. Right-side detail/log panel (docked, no backdrop), `Ctrl+Alt+F9` quick-log overlay window, `Ctrl+K` command palette, toasts.
 
@@ -144,9 +153,9 @@ No blur, no spread, no soft drop shadows anywhere. Docked surfaces (right panel,
 
 Use in signature zones only, not every screen. Restraint is what makes them read as identity instead of wallpaper.
 
-- **Blueprint grid:** faint grid background, 32px cells, white 3% lines. Only on: hero, empty states, insights/year area, overlay header.
+- **Blueprint grid:** faint grid background, 32px cells, white 3% lines. Seasoning only: year card, empty states, celebration, ticket. Never hero, insights or general screens.
 - **Registration marks:** `+` marks at hero and empty-state corners, mono/faint. Small, exact, aligned to the grid.
-- **Barcode strip:** CSS `repeating-linear-gradient` in accent (flat bars, irregular widths), ~24–32px tall. Signature under hero title, on year card, celebration toast, empty state. Decorative only — `aria-hidden`, never encodes data, never a fake scannable code presented as real.
+- **Barcode ticket:** generated from the record with irregular widths, ≤224px wide, inside a card/ticket only (friend code, year card). Decorative (`aria-hidden`), never page-wide, never in the hero.
 - **Leader-line annotations:** mono uppercase label + 1px line to the fact it names. For detail-panel facts and insights labels where they earn it. If the label sits naturally beside the value, skip the line.
 - **Notch:** sharp clipped corner via `clip-path` on primary button and score badge. Our own simple geometry, used sparingly — this is the only echo of reference 1's spiky ornament. No copied tribal art, ever.
 
@@ -158,7 +167,7 @@ Dry and confident.
 - No spring overshoot in daily use. No tilt, no glow sweep, no shine on covers.
 - Cover hover: 2px accent outline + name underline, or slab tone shift. Nothing scales up. **One score per card:** the notch badge carries it (signature, works without a mouse); hover shows full title, date, hours and the action — never the score a second time.
 - Panel enter/exit: full-distance slide on the same **220ms** curve the shell reflows on (shell width + right margin animate together; covers reflow continuously, no column snap). One width token, one curve — layered files must not transition different properties. Under 900px the panel overlays and the shell never squeezes. Palette/overlay: short shift + fade. Toast: shift in, no bounce.
-- **Celebration is the poster moment** (saved ending, 11 score): bigger type, barcode strip, up to **400ms**. This is the one place motion and scale get loud.
+- **Celebration is the poster moment** (saved ending, 11 score): bigger type, up to **400ms**. This is the one place motion and scale get loud.
 - `prefers-reduced-motion` honoured everywhere: remove translations, keep instant state change; celebration becomes static poster treatment.
 
 ## 8. Components
@@ -240,7 +249,7 @@ Square, docked, **2px rule on left edge**, no shadow, no backdrop. Surface-1 gro
 
 ### Quick-log overlay (`Ctrl+Alt+F9`)
 
-Separate window, poster treatment: blueprint-grid header strip with outlined Anton kicker + solid title, barcode strip, **giant score input** (Anton, poster scale, tabular). Minimal fields — game, score, note — primary button to save. Hard shadow per §5. Saving an ending/11 triggers the celebration treatment.
+Separate window, poster treatment: outlined Anton kicker + solid title, **giant score input** (Anton, poster scale, tabular). Minimal fields — game, score, note — primary button to save. Hard shadow per §5. Saving an ending/11 triggers the celebration treatment.
 
 ### Command palette (`Ctrl+K`)
 
@@ -248,11 +257,11 @@ Square, surface-3, hard shadow. Big Inter input at top on a 2px rule. Rows: labe
 
 ### Toast
 
-Surface-3 slab, square, **4px accent left bar**, hard shadow. Mono kicker (SAVED / ERROR / …) + Inter message. Error toast: orange left bar + worded message. Celebration variant: Anton headline, barcode strip, bigger type (§7). Auto-dismiss except errors needing action.
+Surface-3 slab, square, **4px accent left bar**, hard shadow. Mono kicker (SAVED / ERROR / …) + Inter message. Error toast: orange left bar + worded message. Celebration variant: Anton headline, bigger type (§7). Auto-dismiss except errors needing action.
 
 ### Empty / error / loading
 
-- **Empty:** blueprint grid, registration marks, outlined Anton headline, one Inter sentence, one primary/ghost action, barcode strip. Never a sad illustration, never emoji.
+- **Empty:** blueprint grid, registration marks, outlined Anton headline, one Inter sentence, one primary/ghost action. Never a sad illustration, never emoji.
 - **Error:** orange mono kicker + plain-words explanation + retry action. State what failed and what to do; no raw codes alone.
 - **Loading:** skeleton as flat surface-2 blocks in the real layout's shapes, **pulse opacity only — no shimmer gradient**. Spinners only for indeterminate waits inside a control.
 
@@ -265,16 +274,16 @@ Surface-3 slab, square, **4px accent left bar**, hard shadow. Mono kicker (SAVED
 
 ## 9. Screen patterns
 
-- **Diary:** one latest-ending banner first — the compact banner with cover art and scrim (the one gradient), Anton title, truncated review, reactive score, barcode strip. No second/full-bleed hero above it; one banner only. Then the quiet subtitle/stats line, then the entry grid. Insights as blueprint block: big Anton numbers and a **hard accent line chart** (endings per month; square points, blueprint grid, mono axes, flat area — no bars, no soft gradient). Score distribution is mono counts, not a second chart. No Top 4 here: favorites are profile identity.
+- **Diary:** layered full-bleed hero of the latest ending first (screen header inverted over the poster, YOU FINISHED outlined over the giant Anton title, accent mass right with the game's own art as its background, edge-to-edge (never a contained card, and the background never overwrites the style: the cut outlined initial stays on top of the art as a graphic layer, inverting via difference; accent survives as seam line + button/meta; scrim only under the Log action and score block; background art is always full-res — the chain's best URL, never the 300px cover-cache thumbnail; no art = solid mass + cut initial only), "Your score / ● Rec · clip saved" and the protagonist score inverting against the art via difference over the bottom scrim, review and actions last; no barcode, and no second "latest ending" banner below the hero — the hero is that banner). Then the quiet subtitle/stats line, then the entry grid. Insights below: protagonist Anton numbers and a hard accent line chart, no blueprint grid. No Top 4 here: favorites are profile identity.
 - **Profile:** identity slab (avatar square, Anton name, mono stats), Top 4 as four flat slabs, recent endings grid. Other players open the same surface from the feed (their Top 4, visible entries, kudos received). Top 4 syncs via `profile_favorites` (migration 005); without it the local profile works and others' profiles say so honestly.
 - **Library:** dense cover grid; sort/filter as mono word-actions and segmented control, not boxed toolbar. Counts in mono.
 - **Discover:** search as a big field (poster-scale input on a 2px rule, mono kicker above), popular grid below. Results are cover cards, same as Library.
 - **Shelf:** status masses (§3) organise the screen — Playing/Want/Finished/Abandoned sections headed by their mass treatment, section heads on 2px rules with mono counts.
-- **Community:** public feed. Header mass: full-width surface-1 slab, outlined kicker + solid Anton title, barcode strip. Feed posts per §8. This header treatment is what separates Community from Friends — not a new hue.
-- **Friends:** circle block first (members as list rows, avatars circular), then feed. Header mass: bone slab with black Anton title (inverted vs Community). Friend code as a **mono ticket**: surface-2 slab, code in large mono, barcode strip, copy as ghost word-action.
+- **Community:** public feed. Header: outlined kicker + solid Anton title, quiet. Feed posts per §8. This header treatment is what separates Community from Friends — not a new hue.
+- **Friends:** circle block first (members as list rows, avatars circular), then feed. Header mass: bone slab with black Anton title (inverted vs Community). Friend code as a **mono ticket**: surface-2 slab, code in large mono, small generated barcode contained in the ticket, copy as ghost word-action.
 - **Settings:** rows on rules, no cards-in-cards. Default sharing audience (Community / Friends only / Offline only) is a visible-options picker; it governs auto-posting only — manual share per entry always overrides, including Offline. Asked once, non-blocking, after the first save while signed in; until answered nothing auto-posts. Section heads: mono kicker + 2px rule. Each row: label + description left, control right. Destructive zone last, orange words.
 - **Overlay:** per §8. Poster header, giant score, save = celebration.
-- **Year card:** poster format — Night ground, blueprint grid, outlined year above solid Anton headline, protagonist numbers (games, hours, top score), barcode strip, registration marks. Built to be screenshotted/shared.
+- **Year card:** poster format — Night ground, outlined year above solid Anton headline, protagonist numbers (games, hours, top score), small barcode ticket generated from the year record. Built to be screenshotted/shared.
 
 ## 10. Anti-slop prohibitions
 
@@ -313,7 +322,7 @@ If a change introduces any of these, it is wrong regardless of how it looks in i
 - **Reactive score.** Over media only (cover art, video frame, hero), the score inverts against what is behind it via `mix-blend-mode: difference`: card notch = white slab + black digits (slab shows the inverse cover, digits show the cover — the pair always contrasts); detail/hero digits = white Anton with a black stroke that blends to the backdrop colour, reacting frame by frame over video. Never on flat surfaces (accent score there), never for body text. Known limit: a uniform mid-grey backdrop can mute difference digits; the notch slab and the stroke are the mitigations.
 - **Player.** One component (`src/player.js`) for detail and feed; trim preview keeps its editor controls. Square seek bar with accent progress + visible buffer + square thumb + hover time, mono word buttons (PLAY/PAUSE, MUTE, speed, LOOP, PIP, FULL), tabular clock, targets ≥32px. **Fullscreen is the container**, never the bare `<video>`: black letterbox, aspect preserved, no native controls, score and bar inside, controls/cursor fade after 2.5s idle while playing, Esc exits. Click video toggles, double-click fullscreen; keyboard only while the player is focused (click/tab) or fullscreen — Space/K, ←/→ ±5s, J/L ±10s, ↑/↓ volume, M mute, F fullscreen — and never leaks to global shortcuts. PiP button hides itself where the WebView lacks support.
 - **Screenshot endings.** An entry carries clip, screenshot, both or neither. Capture = last frame of the replay buffer (same source as clips); attach copies an image from the PC. Preview in log/edit/detail; card cover falls back to the screenshot; share uploads the still (migration `006_screenshots.sql`) under the same audience/spoiler rules, degrading to entry-only with the file named when the migration is missing.
-- **Screen tops: no repeated titles.** The tab already says where you are. Top = mono eyebrow + one useful subtitle or stats line (numbers once, never eyebrow + giant title + subtitle + stats saying the same thing). Diary opens with the compact latest-ending banner (art, Anton title, truncated review, barcode, reactive score, click opens the entry) as the first thing on screen, then the quiet subtitle/stats line, then the grid — never a second hero duplicating the banner; insights sit below the grid. Applies to Library/Discover/Shelf/Profile/Community/Friends/Settings.
+- **Screen tops:** Diary opens with the layered full-bleed hero (poster moment, header englobed with inverted colours). Other screens: mono eyebrow + Anton display-sm title + one useful subtitle or stats line, numbers once. Tool screens stay quiet; one poster moment per screen, maximum.
 - **Panel swapping.** One right panel at a time, swapped directly: clicking any card/entry with a panel open replaces its content (log ↔ detail) without closing first. Unsaved typing asks once before discarding; cancelling keeps the panel.
 
 

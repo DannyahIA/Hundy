@@ -1,5 +1,18 @@
 # Publicar uma versão
 
+## v0.2.0 — nova visão visual (B+C)
+
+Direção híbrida aprovada na página viva do design system em
+2026-12-27: brutalismo editorial com organização de launcher,
+fundamento de hierarquia visual, grade de 8 pontos, escala
+tipográfica 1.25 com degraus nomeados e hero full-bleed em
+camadas. Diary com pôster novo (arte do jogo como fundo em
+qualidade cheia, inicial vazada e nota invertendo sobre ela),
+sidebar quieta, barcode só em ticket, blueprint só como tempero.
+Atualização gradual tela por tela acompanhada em
+`docs/REDESIGN-CHECKLIST.md`. Bump minor porque é a nova cara do
+app, não correção.
+
 ## v0.1.2 — instalador não trava mais no ffmpeg
 
 O auto-update fechava o app, mas o ffmpeg do buffer de captura

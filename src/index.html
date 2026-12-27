@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="layout.css">
   <link rel="stylesheet" href="system.css">
+  <link rel="stylesheet" href="editorial.css">
   <script src="posthog-config.js"></script>
   <script src="accent.js"></script>
   <script src="analytics.js" defer></script>
@@ -93,7 +94,8 @@
     <main>
       <section id="diaryView" aria-labelledby="diaryHeading">
         <h2 id="diaryHeading" class="sr-only">Diary</h2>
-        <div class="section-head section-head-quiet">
+        <div id="diaryHero" class="diary-hero" hidden></div>
+        <div class="section-head section-head-quiet diary-subhead">
           <p class="eyebrow">Your finished games</p>
           <p id="diaryStats" class="diary-stats" hidden></p>
         </div>

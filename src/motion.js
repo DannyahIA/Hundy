@@ -1,4 +1,7 @@
-/* Presentation only: tab ink, stagger, cover tilt, "last ending" hero. */
+/* Presentation only: tab ink, stagger, cover tilt. The old
+   "last ending" banner that lived here was removed 2026-12-27:
+   the Diary hero in app.js carries that information now, and the
+   banner only repeated it below the poster. */
 (() => {
   const tabs = document.querySelector('.tabs');
   const ink = () => {
@@ -34,64 +37,4 @@
     card.style.removeProperty('--ry');
   });
 
-  const api = window.__TAURI__;
-  const grid = document.getElementById('diaryGrid');
-  let hero, shown, heroBusy = false;
-  async function renderHero() {
-    /* Decoration only: never reject unhandled, never stack
-       concurrent list_entries calls behind grid mutations. */
-    if (heroBusy) return;
-    heroBusy = true;
-    try {
-      await renderHeroInner();
-    } catch (err) {
-      console.warn('[savepoint] hero skipped', err);
-    } finally {
-      heroBusy = false;
-    }
-  }
-  async function renderHeroInner() {
-    const [last] = (await api.core.invoke('list_entries')) || [];
-    const key = JSON.stringify(last || null);
-    if (key === shown) return;
-    shown = key;
-    hero?.remove();
-    hero = null;
-    if (!last) return;
-    hero = document.createElement('button');
-    hero.type = 'button';
-    hero.className = 'hero';
-    hero.innerHTML = '<div><h3></h3><p></p></div><b></b>';
-    hero.querySelector('h3').textContent = last.game_name;
-    hero.querySelector('p').textContent = last.review || 'Your latest ending.';
-    if (/^\d+$/.test(String(last.appid || ''))) {
-      const art = new Image();
-      art.alt = '';
-      art.onerror = () => art.remove();
-      art.src = 'https://cdn.cloudflare.steamstatic.com/steam/apps/' + last.appid + '/library_hero.jpg';
-      hero.prepend(art);
-    }
-    const score = hero.querySelector('b');
-    const target = Number(last.rating);
-    const start = performance.now();
-    const count = (now) => {
-      const t = still ? 1 : Math.max(0, Math.min(1, (now - start) / 900));
-      const now10 = target * (1 - (1 - t) ** 3);
-      score.textContent = t === 1 && target >= 10 ? String(target) : now10.toFixed(1);
-      if (t < 1) requestAnimationFrame(count);
-    };
-    count(start);
-    // Opens the same detail view as the matching card in the grid.
-    hero.onclick = () => [...grid.children].find((c) =>
-      c.getAttribute('aria-label')?.startsWith('View ' + last.game_name + ','))?.click();
-    /* Diary top order: this banner first, then the quiet
-       subtitle/stats line, then the grid. One banner only. */
-    const head = document.querySelector('#diaryView .section-head-quiet');
-    if (head) head.before(hero); else grid.before(hero);
-  }
-  if (api?.core?.invoke && grid) {
-    api.event?.listen('savepoint://diary-changed', renderHero);
-    new MutationObserver(renderHero).observe(grid, { childList: true });
-    renderHero();
-  }
 })();

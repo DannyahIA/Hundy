@@ -1,9 +1,12 @@
-/* Savepoint design system — Poster & Blueprint (2026-12-26).
+/* Savepoint design system — Editorial organizado B+C (2026-12-27).
    Source of truth: docs/DESIGN-SYSTEM.md. Tokens only here;
    component rules live in src/system.css (loaded last).
-   Solid brutalism with a game soul: flat colour masses, square
-   corners, structural rules, Anton as architecture, mono metadata,
-   one accent (Ultraviolet) that means score / live / selection. */
+   Modern editorial brutalism, Hydra-quiet organisation: poster
+   moments are huge and rare, tool moments stay calm. Blueprint
+   is seasoning for year card / empty / celebration / ticket only.
+   Foundation contract: visual hierarchy, 8pt grid (4 half-step),
+   1.25 type scale with named steps. Specimens in the design
+   system page are normative; divergence is a bug. */
 @font-face { font-family: "Inter"; src: url("fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Inter"; src: url("fonts/inter-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F; font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Anton"; src: url("fonts/anton-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; }
@@ -87,15 +90,34 @@
   --font-display: "Anton", "Inter", "Segoe UI", sans-serif;
   --font-ui: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Segoe UI Mono", monospace;
-  --text-micro: 11px; --text-xs: 12px; --text-sm: 13px;
-  --text-base: 14px; --text-heading: 16px; --text-lg: 16px;
-  --text-figure: 20px; --text-xl: 28px; --text-2xl: 40px;
-  --text-display: 64px; --text-poster: 96px;
+  --text-meta: 12px; --text-micro: 12px; --text-xs: 12px;
+  --text-apoio: 14px; --text-sm: 14px; --text-base: 16px;
+  --text-corpo: 16px; --text-heading: 16px; --text-lg: 16px;
+  --text-lead: 20px; --text-figure: 20px;
+  --text-titulo-card: 24px; --text-xl: 24px;
+  --text-titulo-tela: 30px; --text-display-sm: 36px;
+  --text-display: 48px; --text-2xl: 48px;
+  --text-poster-sm: 64px; --text-poster: 96px;
+  --text-poster-xl: 128px; --text-score: 160px;
+  --text-poster-max: 192px; --text-ghost-sm: 240px;
+  --text-ghost: 320px;
+  --leading-meta: 16px; --leading-sm: 24px; --leading-body: 24px;
+  --leading-lead: 32px; --leading-title-sm: 32px;
+  --leading-title: 40px; --leading-display-sm: 40px;
+  --leading-display: 56px; --leading-poster-sm: 64px;
+  --leading-poster: 96px; --leading-poster-xl: 128px;
+  --leading-score: 160px; --leading-poster-max: 192px;
+  --weight-meta: 600; --weight-body: 400; --weight-lead: 600;
 
-  /* Space: 4pt grid, generous between regions. */
+  /* Space: 8pt grid, 4 as half-step. Legacy --space-1..7 keep
+     their app meanings; named steps below are the contract for
+     new work. Internal padding never exceeds the external gap. */
+  --space-half: 4px; --space-xs: 8px; --space-sm: 16px;
+  --space-md: 24px; --space-lg: 32px; --space-xl: 48px;
+  --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 128px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 24px; --space-6: 32px; --space-7: 48px;
-  --page-pad: 28px;
+  --page-pad: 32px;
 
   /* Corners are square. 2px on controls and covers so edges do not
      shave art; circles only for dot, avatar, switch knob, play. */

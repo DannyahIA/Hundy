@@ -23,6 +23,7 @@
     diaryView: $('diaryView'),
     libraryView: $('libraryView'),
     diaryStats: $('diaryStats'),
+    diaryHero: $('diaryHero'),
     diaryLoading: $('diaryLoading'),
     diaryGrid: $('diaryGrid'),
     diaryEmpty: $('diaryEmpty'),
@@ -588,11 +589,27 @@
       push(url);
       return chain;
     }
+    // No appid: explicit candidates first (e.g. the hero's IGDB
+    // t_1080p upgrade), then the payload URL as fallback.
+    const chain = [];
+    if (Array.isArray(coverUrls)) {
+      for (const candidate of coverUrls) {
+        const src = coverSrc(candidate);
+        if (src && !chain.includes(src)) chain.push(src);
+      }
+    }
     const src = coverSrc(url);
-    return src ? [src] : [];
+    if (src && !chain.includes(src)) chain.push(src);
+    return chain;
   }
 
-  function createCover(url, name, className, appid, coverUrls) {
+  /* options.fullRes: background art (the Diary hero mass) must
+     never be swapped for the 300px WebP thumbnail the cover cache
+     hands out -- stretched over the whole mass that reads as blur
+     (Dan, 2026-12-27). Full-res covers load eager and keep the
+     chain's best URL (library_600x900_2x first for Steam). */
+  function createCover(url, name, className, appid, coverUrls, options) {
+    const fullRes = !!(options && options.fullRes);
     const cover = document.createElement('span');
     cover.className = className || 'cover';
 
@@ -624,7 +641,8 @@
     if (chain.length) {
       const img = document.createElement('img');
       img.alt = '';
-      img.loading = 'lazy';
+      img.loading = fullRes ? 'eager' : 'lazy';
+      if (fullRes) img.fetchPriority = 'high';
       img.decoding = 'async';
       let index = 0;
       img.addEventListener('load', () => {
@@ -646,7 +664,8 @@
       });
       img.src = chain[0];
       // Swap in the cached WebP thumbnail when we already have one.
-      if (/^https:\/\//.test(chain[0])) {
+      // Never for full-res background art: the thumbnail is 300px.
+      if (!fullRes && /^https:\/\//.test(chain[0])) {
         window.SPCoverCache?.resolve?.(chain[0]).then((cached) => {
           if (cached && cached !== chain[0] && img.isConnected) img.src = cached;
         }).catch(() => {});
@@ -956,8 +975,8 @@
     const canvas = document.createElement('canvas');
     canvas.width = 1080; canvas.height = 1350;
     const ctx = canvas.getContext('2d');
-    /* Poster & Blueprint year card: outlined wordmark over a violet
-       poster year, mono annotations, barcode signature at the foot. */
+    /* Editorial year card: outlined wordmark over a violet poster
+       year, mono annotations, small barcode ticket at the foot. */
     ctx.fillStyle = '#050807'; ctx.fillRect(0, 0, 1080, 1350);
     ctx.fillStyle = window.SPAccent.current().hex; ctx.fillRect(0, 0, 1080, 14);
     ctx.strokeStyle = '#f4f2ec'; ctx.lineWidth = 2;
@@ -999,13 +1018,22 @@
     ctx.fillStyle = '#a8b0a9';
     ctx.font = '600 30px ui-monospace, Consolas, monospace';
     ctx.fillText('EVERY ENDING, KEPT.', 72, 1245);
-    /* Barcode signature: flat violet bars, poster reference. */
+    /* Barcode ticket: small, contained, generated from the
+       record itself (year|count|average) with irregular widths --
+       never a repeated 3-symbol texture, never page-wide. */
     ctx.fillStyle = window.SPAccent.current().hex;
     let bx = 72;
-    [6, 2, 10, 3, 2, 14, 4, 2, 8, 3, 12, 2, 5, 9, 2, 4, 14, 3, 6, 2].forEach((w) => {
-      ctx.fillRect(bx, 1270, w, 44);
-      bx += w + 7;
-    });
+    const seedText = st.year + '|' + st.count + '|' +
+      (st.average === null ? '-' : st.average.toFixed(1));
+    let seed = 2166136261;
+    for (const ch of seedText) { seed ^= ch.charCodeAt(0); seed = Math.imul(seed, 16777619); }
+    while (bx < 72 + 224) {
+      seed = Math.imul(seed ^ (seed >>> 13), 16777619);
+      const w = 2 + ((seed >>> 8) % 11);
+      ctx.fillRect(bx, 1270, Math.min(w, 72 + 224 - bx), 44);
+      seed = Math.imul(seed ^ (seed >>> 11), 16777619);
+      bx += w + 2 + ((seed >>> 8) % 7);
+    }
     canvas.toBlob((blob) => {
       if (!blob) { showToast('Could not draw the year card.', 'warning'); return; }
       const url = URL.createObjectURL(blob);
@@ -1096,6 +1124,135 @@
     lists.forEach((list) => chip(list, list));
   }
 
+
+  /* Diary hero (B+C, 2026-12-27): the one poster moment on this
+     screen. Layered full-bleed inside the content area only --
+     poster background (z0), screen header over it inverted (z1),
+     dominant title (z2), score mass (z2), meta/actions last (z3).
+     Overflow is cut by the banner's own edges; sidebar, buttons
+     and functional text are never overwritten. No barcode here:
+     barcodes live small inside tickets/cards only. */
+  function renderDiaryHero() {
+    const host = els.diaryHero;
+    if (!host) return;
+    const entry = state.entries[0];
+    if (!entry || state.loadingEntries) { host.hidden = true; host.textContent = ''; return; }
+    const name = entry.game_name || 'Untitled game';
+    const rating = formatRating(entry.rating);
+    const metaBits = ['Finished'];
+    if (entry.platform) metaBits.push(entry.platform);
+    if (formatHours(entry.hours_played)) metaBits.push(formatHours(entry.hours_played));
+    metaBits.push(formatDate(entry.finished_at));
+    const review = typeof entry.review === 'string' ? entry.review.trim() : '';
+
+    host.textContent = '';
+    const mass = document.createElement('div');
+    mass.className = 'hero-mass';
+    mass.setAttribute('aria-hidden', 'true');
+    const initial = document.createElement('span');
+    initial.className = 'hero-initial';
+    initial.textContent = (name.trim()[0] || 'S').toUpperCase();
+    mass.appendChild(initial);
+    /* The game's art is the mass's BACKGROUND, filling it edge to
+       edge (Dan, 2026-12-27) -- not a contained card, and never
+       over the style: the cut outlined initial stays on top of
+       the art as a graphic layer, and the score block inverts
+       against it. Full-res only: no 300px cache thumbnail here.
+       IGDB covers upgrade from t_cover_big to t_1080p. No art
+       (or art that fails every fallback) removes .has-art and
+       leaves the solid mass + cut initial exactly as before. */
+    const artUrl = entry.cover_url || entry.screenshot_path;
+    const heroCandidates = artUrl && /images\.igdb\.com/.test(artUrl)
+      ? [String(artUrl).replace(/\/t_[^/]+\//, '/t_1080p/')]
+      : undefined;
+    if (coverChain(artUrl, entry.appid, heroCandidates).length) {
+      const art = document.createElement('figure');
+      art.className = 'hero-art';
+      art.setAttribute('aria-hidden', 'true');
+      const cover = createCover(artUrl, name, 'cover hero-art-cover',
+        entry.appid, heroCandidates, { fullRes: true });
+      art.appendChild(cover);
+      mass.appendChild(art);
+      mass.classList.add('has-art');
+      new MutationObserver((_, observer) => {
+        if (cover.classList.contains('no-art')) {
+          art.remove();
+          mass.classList.remove('has-art');
+          observer.disconnect();
+        } else if (cover.classList.contains('has-art')) {
+          observer.disconnect();
+        }
+      }).observe(cover, { attributes: true, attributeFilter: ['class'] });
+    }
+    /* Initial last in the mass: graphic layer over the art
+       background, under the score box (sibling, higher z). */
+    mass.appendChild(initial);
+
+    const head = document.createElement('div');
+    head.className = 'hero-head';
+    const headCopy = document.createElement('div');
+    const eyebrow = document.createElement('p');
+    eyebrow.className = 'hero-eyebrow';
+    eyebrow.textContent = 'Diary · Latest ending';
+    const subtitle = document.createElement('p');
+    subtitle.className = 'hero-subtitle';
+    subtitle.textContent = 'Your endings, in the order they happened.';
+    headCopy.append(eyebrow, subtitle);
+    const logBtn = document.createElement('button');
+    logBtn.type = 'button';
+    logBtn.className = 'btn btn-primary hero-log';
+    logBtn.textContent = '+ Log a finished game';
+    logBtn.addEventListener('click', () => els.logButton && els.logButton.click());
+    head.append(headCopy, logBtn);
+
+    const body = document.createElement('div');
+    body.className = 'hero-body';
+    const meta = document.createElement('p');
+    meta.className = 'hero-meta';
+    meta.textContent = metaBits.join(' · ');
+    const finished = document.createElement('p');
+    finished.className = 'hero-finished';
+    finished.textContent = 'You finished';
+    finished.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('h3');
+    title.className = 'hero-title';
+    title.textContent = name;
+    body.append(meta, finished, title);
+    if (review) {
+      const rev = document.createElement('p');
+      rev.className = 'hero-review';
+      rev.textContent = review;
+      body.appendChild(rev);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'hero-actions';
+    const watch = document.createElement('button');
+    watch.type = 'button';
+    watch.className = 'btn btn-primary';
+    watch.textContent = entry.clip_path ? 'Watch ending' : 'View entry';
+    watch.addEventListener('click', () => openDetail(entry));
+    actions.appendChild(watch);
+    body.appendChild(actions);
+
+    const scoreBox = document.createElement('div');
+    scoreBox.className = 'hero-scorebox';
+    const yourScore = document.createElement('p');
+    yourScore.className = 'hero-yourscore';
+    yourScore.textContent = 'Your score';
+    const rec = document.createElement('p');
+    rec.className = 'hero-rec';
+    rec.textContent = entry.clip_path ? '● Rec · clip saved'
+      : entry.screenshot_path ? '● Screenshot saved' : '○ No clip attached';
+    const score = document.createElement('p');
+    score.className = 'hero-score';
+    score.textContent = rating;
+    score.setAttribute('aria-label', 'Rated ' + rating + ' out of 10');
+    scoreBox.append(yourScore, rec, score);
+
+    host.append(mass, head, body, scoreBox);
+    host.hidden = false;
+  }
+
   function renderDiary() {
     const count = state.entries.length;
     els.diaryCount.textContent = String(count);
@@ -1137,6 +1294,7 @@
 
     els.diaryGrid.textContent = '';
     visible.forEach((entry) => els.diaryGrid.appendChild(createEntryCard(entry)));
+    try { renderDiaryHero(); } catch (err) { console.error('[savepoint] diary hero', err); }
   }
 
   /* ---------------- Shelf (want / playing / abandoned) ---------------- */
