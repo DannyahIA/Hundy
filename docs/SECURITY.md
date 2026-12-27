@@ -175,3 +175,44 @@ gaps. Fixed in `supabase/013_game_page.sql` + client/Edge code:
 - Dashboard-only settings could not be audited from the repo:
   Auth providers/rate limits/captcha, Security Advisor output.
   Dan: confirm only Discord OAuth is enabled.
+
+## External audit of v0.1.1 and fixes in v0.1.2 (2026-12-27)
+
+An independent audit cloned the repo, ran all migrations in a clean
+Postgres and attacked RLS as a hostile user: access rules held
+(no reading others' entries/sync tables, no forged Discord link,
+no `friend_code` leak, no pointing at others' clips), `game_stats`
+refused anonymous and aggregates only public posts, Edge Function
+signature/window checks were correct, no consent path sent before
+opt-in or after opt-out, and a history scan found no private key,
+service-role key or webhook. It also found, and v0.1.2 fixes:
+
+- **Terms/privacy did not cover sync** (login auto-uploads the
+  private diary) nor the bot, public aggregates or IGDB; the
+  analytics list was incomplete. PRIVACY/TERMS rewritten PT+EN
+  (all 50 events listed), terms VERSION bumped to force
+  re-acceptance, sign-in dialog and privacy card copy corrected.
+- **Account switch merged/uploaded the local diary** to the new
+  account. The client now stores the last sync owner and asks
+  before merging into a different account; declining sends nothing.
+- **Sync tombstones kept full content forever.** Client pushes
+  scrubbed tombstones (and re-scrubs legacy ones); migration 014
+  strips content server-side on delete, cleans existing tombstones,
+  and the purge hard-deletes empty tombstone shells after 90 days.
+- **Moderator `/savepoint unlink` was reversible** (`active=false`
+  could be toggled back). Unlink now deletes the link rows.
+- Link-code flow now names the account being linked and requires
+  a Confirm button click; bot embed escapes user markdown.
+- Sync timestamp comparison uses instants (no more resend-all),
+  reads paginate past the 1000-row cap, invalid rows are isolated,
+  and migration 014 adds a trigger rejecting stale `updated_at`.
+- Release workflow actions pinned by commit SHA (the signing key
+  passes through tauri-action).
+- Pending friend request no longer exposes the target profile;
+  deleting a request no longer resets the daily quota (014 ledger).
+
+Not verified by the audit: compilation, Edge Functions running,
+the real Supabase project, published binaries, IGDB command detail.
+Dan still needs to run migration 014, redeploy the three Discord/
+purge functions, and validate v0.1.2 on Windows with two accounts
+(account-switch prompt, tombstone scrub, unlink delete).

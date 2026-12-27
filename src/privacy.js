@@ -38,8 +38,10 @@
   const card = el('section', '', 'account-card privacy-card');
   card.append(el('h3', 'Privacy — local vs server'));
   const summary = el('p',
-    'Local on this PC: your full diary, clips, screenshots, shelf, settings and the ' +
-    'replay buffer. Uploaded only when you share (or auto-share under your chosen ' +
+    'Local on this PC: clips, screenshots, settings and the replay buffer. ' +
+    'While signed in, private sync uploads your diary and shelf metadata ' +
+    '(ratings and reviews included) to your account only — it publishes ' +
+    'nothing. Uploaded when you share (or auto-share under your chosen ' +
     'default audience): the shared entry, a 30s prepared clip and/or screenshot, ' +
     'your Discord username/avatar, friends, kudos and Top 4. Usage statistics (random ID) are ' +
     'off unless you turn them on. Full policy: docs/PRIVACY.md in the repository.');

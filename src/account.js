@@ -58,19 +58,24 @@
     try {
       if (session) {
         localStorage.removeItem(KEY); // local sign-out works offline
+        /* savepoint.sync-owner is kept on purpose: sync.js compares
+           it against the next sign-in to gate account switches. */
         window.SPAnalytics?.track('account_signed_out');
         fetch(cfg.url + '/auth/v1/logout?scope=local', {
           method: 'POST', headers: { apikey: cfg.key, Authorization: 'Bearer ' + session.access },
         }).catch(() => {});
       } else {
         /* Consent summary before anything uploads: signing in
-           creates a community profile with Discord username/avatar;
-           entries/clips only upload when shared. */
+           creates a community profile with Discord username/avatar
+           and turns on private sync of diary/shelf metadata. */
         if (!window.confirm(
           'Sign in with Discord?\n\n' +
           'This creates your community profile (Discord username and avatar only — ' +
-          'no email). Your diary and clips stay on this PC; entries only upload ' +
-          'when you share them, or under the default audience you choose.\n\n' +
+          'no email). Signing in also turns on private sync: your diary and ' +
+          'shelf metadata (ratings and reviews included) upload to your ' +
+          'account so your PCs match. Clip and screenshot files stay on this ' +
+          'PC, and sync publishes nothing — entries reach other people only ' +
+          'when you share them.\n\n' +
           'Full policy: docs/PRIVACY.md')) {
           render('Sign-in cancelled. Your diary keeps working offline.');
           return;
@@ -87,6 +92,11 @@
         render('Finish signing in in your browser…');
         await signIn();
         window.SPAnalytics?.track('account_signin_completed', { provider: 'discord' });
+        /* Sync now rather than on the next focus/interval tick, so
+           a different account over existing local data is asked
+           before anything merges/uploads (gate lives in sync.js).
+           Not awaited: the confirm, if any, follows the render. */
+        window.SPSync?.run();
       }
       render();
     } catch (err) {

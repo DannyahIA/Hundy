@@ -3,11 +3,18 @@
 // This is how a Discord channel gets attached to a Savepoint
 // account without ever mapping Discord user ids: the app generates
 // a 6-character code (discord_link_codes, migration 012), the user
-// runs `/savepoint link code:XXXXXX` in the target channel, and
-// this function consumes the code and writes the discord_links row
-// for that guild/channel. Presence in the channel + possession of
-// the code is the proof; codes are single-use and expire in 15
-// minutes, which also makes request replay harmless.
+// runs `/savepoint link code:XXXXXX` in the target channel. The
+// bot first replies (ephemerally) naming the Savepoint account
+// the code belongs to and asks for confirmation with buttons —
+// a code pasted into the wrong channel, or someone else's code,
+// must not silently attach this channel to that account. Only
+// the Confirm button consumes the code and writes the
+// discord_links row for that guild/channel. Presence in the
+// channel + possession of the code is the proof; codes are
+// single-use and expire in 15 minutes, which also makes request
+// replay harmless. The code rides in the Confirm button's
+// custom_id, which only the person who ran the command can see
+// or click (the prompt is ephemeral).
 //
 // Deploy:  supabase functions deploy discord-interactions --no-verify-jwt
 //          (--no-verify-jwt is required: Discord sends no Supabase
@@ -82,8 +89,49 @@ async function rest(path: string, init: RequestInit = {}): Promise<Response> {
 
 // Ephemeral reply: only the person who ran the command sees it.
 // Link codes and errors never land in the channel history.
-function ephemeral(content: string): Response {
-  return Response.json({ type: 4, data: { content, flags: 64 } });
+function ephemeral(content: string, components: unknown[] = []): Response {
+  return Response.json({
+    type: 4,
+    data: { content, flags: 64, components },
+  });
+}
+
+// Component reply that edits the ephemeral prompt in place and
+// drops its buttons, so a used Confirm/Cancel cannot be clicked
+// twice.
+function updatePrompt(content: string): Response {
+  return Response.json({ type: 7, data: { content, components: [] } });
+}
+
+// Usernames/display names are user input rendered as Discord
+// markdown in the replies below; escape them so they show
+// literally instead of formatting (or linking) the bot's text.
+function escapeMarkdown(text: string): string {
+  return text.replace(/([\\`*_~|<>\[\]#])/g, "\\$1");
+}
+
+// "display name (@username)", or just "@username". Null when the
+// profile cannot be read; callers fall back to generic wording
+// rather than failing the link over a name lookup.
+async function accountLabel(owner: string): Promise<string | null> {
+  const res = await rest(
+    `/rest/v1/profiles?select=username,display_name&id=eq.${owner}&limit=1`,
+  ).catch(() => null);
+  if (!res?.ok) return null;
+  const rows = (await res.json().catch(() => [])) as Array<
+    Record<string, unknown>
+  >;
+  const username = typeof rows[0]?.username === "string"
+    ? rows[0].username.trim().slice(0, 32)
+    : "";
+  if (!username) return null;
+  const display = typeof rows[0]?.display_name === "string"
+    ? rows[0].display_name.trim().slice(0, 64)
+    : "";
+  const handle = `@${escapeMarkdown(username)}`;
+  return display && display !== username
+    ? `${escapeMarkdown(display)} (${handle})`
+    : handle;
 }
 
 type Interaction = {
@@ -93,6 +141,7 @@ type Interaction = {
   member?: { permissions?: string };
   data?: {
     name?: string;
+    custom_id?: string;
     options?: Array<{
       name?: string;
       type?: number;
@@ -111,30 +160,107 @@ function canManageChannels(interaction: Interaction): boolean {
   }
 }
 
+// Shared gate for link/unlink and for the Confirm button: the
+// command (or click) must happen in a real guild channel by
+// someone who manages it. Returns an error reply, or null.
+function channelGate(
+  interaction: Interaction,
+  verb: string,
+): Response | null {
+  const { guild_id: guildId, channel_id: channelId } = interaction;
+  if (!guildId || !channelId) {
+    return ephemeral(
+      `Run this in the server channel you want to ${verb}, not in DMs.`,
+    );
+  }
+  if (!/^[0-9]{17,20}$/.test(guildId) || !/^[0-9]{17,20}$/.test(channelId)) {
+    return ephemeral(
+      `Discord sent an unexpected channel id; nothing was ${verb}ed.`,
+    );
+  }
+  if (!canManageChannels(interaction)) {
+    return ephemeral(
+      `You need the Manage Channels permission to ${verb} this channel. ` +
+        "Ask a server admin, or pick a channel you manage.",
+    );
+  }
+  return null;
+}
+
+const INVALID_CODE =
+  "That code is invalid or expired. Generate a fresh one in Savepoint " +
+  "(Settings > Discord) and run the command again within 15 minutes.";
+
+// Step 1: look the code up WITHOUT consuming it, name the account
+// it belongs to, and ask. Nothing is linked until Confirm.
 async function handleLink(
   interaction: Interaction,
   code: string,
 ): Promise<Response> {
-  const { guild_id: guildId, channel_id: channelId } = interaction;
-  if (!guildId || !channelId) {
-    return ephemeral("Run this in the server channel you want to link, not in DMs.");
-  }
-  if (!/^[0-9]{17,20}$/.test(guildId) || !/^[0-9]{17,20}$/.test(channelId)) {
-    return ephemeral("Discord sent an unexpected channel id; nothing was linked.");
-  }
-  if (!canManageChannels(interaction)) {
-    return ephemeral(
-      "You need the Manage Channels permission to link this channel. " +
-        "Ask a server admin, or pick a channel you manage.",
-    );
-  }
+  const gate = channelGate(interaction, "link");
+  if (gate) return gate;
   const normalized = code.trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(normalized)) {
     return ephemeral("That code does not look right: it is 6 letters/digits from the Savepoint app.");
   }
 
-  // Consume the code atomically: delete-and-return only matches a
-  // live (unexpired) code, and a second use finds nothing.
+  const nowIso = new Date().toISOString();
+  const lookupRes = await rest(
+    `/rest/v1/discord_link_codes?select=owner&code=eq.${normalized}` +
+      `&expires_at=gt.${encodeURIComponent(nowIso)}&limit=1`,
+  );
+  if (!lookupRes.ok) {
+    console.error(`link code lookup failed: ${lookupRes.status}`);
+    return ephemeral("Savepoint could not check that code right now. Try again in a minute.");
+  }
+  const found = (await lookupRes.json().catch(() => [])) as Array<
+    { owner?: string }
+  >;
+  const owner = found[0]?.owner;
+  if (!owner) return ephemeral(INVALID_CODE);
+
+  const label = await accountLabel(owner);
+  const who = label ? `the Savepoint account **${label}**` : "a Savepoint account";
+  return ephemeral(
+    `Link this channel to ${who}? When that account shares an entry ` +
+      "in Savepoint, it will also post here. " +
+      "Confirm within 15 minutes, before the code expires.",
+    [{
+      type: 1, // action row
+      components: [
+        {
+          type: 2, // button
+          style: 3, // success
+          label: "Confirm link",
+          custom_id: `savepoint:link-confirm:${normalized}`,
+        },
+        {
+          type: 2,
+          style: 2, // secondary
+          label: "Cancel",
+          custom_id: "savepoint:link-cancel",
+        },
+      ],
+    }],
+  );
+}
+
+// Step 2: the Confirm button. Re-checks the channel gate (the
+// clicker, not just the original command, must manage the
+// channel), then consumes the code atomically: delete-and-return
+// only matches a live (unexpired) code, and a second use — a
+// double click, a replay, the same code confirmed elsewhere —
+// finds nothing.
+async function handleLinkConfirm(
+  interaction: Interaction,
+  code: string,
+): Promise<Response> {
+  const gate = channelGate(interaction, "link");
+  if (gate) return gate;
+  const { guild_id: guildId, channel_id: channelId } = interaction;
+  const normalized = code.trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(normalized)) return updatePrompt(INVALID_CODE);
+
   const nowIso = new Date().toISOString();
   const consumeRes = await rest(
     `/rest/v1/discord_link_codes?code=eq.${normalized}` +
@@ -143,22 +269,20 @@ async function handleLink(
   );
   if (!consumeRes.ok) {
     console.error(`link code consume failed: ${consumeRes.status}`);
-    return ephemeral("Savepoint could not check that code right now. Try again in a minute.");
+    return updatePrompt(
+      "Savepoint could not check that code right now. Generate a new code and try again.",
+    );
   }
   const consumed = (await consumeRes.json().catch(() => [])) as Array<
     { owner?: string }
   >;
   const owner = consumed[0]?.owner;
-  if (!owner) {
-    return ephemeral(
-      "That code is invalid or expired. Generate a fresh one in Savepoint " +
-        "(Settings > Discord) and run the command again within 15 minutes.",
-    );
-  }
+  if (!owner) return updatePrompt(INVALID_CODE);
 
-  // Upsert: re-linking the same channel just reactivates the row.
-  // Guild/channel names are not in the interaction payload, so they
-  // stay null; the app shows ids until it can fill names in.
+  // Upsert: re-linking the same channel just reactivates the row
+  // (the owner may have toggled it off in the app). Guild/channel
+  // names are not in the interaction payload, so they stay null;
+  // the app shows ids until it can fill names in.
   const upsertRes = await rest(
     `/rest/v1/discord_links?on_conflict=owner,guild_id,channel_id`,
     {
@@ -175,50 +299,48 @@ async function handleLink(
   );
   if (!upsertRes.ok) {
     console.error(`discord link upsert failed: ${upsertRes.status}`);
-    return ephemeral(
+    return updatePrompt(
       "The code was accepted but saving the link failed. Generate a new code and try again.",
     );
   }
-  return ephemeral(
-    "Linked. When you share an entry in Savepoint, it will also post here. " +
-      "Run /savepoint unlink in this channel to stop.",
+  const label = await accountLabel(owner);
+  return updatePrompt(
+    (label
+      ? `Linked this channel to **${label}**. `
+      : "Linked. ") +
+      "When that account shares an entry in Savepoint, it will also " +
+      "post here. Run /savepoint unlink in this channel to stop.",
   );
 }
 
 async function handleUnlink(interaction: Interaction): Promise<Response> {
+  const gate = channelGate(interaction, "unlink");
+  if (gate) return gate;
   const { guild_id: guildId, channel_id: channelId } = interaction;
-  if (!guildId || !channelId) {
-    return ephemeral("Run this in the server channel you want to unlink, not in DMs.");
-  }
-  if (!/^[0-9]{17,20}$/.test(guildId) || !/^[0-9]{17,20}$/.test(channelId)) {
-    return ephemeral("Discord sent an unexpected channel id; nothing was unlinked.");
-  }
-  if (!canManageChannels(interaction)) {
-    return ephemeral("You need the Manage Channels permission to unlink this channel.");
-  }
-  // Deactivates every Savepoint link pointing at this channel: a
-  // mod decision about the channel, not about one account. Users
-  // can also remove only their own link in the app.
-  const patchRes = await rest(
+  // Deletes every Savepoint link pointing at this channel, active
+  // or not: a mod decision about the channel, not about one
+  // account. Deleting (not active=false) is the point — an
+  // inactive row could be switched back on from the app, quietly
+  // undoing the mod. Re-linking needs a fresh code and a fresh
+  // confirmation in the channel. Users can still toggle only
+  // their own link in the app.
+  const deleteRes = await rest(
     `/rest/v1/discord_links?guild_id=eq.${guildId}` +
-      `&channel_id=eq.${channelId}&active=eq.true`,
+      `&channel_id=eq.${channelId}`,
     {
-      method: "PATCH",
+      method: "DELETE",
       headers: { Prefer: "return=representation" },
-      body: JSON.stringify({
-        active: false,
-        updated_at: new Date().toISOString(),
-      }),
     },
   );
-  if (!patchRes.ok) {
-    console.error(`discord unlink failed: ${patchRes.status}`);
+  if (!deleteRes.ok) {
+    console.error(`discord unlink failed: ${deleteRes.status}`);
     return ephemeral("Unlinking failed on the Savepoint side. Try again in a minute.");
   }
-  const rows = (await patchRes.json().catch(() => [])) as unknown[];
+  const rows = (await deleteRes.json().catch(() => [])) as unknown[];
   return ephemeral(
     rows.length
-      ? `Unlinked ${rows.length} Savepoint link(s) from this channel.`
+      ? `Unlinked ${rows.length} Savepoint link(s) from this channel and removed them. ` +
+        "Linking again needs a new code from the app."
       : "This channel was not linked to Savepoint.",
   );
 }
@@ -261,6 +383,20 @@ Deno.serve(async (req) => {
 
   // PING: Discord validates the endpoint with this on save.
   if (interaction.type === 1) return Response.json({ type: 1 });
+
+  // Button clicks from the link confirmation prompt.
+  if (interaction.type === 3) {
+    const customId = interaction.data?.custom_id ?? "";
+    if (customId === "savepoint:link-cancel") {
+      return updatePrompt(
+        "Cancelled; nothing was linked. The code stays valid until " +
+          "it expires, so you can run the command again.",
+      );
+    }
+    const confirm = customId.match(/^savepoint:link-confirm:([A-Z0-9]{6})$/);
+    if (confirm) return handleLinkConfirm(interaction, confirm[1]);
+    return ephemeral("Unknown action.");
+  }
 
   if (interaction.type !== 2 || interaction.data?.name !== "savepoint") {
     return ephemeral("Unknown command.");

@@ -1,5 +1,5 @@
 # Ligar as contas
-1. Crie o projeto em supabase.com (2FA na sua conta) e rode `schema.sql`, depois `002_clips.sql`, `003_public_feed.sql`, `004_kudos.sql`, `005_profile_favorites.sql`, `006_screenshots.sql`, `007_identity_privacy.sql`, `008_soft_delete.sql`, `009_search_no_wildcards.sql`, `010_block_report.sql`, `011_sync.sql`, `012_discord_bot_media.sql` e `013_game_page.sql`, no SQL Editor.
+1. Crie o projeto em supabase.com (2FA na sua conta) e rode `schema.sql`, depois `002_clips.sql`, `003_public_feed.sql`, `004_kudos.sql`, `005_profile_favorites.sql`, `006_screenshots.sql`, `007_identity_privacy.sql`, `008_soft_delete.sql`, `009_search_no_wildcards.sql`, `010_block_report.sql`, `011_sync.sql`, `012_discord_bot_media.sql`, `013_game_page.sql` e `014_audit_fixes.sql`, no SQL Editor.
 2. No Discord Developer Portal crie um app; cole Client ID e Secret em Auth > Providers > Discord (o secret fica só lá).
 3. Auth > URL Configuration > Redirect URLs: `http://127.0.0.1:43821`
 4. Preencha `src/supabase-config.js` com a Project URL e a publishable key.
@@ -44,3 +44,5 @@ Sync entre dispositivos (011): diário (metadados, sem arquivos nem caminhos de 
 
 
 Página do jogo (013): `igdb_id` vira a identidade estável do catálogo (entries/sync/favoritos), posts compartilhados ganham `cover_url` com allowlist de host, e a RPC `game_stats` calcula média/distribuição/contagens só de posts públicos (média nula até 3 notas, última nota por pessoa, pares bloqueados fora). Want/playing públicos vêm só da tabela `game_wants`, escrita pelo botão explícito na página do jogo — a shelf privada (`shelf_items`) nunca é lida por agregado. Sem a 013, share/sync retiram igdb_id/cover_url e seguem; a página do jogo nomeia o arquivo.
+
+Correções de auditoria (014): tombstone de sync perde o conteúdo ao deletar (trigger + limpeza dos existentes; casca vazia expurgada em 90 dias pela purge), trigger recusa `updated_at` mais antigo que o gravado, perfil do alvo só é legível após aceitar amizade, e a cota diária de pedidos conta um ledger append-only (apagar o pedido não zera). Depois de rodar a 014, redeploy das Edge Functions `discord-interactions` (--no-verify-jwt), `discord-notify` e `purge-deleted-entries` (unlink apaga a linha, link pede confirmação nomeando a conta, embed escapa markdown).

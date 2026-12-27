@@ -8,11 +8,27 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      # Every action is pinned to a full commit SHA (the version it
+      # was resolved from is in the trailing comment): a tag or
+      # branch can be re-pointed at other code, and this workflow
+      # holds the updater signing key. Bump pins deliberately,
+      # reading the diff, instead of inheriting whatever a moving
+      # ref points at on release day. Resolved 2026-12-27; these
+      # are the same releases the old @v4/@stable/@v0 refs named,
+      # not major upgrades.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # dtolnay/rust-toolchain has no version tags: @stable is a
+      # branch whose only job is defaulting the toolchain input,
+      # and branch commits are rebased away (a pinned branch SHA
+      # eventually stops resolving). Pin a master commit instead
+      # and name the toolchain explicitly, as upstream requires
+      # for SHA pins.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
       - run: ./scripts/fetch-ffmpeg.ps1
         shell: pwsh
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

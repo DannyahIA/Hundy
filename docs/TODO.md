@@ -152,3 +152,12 @@ Lista viva do que falta, na ordem combinada com o Dan. Atualizada em 2026-12-22 
 - [x] Camada Letterboxd fatia 1 (Dan, 2026-12-27): igdb_id persistido (core/sync/share/favoritos, dedup por IGDB), página do jogo (média/distribuição só de posts públicos, média oculta até 3 notas, amigos no topo, reviews públicas, want/playing só via marca pública explícita game_wants — shelf privada nunca alimenta agregado), migração 013 (índices, cover_url allowlist, RPC game_stats). Falta: rodar 013, validar no Windows com duas contas
 - [x] Passada de segurança (docs/SECURITY.md): auditoria XSS completa (nenhum XSS explorável; allowlist de hosts de imagem cliente+DB, sandbox nos embeds, CSP script/object/base/form), SQLi/RLS/CSP/segredos auditados. Restam itens de auditoria listados no SECURITY.md
 - [ ] Letterboxd fatias seguintes: comentários com moderação, popular da semana, recomendação explicável, insights vs comunidade (desenho em proactivity/savepoint-social-letterboxd-2026-12-27)
+
+## Auditoria externa da v0.1.1 → correções na v0.1.2 (2026-12-27)
+- [x] Termos/privacidade cobrindo sync, bot, agregado público e IGDB; lista completa de eventos (50); VERSION dos termos bumpada (novo aceite); textos de login/privacidade corrigidos
+- [x] Troca de conta: guardar último dono do sync e perguntar antes de mesclar/enviar pra outra conta
+- [x] Tombstone sem conteúdo (cliente + migração 014) e expurgo das cascas vazias em 90 dias
+- [x] Unlink do moderador apaga a linha; link code mostra a conta e pede confirmação; embed do bot escapa markdown
+- [x] Sync: comparação por instante, paginação, linha inválida isolada, trigger contra updated_at velho (014)
+- [x] Actions do release pinadas por SHA; pedido pendente não expõe perfil; apagar pedido não zera cota (014)
+- [ ] Dan: rodar supabase/014_audit_fixes.sql, redeploy discord-interactions (--no-verify-jwt), discord-notify e purge-deleted-entries, validar v0.1.2 no Windows com duas contas, tag v0.1.2

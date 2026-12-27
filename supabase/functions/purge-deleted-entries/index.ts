@@ -1,4 +1,6 @@
-// Purge soft-deleted shared entries after the 7-day restore window.
+// Purge soft-deleted shared entries after the 7-day restore window,
+// and hard-delete expired sync tombstones (diary_entries/shelf_items,
+// migration 014) after 90 days.
 //
 // Why an Edge Function and not SQL/pg_cron alone: storage files must
 // be removed through the Storage API. Deleting storage.objects rows
@@ -13,6 +15,17 @@
 //          sends it as x-cron-secret). SUPABASE_URL and
 //          SUPABASE_SERVICE_ROLE_KEY are injected by Supabase.
 // Schedule: see supabase/README.md (pg_cron + pg_net template).
+//
+// Sync tombstones need no storage step — their content columns are
+// already stripped by the 014 trigger the moment deleted_at is
+// set — so they are one RPC (purge_expired_sync_tombstones,
+// service-role only, bounded batches) on the same schedule. The
+// 90-day retention lives in that function; a device offline
+// longer than that re-pushes its local live row and the entry
+// resurrects, which is the accepted tradeoff for not keeping
+// tombstones forever. If 014 has not run yet, the RPC is missing:
+// the entries purge still succeeds and the response carries
+// tombstone_error instead of failing the whole run.
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -120,5 +133,35 @@ Deno.serve(async (req) => {
     if (Array.isArray(deleted) && deleted.length) purged += 1;
   }
 
-  return Response.json({ expired: expired.length, purged, failed });
+  // Sync tombstones last and independently: a failure here (most
+  // likely migration 014 not run yet) must not mask or undo the
+  // entries purge above, and the next scheduled run retries.
+  let diaryTombstones = 0;
+  let shelfTombstones = 0;
+  let tombstoneError: string | null = null;
+  const tombRes = await api("/rest/v1/rpc/purge_expired_sync_tombstones", {
+    method: "POST",
+    body: JSON.stringify({}),
+  }).catch(() => null);
+  if (!tombRes?.ok) {
+    tombstoneError =
+      `sync tombstone purge failed: ${tombRes?.status ?? "network"}` +
+      " (migration 014 run?)";
+    console.error(tombstoneError);
+  } else {
+    const rows = (await tombRes.json().catch(() => [])) as Array<
+      { diary_deleted?: number; shelf_deleted?: number }
+    >;
+    diaryTombstones = rows[0]?.diary_deleted ?? 0;
+    shelfTombstones = rows[0]?.shelf_deleted ?? 0;
+  }
+
+  return Response.json({
+    expired: expired.length,
+    purged,
+    failed,
+    diary_tombstones_purged: diaryTombstones,
+    shelf_tombstones_purged: shelfTombstones,
+    ...(tombstoneError ? { tombstone_error: tombstoneError } : {}),
+  });
 });

@@ -1,6 +1,6 @@
 # Savepoint
 
-A Letterboxd for games, for PC. Your diary stays on your PC; an optional account adds friends and sharing.
+A Letterboxd for games, for PC. Signed out, everything stays on your PC; an optional account adds private sync of your diary/shelf metadata (clips stay local), friends and sharing.
 
 You finish a game. You press **Ctrl+Alt+F9**. Savepoint saves the last
 minutes from its replay buffer (length configurable, 1–30, default 5) in the background and shows a

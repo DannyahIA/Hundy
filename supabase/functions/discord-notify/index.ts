@@ -78,6 +78,21 @@ function cleanText(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+/* User text (game title, review, platform) is rendered by Discord
+   as markdown in the embed. Escape every markdown-significant
+   character so it shows literally: no masked [text](url) links
+   (escaping the brackets is enough), no ||spoiler|| of the user's
+   own making, no bold/italic/code/quote/strikethrough, no
+   headings, no <t:...> timestamps or channel mentions. The
+   backslash itself goes first in the class so existing escapes
+   cannot smuggle formatting past this. Mentions are separately
+   neutralized by allowed_mentions below. Apply AFTER cleanText
+   caps and re-cap where Discord has a hard limit (title 256):
+   escaping can double the length. */
+function escapeMarkdown(text: string): string {
+  return text.replace(/([\\`*_~|<>\[\]#])/g, "\\$1");
+}
+
 /* Host-allowlisted https only: the embed thumbnail/link is
    rendered in someone else's server, so an arbitrary https host
    in a body field is a phishing/tracker vector. Cover hosts =
@@ -270,19 +285,29 @@ Deno.serve(async (req) => {
       inline: true,
     });
   }
-  if (platform) fields.push({ name: "Platform", value: platform, inline: true });
+  if (platform) {
+    fields.push({ name: "Platform", value: escapeMarkdown(platform), inline: true });
+  }
   if (externalMediaUrl) {
     fields.push({ name: "Watch", value: externalMediaUrl, inline: false });
   }
 
   const embed: Record<string, unknown> = {
-    title,
+    // Escaped, then re-capped at Discord's 256-char title limit.
+    title: escapeMarkdown(title).slice(0, 256),
     color: EMBED_COLOR,
     timestamp: new Date().toISOString(),
     footer: { text: audience ? `Savepoint · ${audience}` : "Savepoint" },
   };
+  // Author/footer names are plain text in Discord (no markdown),
+  // so they are not escaped — backslashes would show literally.
   if (authorName) embed.author = { name: authorName };
-  if (excerpt) embed.description = spoiler ? `||${excerpt}||` : excerpt;
+  if (excerpt) {
+    // Escape first, then wrap: the user's own || renders literally
+    // inside the spoiler the app actually asked for.
+    const safe = escapeMarkdown(excerpt);
+    embed.description = spoiler ? `||${safe}||` : safe;
+  }
   if (fields.length) embed.fields = fields;
   if (coverUrl) embed.thumbnail = { url: coverUrl };
   if (externalMediaUrl) embed.url = externalMediaUrl;
