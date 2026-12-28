@@ -16,6 +16,11 @@
   box.className = 'drafts';
   grid.before(box);
   const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '', type: tag === 'button' ? 'button' : undefined });
+  // Pending endings collapse into one counted indicator (Dan,
+  // 2026-12-28): a single slab with the number, never 15 stacked
+  // rows. The queue only opens on click; nothing is discarded
+  // without him deciding row by row.
+  let queueOpen = false;
   async function render() {
     const used = new Set(((await api.core.invoke('list_entries')) || []).map((e) => e.clip_path));
     read().filter((d) => used.has(d.clip_path)).forEach((d) => {
@@ -25,8 +30,31 @@
       remove(d.clip_path);
       window.SPAnalytics?.track('draft_completed');
     });
-    box.replaceChildren(...read().map((d) => {
-      const row = el('div', '', 'draft');
+    const pending = read();
+    if (!pending.length) { queueOpen = false; box.replaceChildren(); return; }
+    const known = pending.filter((d) => d.game?.name).length;
+    const unknown = pending.length - known;
+    const parts = [];
+    if (known) parts.push(known + (known === 1 ? ' identified' : ' identified'));
+    if (unknown) parts.push(unknown + ' unknown');
+    const head = el('button', '', 'drafts-head');
+    head.setAttribute('aria-expanded', String(queueOpen));
+    head.setAttribute('aria-controls', 'draftsQueue');
+    head.append(
+      el('b', String(pending.length), 'drafts-count'),
+      el('span', '', 'drafts-label'),
+      el('span', queueOpen ? '▴' : '▾', 'drafts-chevron'),
+    );
+    head.children[1].append(
+      el('strong', pending.length === 1 ? 'PENDING ENDING' : 'PENDING ENDINGS'),
+      el('small', 'not rated yet · ' + parts.join(' · ') + ' — finish logging when you are ready'),
+    );
+    head.onclick = () => { queueOpen = !queueOpen; render(); };
+    const queue = el('div', '', 'drafts-queue');
+    queue.id = 'draftsQueue';
+    queue.hidden = !queueOpen;
+    queue.append(...pending.map((d) => {
+      const row = el('div', '', 'draft' + (d.game?.name ? '' : ' is-unknown'));
       const open = el('button', 'Finish logging', 'btn btn-primary');
       const drop = el('button', 'Discard', 'btn btn-ghost');
       open.onclick = () => {
@@ -42,6 +70,7 @@
       row.append(el('span', (d.game?.name || 'Unknown game') + ' · ' + new Date(d.at).toLocaleDateString() + ' · not rated yet'), open, drop);
       return row;
     }));
+    box.replaceChildren(head, queue);
   }
   addEventListener('storage', (e) => e.key === KEY && render());
   addEventListener('focus', render);

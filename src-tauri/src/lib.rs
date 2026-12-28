@@ -31,18 +31,18 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 /// System tray icon id (also used to look the icon up for tooltip updates).
 const TRAY_ID: &str = "main";
 
-/// Friday-style quick-log modal size (logical px). The toast window is a
-/// full log flow now — detected game or inline Steam search, score,
-/// optional one-line review, and the clip trim editor — so it grew
-/// again, to 480x480. Keep in sync with the "toast" window in
-/// tauri.conf.json.
-const TOAST_WIDTH: f64 = 480.0;
+/// Fallback quick-log window size (logical px), used only when the
+/// primary monitor cannot be read. Normally the toast window is a
+/// transparent HUD stage over the monitor work area (2026-12-28,
+/// never over the taskbar): the rail runs to the top and bottom
+/// of the usable area and click-outside closes, so the window
+/// must cover that area while the card itself stays compact
+/// (400x536 on an edge, 624x496 in the center, editorial.css).
+/// The notify card still shrinks the window to 360x104.
+const TOAST_WIDTH: f64 = 640.0;
 const TOAST_HEIGHT: f64 = 480.0;
-/// Toast size while the trim editor is open (logical px); the
-/// frontend asks for it via `resize_toast(true)` and back with
-/// `resize_toast(false)`.
-const TOAST_EXPANDED_WIDTH: f64 = 560.0;
-const TOAST_EXPANDED_HEIGHT: f64 = 660.0;
+const TOAST_EXPANDED_WIDTH: f64 = 640.0;
+const TOAST_EXPANDED_HEIGHT: f64 = 640.0;
 
 /// The one hotkey that matters: "I just finished this game."
 /// Ctrl+Alt+F9 for Savepoint. Configurable hotkeys are post-MVP.
@@ -1648,9 +1648,9 @@ fn current_clips_dir(state: &AppState) -> PathBuf {
         .unwrap_or_else(|_| state.legacy_clips_dir.clone())
 }
 
-/// Resize/reposition the toast for the trim editor (`expanded`) or
-/// back to the normal modal, honoring the configured modal position.
-/// Never steals focus: size/position only, no show/focus.
+/// Re-assert the full-monitor HUD stage (trim open/close no longer
+/// resizes the window; the card grows inside the stage). Kept as a
+/// command so the frontend flow is unchanged. Never steals focus.
 #[tauri::command]
 fn resize_toast(app: tauri::AppHandle, expanded: bool) {
     place_toast(&app, expanded);
@@ -2598,6 +2598,28 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+
+/// Monitor bounds the toast stage may occupy: the work area, so
+/// the fullscreen HUD stage never covers the Windows taskbar
+/// (Dan, 2026-12-28: opening bottom-right made the taskbar
+/// vanish). Falls back to the full monitor when the work area
+/// reads empty. Physical pixels, like Monitor::size/position.
+fn toast_monitor_bounds(monitor: &tauri::window::Monitor) -> (i32, i32, u32, u32) {
+    let work = monitor.work_area();
+    if work.size.width > 0 && work.size.height > 0 {
+        (
+            work.position.x,
+            work.position.y,
+            work.size.width,
+            work.size.height,
+        )
+    } else {
+        let size = monitor.size();
+        let pos = monitor.position();
+        (pos.x, pos.y, size.width, size.height)
+    }
+}
+
 /// Size and position the toast window. Size/position only: never
 /// shows the window and never steals focus from the game.
 fn place_toast_sized(
@@ -2611,14 +2633,13 @@ fn place_toast_sized(
     };
     let _ = toast.set_size(tauri::LogicalSize::new(width, height));
     if let Ok(Some(monitor)) = toast.primary_monitor() {
-        let size = monitor.size();
-        let pos = monitor.position();
+        let (mx, my, mw, mh) = toast_monitor_bounds(&monitor);
         let (x, y) = modal_position_xy(
             position,
-            pos.x,
-            pos.y,
-            size.width,
-            size.height,
+            mx,
+            my,
+            mw,
+            mh,
             width,
             height,
             monitor.scale_factor(),
@@ -2639,9 +2660,31 @@ fn configured_modal_position(app: &tauri::AppHandle) -> ModalPosition {
         .unwrap_or_default()
 }
 
-/// Size and position the toast (normal modal or expanded trim
-/// editor) at the configured modal position on the primary monitor.
+/// Size and position the toast as a transparent HUD stage over
+/// the primary monitor's WORK AREA (never over the taskbar). The
+/// frontend places the card by the configured modal_position
+/// (the 9 grid positions), draws the rail to the
+/// top and bottom of the usable area, and owns
+/// click-outside-to-close; this side only guarantees the stage
+/// covers the work area so the rail can reach both edges and the
+/// backdrop receives the outside click. The card never steals
+/// focus on show. Falls back to the old sized placement when the
+/// monitor cannot be read.
 fn place_toast(app: &tauri::AppHandle, expanded: bool) {
+    let Some(toast) = app.get_webview_window("toast") else {
+        return;
+    };
+    if let Ok(Some(monitor)) = toast.primary_monitor() {
+        let (mx, my, mw, mh) = toast_monitor_bounds(&monitor);
+        let scale = monitor.scale_factor();
+        let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
+        let _ = toast.set_size(tauri::LogicalSize::new(
+            f64::from(mw) / scale,
+            f64::from(mh) / scale,
+        ));
+        let _ = toast.set_position(tauri::PhysicalPosition::new(mx, my));
+        return;
+    }
     let (width, height) = if expanded {
         (TOAST_EXPANDED_WIDTH, TOAST_EXPANDED_HEIGHT)
     } else {
@@ -2684,7 +2727,7 @@ fn notify_toast(app: &tauri::AppHandle, title: &str, body: &str, warning: bool) 
         }
         state.toast_open.store(true, Ordering::SeqCst);
     }
-    place_toast_sized(app, 380.0, 112.0, ModalPosition::BottomRight);
+    place_toast_sized(app, 360.0, 104.0, ModalPosition::RightBottom);
     if let Some(toast) = app.get_webview_window("toast") {
         let _ = toast.show();
     }

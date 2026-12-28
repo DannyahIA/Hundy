@@ -359,29 +359,45 @@
               Where the score modal appears on screen when you press the
               Savepoint hotkey.
             </p>
-            <div class="settings-options" role="radiogroup" aria-label="Quick-log modal position">
-              <label class="settings-option">
-                <input type="radio" name="modalPosition" value="center" disabled>
-                <span class="settings-option-copy">
-                  <strong>Center</strong>
-                  <span>Middle of the screen — hard to miss, easy to score and dismiss.</span>
-                </span>
+            <div class="modal-position-grid" role="radiogroup" aria-label="Quick-log modal position">
+              <label class="modal-position-cell" title="Left top">
+                <input type="radio" name="modalPosition" value="left-top" disabled aria-label="Left top">
+                <span aria-hidden="true"></span>
               </label>
-              <label class="settings-option">
-                <input type="radio" name="modalPosition" value="left-middle" disabled>
-                <span class="settings-option-copy">
-                  <strong>Left middle</strong>
-                  <span>Against the left edge, vertically centered, clear of most HUDs.</span>
-                </span>
+              <label class="modal-position-cell" title="Center top">
+                <input type="radio" name="modalPosition" value="center-top" disabled aria-label="Center top">
+                <span aria-hidden="true"></span>
               </label>
-              <label class="settings-option">
-                <input type="radio" name="modalPosition" value="bottom-right" disabled>
-                <span class="settings-option-copy">
-                  <strong>Bottom right</strong>
-                  <span>Classic toast corner — least intrusive while a game is still up.</span>
-                </span>
+              <label class="modal-position-cell" title="Right top">
+                <input type="radio" name="modalPosition" value="right-top" disabled aria-label="Right top">
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="modal-position-cell" title="Left middle">
+                <input type="radio" name="modalPosition" value="left-middle" disabled aria-label="Left middle">
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="modal-position-cell" title="Center">
+                <input type="radio" name="modalPosition" value="center" disabled aria-label="Center">
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="modal-position-cell" title="Right middle">
+                <input type="radio" name="modalPosition" value="right-middle" disabled aria-label="Right middle">
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="modal-position-cell" title="Left bottom">
+                <input type="radio" name="modalPosition" value="left-bottom" disabled aria-label="Left bottom">
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="modal-position-cell" title="Center bottom">
+                <input type="radio" name="modalPosition" value="center-bottom" disabled aria-label="Center bottom">
+                <span aria-hidden="true"></span>
+              </label>
+              <label class="modal-position-cell" title="Right bottom">
+                <input type="radio" name="modalPosition" value="right-bottom" disabled aria-label="Right bottom">
+                <span aria-hidden="true"></span>
               </label>
             </div>
+            <p class="settings-card-text" id="modalPositionName">Left middle</p>
           </div>
 
           <div class="settings-card">

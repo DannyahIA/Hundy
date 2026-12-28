@@ -1829,20 +1829,24 @@ Encoders:
     #[test]
     fn settings_serde_kebab_case_and_missing_fields() {
         let json = serde_json::to_string(&Settings {
-            modal_position: ModalPosition::BottomRight,
+            modal_position: ModalPosition::RightBottom,
             watermark_enabled: true,
             watermark_duration_secs: 7,
             clips_dir: Some(r"D:\Clips".to_owned()),
             ..Settings::default()
         })
         .expect("serialize");
-        assert!(json.contains(r#""modal_position":"bottom-right""#), "{json}");
+        assert!(json.contains(r#""modal_position":"right-bottom""#), "{json}");
         assert!(json.contains(r#""watermark_enabled":true"#), "{json}");
         assert!(json.contains(r#""watermark_duration_secs":7"#), "{json}");
         assert!(json.contains(r#""clips_dir":"D:\\Clips""#), "{json}");
         assert!(json.contains(r#""accent_color":"ultraviolet""#), "{json}");
 
         // Files from older builds (missing fields) load with defaults.
+        // Legacy pre-grid value migrates to the equivalent corner.
+        let legacy: Settings =
+            serde_json::from_str(r#"{"modal_position":"bottom-right"}"#).expect("legacy");
+        assert_eq!(legacy.modal_position, ModalPosition::RightBottom);
         let partial: Settings =
             serde_json::from_str(r#"{"modal_position":"center"}"#).expect("partial");
         assert_eq!(partial.modal_position, ModalPosition::Center);
@@ -1899,7 +1903,7 @@ Encoders:
         assert_eq!(store.get(), Settings::default());
         let saved = store
             .update(Settings {
-                modal_position: ModalPosition::BottomRight,
+                modal_position: ModalPosition::RightBottom,
                 ..Settings::default()
             })
             .expect("update after corrupt");
@@ -2019,7 +2023,7 @@ Encoders:
     // -- modal position --------------------------------------------------------
 
     #[test]
-    fn modal_position_xy_three_positions() {
+    fn modal_position_xy_nine_positions() {
         // 1920x1080 monitor at origin, 480x480 logical window, scale 1.
         assert_eq!(
             modal_position_xy(ModalPosition::Center, 0, 0, 1920, 1080, 480.0, 480.0, 1.0),
@@ -2034,10 +2038,27 @@ Encoders:
         );
         assert_eq!(
             modal_position_xy(
-                ModalPosition::BottomRight,
+                ModalPosition::RightBottom,
                 0, 0, 1920, 1080, 480.0, 480.0, 1.0
             ),
             (1920 - 480 - 16, 1080 - 480 - 48)
+        );
+        // Corners and edge centers of the 3x3 grid.
+        assert_eq!(
+            modal_position_xy(ModalPosition::LeftTop, 0, 0, 1920, 1080, 480.0, 480.0, 1.0),
+            (16, 16)
+        );
+        assert_eq!(
+            modal_position_xy(ModalPosition::CenterTop, 0, 0, 1920, 1080, 480.0, 480.0, 1.0),
+            (720, 16)
+        );
+        assert_eq!(
+            modal_position_xy(ModalPosition::RightMiddle, 0, 0, 1920, 1080, 480.0, 480.0, 1.0),
+            (1920 - 480 - 16, 300)
+        );
+        assert_eq!(
+            modal_position_xy(ModalPosition::CenterBottom, 0, 0, 1920, 1080, 480.0, 480.0, 1.0),
+            (720, 1080 - 480 - 48)
         );
     }
 
@@ -2054,7 +2075,7 @@ Encoders:
         );
         assert_eq!(
             modal_position_xy(
-                ModalPosition::BottomRight,
+                ModalPosition::RightBottom,
                 1920, 0, 2560, 1440, 480.0, 480.0, 1.5
             ),
             (1920 + 2560 - 720 - 24, 1440 - 720 - 72)

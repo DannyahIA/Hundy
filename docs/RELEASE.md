@@ -1,5 +1,24 @@
 # Publicar uma versão
 
+## v0.3.1 — popup rebranded
+
+Popup quick-log refeito e fechado/validado pelo Dan em
+2026-12-28 ("perfeito"): protótipo aprovado implementado idêntico
+no código, 9 posições em grade 3×3 nas Settings (todas ligadas às
+bordas, centro como exceção com fade expandindo de ponto central),
+peso médio de animação (card 380/190ms, linhas 1100/400ms
+crescendo do card), silhueta HUD preenchida com faixa preta entre
+parede e linha e transparência fora das linhas, hero com bleed
+escuro e título fixo contido, preview/trim expandindo o card
+horizontalmente com o clip em 16:9 ao lado do formulário,
+pendentes do Diary colapsados num slab com número, e os gaps da
+auditoria de motion/UX aplicados (palette nascendo da origem,
+alvos de 44px, stagger seco nas grades, pulso de confirmação).
+Patch sobre a v0.3.0 porque é a segunda tela da nova direção, sem
+mudança de dados. Burn do vídeo fica por último, a pedido do Dan;
+próxima página na ordem da checklist: Library / Discover / Shelf
+como família de grades.
+
 ## v0.3.0 — nova visão visual (B+C)
 
 Direção híbrida aprovada na página viva do design system em
@@ -60,7 +79,12 @@ update e verifica atualização se a config `updater` existir no build
 Quem instalou a v0.1.0 (sem updater) atualiza na mão uma vez para a
 v0.1.1; daí em diante o app pergunta antes de instalar a próxima.
 
-### Passos do Dan (uma vez, antes da tag v0.1.1)
+### Passos do Dan (uma vez, antes da tag v0.1.1) — chave pública já commitada
+
+> Estado atual: a chave pública real já está em
+> `src-tauri/tauri.updater.conf.json` no repo. Não substitua por
+> placeholder nem regenere o par sem necessidade: trocar a chave
+> quebra a atualização automática de quem já instalou.
 
 1. Gere o par de chaves do signer (na sua máquina, fora do repo):
    `cargo tauri signer generate -w ~/.tauri/savepoint.key`
@@ -68,8 +92,8 @@ v0.1.1; daí em diante o app pergunta antes de instalar a próxima.
    e a senha fora do repo, em local seguro. Perder a chave ou a senha
    = ninguém mais recebe atualização automática.
 2. Cole a chave **pública** que o comando imprime em
-   `src-tauri/tauri.updater.conf.json`, substituindo o placeholder
-   `COLE_AQUI_A_CHAVE_PUBLICA` no campo `plugins.updater.pubkey`.
+   `src-tauri/tauri.updater.conf.json`, no campo
+   `plugins.updater.pubkey`. (Já feito: a chave real está commitada.)
    Confira o endpoint:
    `https://github.com/DannyahIA/savepoint/releases/latest/download/latest.json`.
 3. No GitHub (repo `DannyahIA/savepoint` → Settings → Secrets and

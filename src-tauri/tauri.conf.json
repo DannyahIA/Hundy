@@ -26,11 +26,12 @@
         "label": "toast",
         "url": "toast.html",
         "title": "Savepoint",
-        "width": 480,
+        "width": 640,
         "height": 480,
         "resizable": false,
         "decorations": false,
         "transparent": true,
+        "backgroundColor": "#00000000",
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "visible": false,
@@ -66,5 +67,5 @@
   },
   "identifier": "dev.dannyahia.savepoint",
   "productName": "Savepoint",
-  "version": "0.3.0"
+  "version": "0.3.1"
 }

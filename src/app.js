@@ -347,7 +347,12 @@
     toast.className = 'toast' + (kind ? ' is-' + kind : '');
     toast.textContent = message;
     els.toastRegion.appendChild(toast);
-    window.setTimeout(() => toast.remove(), 4600);
+    // Exit is the inverse of the entrance (140ms in editorial.css),
+    // never a one-frame vanish.
+    window.setTimeout(() => {
+      toast.classList.add('is-leaving');
+      window.setTimeout(() => toast.remove(), 160);
+    }, 4600);
   }
 
   function clampRating(value) {
@@ -2356,7 +2361,17 @@
      savepoint://settings-changed event (also fired by our own save)
      keeps this window and the toast in sync. */
 
-  const MODAL_POSITIONS = ['center', 'left-middle', 'bottom-right'];
+  const MODAL_POSITIONS = [
+    'left-top', 'center-top', 'right-top',
+    'left-middle', 'center', 'right-middle',
+    'left-bottom', 'center-bottom', 'right-bottom',
+  ];
+  const MODAL_POSITION_NAMES = {
+    'left-top': 'Left top', 'center-top': 'Center top', 'right-top': 'Right top',
+    'left-middle': 'Left middle', center: 'Center', 'right-middle': 'Right middle',
+    'left-bottom': 'Left bottom', 'center-bottom': 'Center bottom',
+    'right-bottom': 'Right bottom',
+  };
 
   function normalizeSettings(data) {
     const raw = data && typeof data === 'object'
@@ -2365,9 +2380,11 @@
     const duration = Math.round(Number(raw.watermark_duration_secs));
     const buffer = Math.round(Number(raw.buffer_minutes));
     return {
-      modal_position: MODAL_POSITIONS.includes(raw.modal_position)
-        ? raw.modal_position
-        : 'center',
+      modal_position: raw.modal_position === 'bottom-right'
+        ? 'right-bottom'
+        : MODAL_POSITIONS.includes(raw.modal_position)
+          ? raw.modal_position
+          : 'left-middle',
       watermark_enabled: Boolean(raw.watermark_enabled),
       watermark_duration_secs: Number.isFinite(duration)
         ? Math.min(15, Math.max(2, duration))
@@ -2419,6 +2436,11 @@
       input.checked = input.value === state.settings.modal_position;
       input.disabled = !editable;
     });
+    const positionName = document.getElementById('modalPositionName');
+    if (positionName) {
+      positionName.textContent =
+        MODAL_POSITION_NAMES[state.settings.modal_position] || '';
+    }
     els.watermarkToggle.checked = state.settings.watermark_enabled;
     els.watermarkToggle.disabled = !editable;
     els.watermarkDuration.value = String(state.settings.watermark_duration_secs);

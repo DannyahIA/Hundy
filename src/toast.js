@@ -4,15 +4,29 @@
   const $ = (id) => document.getElementById(id);
 
   const els = {
+    stage: $('toastStage'),
+    backdrop: $('toastBackdrop'),
     card: $('toastCard'),
     cover: $('toastCover'),
     monogram: $('toastMonogram'),
+    poster: $('toastPoster'),
+    posterSolid: $('toastPosterSolid'),
+    layer: $('toastLayer'),
+    rails: $('toastRails'),
+    edge: $('toastEdge'),
+    eleven: $('toastEleven'),
+    options: $('toastOptions'),
+    optionsPanel: $('toastOptionsPanel'),
+    optionsClose: $('toastOptionsClose'),
+    gameHint: $('toastGameHint'),
+    scoreUp: $('toastScoreUp'),
+    scoreDown: $('toastScoreDown'),
+    ghost: $('toastGhost'),
     game: $('toastGame'),
     status: $('toastStatus'),
     spinner: $('toastSpinner'),
     statusText: $('toastStatusText'),
     gameSelect: $('toastGameSelect'),
-    changeHint: $('toastChangeHint'),
     search: $('toastSearch'),
     searchInput: $('toastSearchInput'),
     searchResults: $('toastSearchResults'),
@@ -24,7 +38,9 @@
     openLog: $('toastOpenLog'),
     trim: $('toastTrim'),
     trimSummary: $('toastTrimSummary'),
-    trimPanel: $('toastTrimPanel'),
+    previewPane: $('toastPreviewPane'),
+    previewClose: $('toastPreviewClose'),
+    previewTitle: $('toastPreviewTitle'),
     trimVideo: $('toastTrimVideo'),
     trimStart: $('toastTrimStart'),
     trimEnd: $('toastTrimEnd'),
@@ -34,7 +50,6 @@
     trimPreview: $('toastTrimPreview'),
     trimReset: $('toastTrimReset'),
     trimDone: $('toastTrimDone'),
-    close: $('toastClose'),
     error: $('toastError'),
     preview: $('toastPreview'),
     trackGame: $('trackGame'),
@@ -82,7 +97,10 @@
     clipError: null,
     trim: { open: false, start: 0, end: 0 }, // pending cut, applied on save
     previewing: false,
-    expanded: false,   // window currently at trim size (560x660)
+    previewOpen: false, // preview pane expanded beside the form
+    previewExtra: 0,    // current expansion width (animated)
+    previewStacked: false, // work area too narrow: pane overlays
+    previewAnim: 0,     // expansion animation token
     savedLocked: false, // entry saved but card kept open to show a warning
     settings: {
       watermark_enabled: false,
@@ -90,6 +108,7 @@
       audio_tracks: { game: true, discord: true, mic: true },
       card_author: 'Player',
       accent_color: 'ultraviolet',
+      modal_position: 'left-middle',
     },
     phase: 'saving',   // 'saving' | 'saved'
     overlayCounted: false, // overlay_opened emitted for the current card
@@ -102,6 +121,8 @@
     hideTimer: null,
     hideDeadline: 0,
     hideRemaining: AUTO_HIDE_MS,
+    stageOpen: false,
+    leaving: false,
   };
 
   const tauri = () => window.__TAURI__ || null;
@@ -177,6 +198,28 @@
     return mm + ':' + ss;
   }
 
+  /* 9 grid positions, prototype order. Legacy "bottom-right"
+     migrates to "right-bottom"; left-middle/center keep names. */
+  const MODAL_POSITIONS = [
+    'left-top', 'center-top', 'right-top',
+    'left-middle', 'center', 'right-middle',
+    'left-bottom', 'center-bottom', 'right-bottom',
+  ];
+  function normalizeModalPosition(value) {
+    if (value === 'bottom-right') return 'right-bottom';
+    return MODAL_POSITIONS.includes(value) ? value : 'left-middle';
+  }
+  /* Options panel: in-flow row, explicit close. Closing it never
+     closes the popup; Esc and card clicks route here first. */
+  function setOptions(open) {
+    els.optionsPanel.hidden = !open;
+    els.options.setAttribute('aria-expanded', String(open));
+    els.options.textContent = open ? 'OPTIONS ▾' : 'OPTIONS ▴';
+    els.card.classList.toggle('options-open', open);
+  }
+  const pressed = (el) => el.getAttribute('aria-pressed') === 'true';
+  function setPressed(el, on) { el.setAttribute('aria-pressed', String(Boolean(on))); }
+
   /* Settings mirror: watermark flag/duration and the default audio
      track selection. Loaded at boot and on every clip-saved, kept
      fresh by settings-changed. If it cannot be read, watermark
@@ -205,20 +248,179 @@
       accent_color: window.SPAccent.ids.includes(raw.accent_color)
         ? raw.accent_color
         : window.SPAccent.defaultId,
+      modal_position: normalizeModalPosition(raw.modal_position),
     };
+    els.card.dataset.origin = state.settings.modal_position;
+    els.stage.dataset.origin = state.settings.modal_position;
     window.SPAccent.apply(state.settings.accent_color);
-    els.watermark.checked = state.settings.watermark_enabled;
-    els.trackGame.checked = state.settings.audio_tracks.game;
-    els.trackDiscord.checked = state.settings.audio_tracks.discord;
-    els.trackMic.checked = state.settings.audio_tracks.mic;
+    placeHud();
+    setPressed(els.watermark, state.settings.watermark_enabled);
+    setPressed(els.trackGame, state.settings.audio_tracks.game);
+    setPressed(els.trackDiscord, state.settings.audio_tracks.discord);
+    setPressed(els.trackMic, state.settings.audio_tracks.mic);
     renderBurnPreview();
+  }
+
+
+  /* HUD geometry + motion: Dan's approved Claude prototype,
+     identical (docs/prototypes/popup-quick-log-9-positions.html),
+     medium weight. Constants and formulas are the prototype's:
+     R rail offset 8, D diagonal run 24, C chamfer 32, tab 160 long
+     protruding 24 near the far end; side cards 392x536, wide
+     (center, center-top, center-bottom) 640x404. Card in 380ms /
+     out 190ms, rails in 1100ms / out 400ms; closing, the card
+     waits for the rails to arrive at it. */
+  const HUD_TIMES = [380, 190, 1100, 400]; // card in, card out, rails in, rails out
+  let hudAnims = [];
+  let hudFrom = '';
+  let hudTo = '';
+  let hudOpen = false;
+
+  // hud-geometry:start (pure; extracted by the Node geometry check)
+  function hudPlace(pos, W, H, extra = 0) {
+    const R = 8, D = 24, C = 32, T = 160, O = 24;
+    const col = pos % 3, row = Math.floor(pos / 3);
+    const wide = pos === 4 || col === 1;
+    const path = (pts) => 'M' + pts.map((q) => q.join(' ')).join('L');
+    const tab = (u, m, M) => [[u, m - T / 2], [u + O, m - T / 2 + O],
+      [u + O, m + T / 2 - O], [u, m + T / 2]].map((q) => M(...q));
+    let x, y, w, h, clip, edge, rails, from, to;
+    // Preview expansion (Dan, 2026-12-28): the card grows
+    // horizontally by `extra` for the clip pane beside the form,
+    // always into the work area. Closed geometry (extra 0) is the
+    // prototype verbatim. Expansion is clamped to the work area;
+    // the caller falls back to a stacked pane when too little fits.
+    const colSide = col !== 1;
+    const maxExtra = Math.max(0, W - (colSide ? 440 : 696));
+    extra = Math.max(0, Math.min(extra, maxExtra));
+    const mainW = colSide ? 392 : 640;
+    if (pos === 4) {
+      w = 640 + extra; h = 404; x = (W - w) / 2; y = (H - h) / 2;
+      const t = tab(x + w, y + h - 8 - T / 2, (u, v) => [u, v]);
+      const out = [[x, y], [x + w - C, y], [x + w, y + C], ...t, [x + w, y + h], [x, y + h]];
+      // Filled silhouette (Dan, 2026-12-28): the whole shape the
+      // lines draw is solid mass; only outside it stays
+      // transparent. Fill sits behind the card, under tab+contour.
+      edge = `<path fill="var(--s1)" stroke="none" d="${path(out)}Z"/>` +
+        `<path fill="var(--a)" d="${path(t)}Z"/><path d="${path(out)}Z"/>`;
+      rails = '';
+      clip = 'polygon(' + out.filter((q) => q[0] <= x + w)
+        .map((q) => (q[0] - x) + 'px ' + (q[1] - y) + 'px').join(',') + ')';
+      from = `inset(${H / 2}px ${W / 2}px ${H / 2}px ${W / 2}px)`;
+      to = `inset(${y - 4}px ${W - x - w - O - 4}px ${H - y - h - 4}px ${x - 4}px)`;
+    } else {
+      const wall = col === 0 ? 'left' : col === 2 ? 'right' : row === 0 ? 'top' : 'bottom';
+      const side = col !== 1;
+      const V = side ? 536 : 640 + extra, U = side ? 400 + extra : 412, L = side ? H : W;
+      const a = !side ? (W - V) / 2 : row === 0 ? 48 : row === 2 ? H - V - 48 : (H - V) / 2 + 32;
+      const b = a + V;
+      const M = (u, v) => wall === 'left' ? [u, v] : wall === 'right' ? [W - u, v]
+        : wall === 'top' ? [v, u] : [v, H - u];
+      const P = (pts) => path(pts.map((q) => M(...q)));
+      const tm = b - 8 - T / 2;
+      // Filled silhouette (Dan, 2026-12-28): wall strip, diagonal
+      // wedges and card backing are one solid mass, so no desktop
+      // leaks inside the lines; rails beyond the wedges stay
+      // accent lines to ceiling/floor, stage stays transparent.
+      const fill = P([[0, a - D], [R, a - D], [R + D, a], [U - C, a], [U, a + C],
+        ...tab(U, tm, (u, v) => [u, v]), [U, b], [R + D, b], [R, b + D], [0, b + D]]);
+      // Wall strip (Dan, 2026-12-28): between the wall and the
+      // rail line is solid black, same tone as the popup, the
+      // whole length of the wall; transparency lives only
+      // outside the lines. Mirrors with the position via M.
+      const strip = P([[0, 0], [R, 0], [R, L], [0, L]]);
+      edge = `<path fill="var(--s1)" stroke="none" d="${strip}Z"/>` +
+        `<path fill="var(--s1)" stroke="none" d="${fill}Z"/>` +
+        `<path fill="var(--a)" d="${path(tab(U, tm, M))}Z"/>` +
+        `<path d="${path([M(R, a - D), M(R + D, a), M(U - C, a), M(U, a + C), ...tab(U, tm, M), M(U, b), M(R + D, b), M(R, b + D)])}"/>`;
+      rails = `<path pathLength="1" d="${P([[R + D, a], [R, a - D], [R, 0]])}"/>` +
+        `<path pathLength="1" d="${P([[R + D, b], [R, b + D], [R, L]])}"/>`;
+      const c1 = M(R, a), c2 = M(U, b);
+      x = Math.min(c1[0], c2[0]); y = Math.min(c1[1], c2[1]);
+      w = Math.abs(c2[0] - c1[0]); h = Math.abs(c2[1] - c1[1]);
+      clip = 'polygon(' + [[R, a], [U - C, a], [U, a + C], [U, b], [R, b]]
+        .map((q) => M(...q)).map((q) => (q[0] - x) + 'px ' + (q[1] - y) + 'px').join(',') + ')';
+      const i = { left: 1, right: 3, top: 2, bottom: 0 }[wall];
+      const size = i % 2 ? W : H;
+      const ins = (v) => { const q = [0, 0, 0, 0]; q[i] = v; return `inset(${q.map((n) => n + 'px').join(' ')})`; };
+      from = ins(size - R); to = ins(size - U - O - 4);
+    }
+    return { x, y, w, h, clip, edge, rails, from, to, wide, extra, mainW };
+  }
+  // hud-geometry:end
+
+  function renderHud(extra, syncLayer) {
+    const pos = MODAL_POSITIONS.indexOf(state.settings.modal_position);
+    const g = hudPlace(pos, window.innerWidth, window.innerHeight, extra);
+    els.card.classList.toggle('mid', g.wide);
+    Object.assign(els.card.style, {
+      left: g.x + 'px', top: g.y + 'px',
+      width: g.w + 'px', height: g.h + 'px', clipPath: g.clip,
+    });
+    els.card.style.setProperty('--main-w', g.mainW + 'px');
+    els.edge.innerHTML = g.edge;
+    els.rails.innerHTML = g.rails;
+    hudFrom = g.from; hudTo = g.to;
+    if (syncLayer) {
+      els.layer.style.clipPath = hudTo;
+      els.rails.querySelectorAll('path').forEach((pathEl) => {
+        pathEl.style.strokeDasharray = '1';
+        pathEl.style.strokeDashoffset = '0';
+      });
+    }
+    return g;
+  }
+  function placeHud() {
+    if (els.stage.classList.contains('is-notify')) return;
+    setOptions(false);
+    if (hudOpen) {
+      hudAnims.forEach((a) => a.cancel());
+      hudAnims = [];
+    }
+    renderHud(state.previewExtra, hudOpen);
+    if (state.previewOpen) fitPreview();
+  }
+  function queueLayoutHud() { window.requestAnimationFrame(placeHud); }
+
+  /* Prototype run(): layer clip + rail dash, medium weight.
+     Closing reverses the frames and delays the card by the rail
+     exit, so the lines retract into the card before it leaves. */
+  function animateHud(show) {
+    hudAnims.forEach((a) => a.cancel());
+    hudAnims = [];
+    hudOpen = show;
+    if (els.stage.classList.contains('is-notify')) return;
+    const [ci, co, li, lo] = HUD_TIMES;
+    const center = state.settings.modal_position === 'center';
+    const go = (el, frames, ms, delay = 0) => {
+      const anim = el.animate(show ? frames : [...frames].reverse(), {
+        duration: ms, delay, fill: 'both',
+        easing: show ? 'cubic-bezier(.7,0,.15,1)' : 'cubic-bezier(.85,0,.3,1)',
+      });
+      hudAnims.push(anim);
+    };
+    els.card.style.pointerEvents = show ? 'auto' : 'none';
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      els.layer.style.clipPath = 'none';
+      [els.layer, els.rails].forEach((el) => go(el, [{ opacity: 0 }, { opacity: 1 }], 120));
+      return;
+    }
+    go(els.layer,
+      center
+        ? [{ clipPath: hudFrom, opacity: 0 }, { clipPath: hudTo, opacity: 1 }]
+        : [{ clipPath: hudFrom }, { clipPath: hudTo }],
+      show ? ci : co, show || center ? 0 : lo);
+    els.rails.querySelectorAll('path').forEach((pathEl) => {
+      pathEl.style.strokeDasharray = '1';
+      go(pathEl, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], show ? li : lo);
+    });
   }
 
   function selectedTracks() {
     return {
-      game: els.trackGame.checked,
-      discord: els.trackDiscord.checked,
-      mic: els.trackMic.checked,
+      game: pressed(els.trackGame),
+      discord: pressed(els.trackDiscord),
+      mic: pressed(els.trackMic),
     };
   }
 
@@ -289,7 +491,7 @@
   }
 
   function updateBurnBand() {
-    if (!els.watermark.checked || !state.clipPath) {
+    if (!pressed(els.watermark) || !state.clipPath) {
       els.burnBand.hidden = true;
       return;
     }
@@ -322,7 +524,7 @@
       els.playerTrimRegion.style.width =
         pct(state.trim.end - state.trim.start);
       const bannerSecs = state.settings.watermark_duration_secs;
-      els.playerBannerWindow.hidden = !els.watermark.checked;
+      els.playerBannerWindow.hidden = !pressed(els.watermark);
       els.playerBannerWindow.style.left = pct(state.trim.start);
       els.playerBannerWindow.style.width = pct(bannerSecs);
       els.playerPlayhead.style.left = pct(current);
@@ -331,9 +533,9 @@
         els.playerScrub.value = String(current);
       }
     }
-    els.chipGame.classList.toggle('is-on', els.trackGame.checked);
-    els.chipDiscord.classList.toggle('is-on', els.trackDiscord.checked);
-    els.chipMic.classList.toggle('is-on', els.trackMic.checked);
+    els.chipGame.classList.toggle('is-on', pressed(els.trackGame));
+    els.chipDiscord.classList.toggle('is-on', pressed(els.trackDiscord));
+    els.chipMic.classList.toggle('is-on', pressed(els.trackMic));
   }
 
   function togglePlayer() {
@@ -394,21 +596,103 @@
     const name = game.name || 'Unknown game';
     const initial = name.match(/[A-Za-z0-9]/);
     els.monogram.textContent = initial ? initial[0].toUpperCase() : '?';
-    els.monogram.hidden = false;
-    els.cover.hidden = true;
-    els.cover.removeAttribute('src');
 
     const url = okCover(game.cover_url);
-    if (!url) return;
-    els.cover.onload = () => {
-      els.cover.hidden = false;
-      els.monogram.hidden = true;
-    };
-    els.cover.onerror = () => {
+    // Idempotent: renderGame runs on paths that do not change the
+    // game (closeSearch inside openPreview, options, search toggle).
+    // Tearing the art down and reloading it there blinked the hero
+    // on every PREVIEW/TRIM click (Dan, 2026-12-28). Same art stays
+    // put; new art only swaps in once it has loaded, so there is
+    // never a blank frame either.
+    if (url && els.cover.dataset.src === url) {
+      // already showing (or already failed): leave it alone
+    } else if (url) {
+      const probe = new Image();
+      probe.onload = () => {
+        if (okCover(effectiveGame().cover_url) !== url) return;
+        els.cover.dataset.src = url;
+        els.cover.src = url;
+        els.cover.hidden = false;
+        els.monogram.hidden = true;
+      };
+      probe.onerror = () => {
+        if (okCover(effectiveGame().cover_url) !== url) return;
+        els.cover.dataset.src = url;
+        els.cover.hidden = true;
+        els.cover.removeAttribute('src');
+        els.monogram.hidden = false;
+      };
+      probe.src = url;
+    } else {
+      els.cover.dataset.src = '';
       els.cover.hidden = true;
+      els.cover.removeAttribute('src');
       els.monogram.hidden = false;
+    }
+    renderPoster(game, name);
+  }
+
+  /* Poster art for the quick-log moment: wide banner first (Steam
+     library_hero from the appid), portrait cover as fallback, accent
+     mass + ghost initial when nothing loads. Same chain idea as the
+     Diary hero, sized for this window. The dissolve layer carries a
+     deterministic square mask (fixed seed, rows of varying length,
+     squares running past the seam so no vertical line appears);
+     the solid layer is clipped to the right half and never moves. */
+  function renderPoster(game, name) {
+    if (!els.poster) return;
+    const initial = name.match(/[A-Za-z0-9]/);
+    els.ghost.textContent = initial ? initial[0].toUpperCase() : '?';
+    const chain = [];
+    const push = (u) => { const ok = okCover(u); if (ok && !chain.includes(ok)) chain.push(ok); };
+    const appid = Number(game.appid);
+    if (Number.isFinite(appid) && appid > 0) {
+      for (const host of ['cdn.cloudflare.steamstatic.com', 'shared.akamai.steamstatic.com']) {
+        push(`https://${host}/steam/apps/${appid}/library_hero_2x.jpg`);
+        push(`https://${host}/steam/apps/${appid}/library_hero.jpg`);
+        push(`https://${host}/steam/apps/${appid}/capsule_616x353.jpg`);
+      }
+    }
+    push(game.cover_url);
+    // Same no-blink rule as renderCover: if the banner already on
+    // screen belongs to this chain, keep it exactly as is instead
+    // of dropping has-art and reloading (that was the hero blink
+    // on PREVIEW/TRIM). A different game's art swaps in only after
+    // it loads; the fallback shapes return only when every
+    // candidate fails.
+    const key = chain.join('|');
+    if (key && els.poster.dataset.chain === key &&
+        els.poster.classList.contains('has-art')) return;
+    if (!chain.length) {
+      els.poster.dataset.chain = '';
+      els.poster.classList.remove('has-art');
+      els.posterSolid.hidden = true;
+      els.posterSolid.removeAttribute('src');
+      return;
+    }
+    let i = 0;
+    const tryNext = () => {
+      if (i >= chain.length) {
+        if (els.poster.dataset.chain === key) {
+          els.poster.classList.remove('has-art');
+          els.posterSolid.hidden = true;
+          els.posterSolid.removeAttribute('src');
+        }
+        return;
+      }
+      const src = chain[i]; i += 1;
+      const probe = new Image();
+      probe.onload = () => {
+        if (els.poster.dataset.chain !== key) return; // superseded
+        els.posterSolid.src = src;
+        els.posterSolid.hidden = false;
+        els.poster.classList.add('has-art');
+      };
+      probe.onerror = tryNext;
+      probe.src = src;
     };
-    els.cover.src = url;
+    els.poster.dataset.chain = key;
+    tryNext();
   }
 
   function renderGame() {
@@ -421,19 +705,24 @@
       : effectiveGame().name
         ? 'Change game, currently ' + gameName()
         : 'Pick the game you finished');
-    els.changeHint.hidden = state.phase !== 'saved';
-    els.changeHint.textContent = searching
+    els.gameSelect.title = searching
       ? 'Click to keep this game'
       : effectiveGame().name
         ? 'Not this game? Click to search'
         : 'Click to search for your game';
+    // Visible pick indicator: unidentified reads as an action,
+    // identified keeps a discreet change hint.
+    const known = Boolean(effectiveGame().name);
+    els.gameHint.textContent = searching
+      ? '▴ KEEP THIS GAME'
+      : known ? '▾ CHANGE GAME' : '▾ CLICK TO PICK THE GAME';
+    els.gameHint.classList.toggle('is-known', known && !searching);
     renderCover();
     renderBurnPreview();
   }
 
   function setStatus(text, kind) {
     els.statusText.textContent = text;
-    els.status.className = 'toast-status' + (kind ? ' is-' + kind : '');
     els.spinner.hidden = kind !== 'saving';
   }
 
@@ -448,7 +737,7 @@
     els.searchNote.hidden = !message;
   }
 
-  function resetCard() {
+  function resetCard(animate = true) {
     state.interacted = false;
     state.busy = false;
     state.phase = 'saving';
@@ -457,9 +746,14 @@
     state.trim = { open: false, start: 0, end: 0 };
     state.previewing = false;
     state.savedLocked = false;
-    els.trimPanel.hidden = true;
-    els.card.classList.remove('is-trimming');
-    els.card.classList.remove('is-notify');
+    els.previewPane.hidden = true;
+    state.previewOpen = false;
+    state.previewExtra = 0;
+    state.previewStacked = false;
+    state.previewAnim += 1;
+    els.card.classList.remove('is-trimming', 'is-notify', 'is-searching',
+      'is-previewing', 'is-preview-stacked');
+    els.stage.classList.remove('is-trimming', 'is-notify', 'is-searching');
     els.notify.hidden = true;
     els.trimVideo.pause();
     els.trimVideo.removeAttribute('src');
@@ -467,35 +761,41 @@
     els.trim.disabled = false;
     els.gameSelect.disabled = true;
     els.searchInput.disabled = false;
-    if (state.expanded) {
-      state.expanded = false;
-      invoke('resize_toast', { expanded: false }).catch(() => {});
-    }
     updateTrimUI();
     state.selected = null;
     state.searching = false;
     state.searchSeq += 1;
     window.clearTimeout(state.searchTimer);
     clearAutoHide();
+    state.leaving = false;
     els.card.classList.remove('is-leaving');
+    els.stage.classList.remove('is-leaving');
     els.rating.value = '';
     els.rating.classList.remove('is-invalid');
     els.rating.disabled = false;
     els.review.value = '';
     els.review.disabled = false;
     els.save.disabled = false;
-    els.save.textContent = 'Save to diary';
+    els.save.textContent = 'SAVE TO DIARY';
     els.openLog.disabled = false;
     els.search.hidden = true;
-    els.card.classList.remove('is-searching');
     els.searchInput.value = '';
     els.searchResults.replaceChildren();
     setSearchNote('');
     showError('');
-    // Restart the slide-in even if the window was reused.
-    els.card.style.animation = 'none';
-    void els.card.offsetWidth;
-    els.card.style.animation = '';
+    setOptions(false);
+    paintBar(null);
+    placeHud();
+    if (animate || !state.stageOpen) {
+      els.stage.classList.remove('is-open');
+      void els.stage.offsetWidth;
+      els.stage.classList.add('is-open');
+      state.stageOpen = true;
+      animateHud(true);
+    } else {
+      hudOpen = true;
+      els.layer.style.clipPath = hudTo;
+    }
   }
 
   /* Overlay funnel: opened once per card; dismissed only when it
@@ -534,15 +834,25 @@
     state.screenshotPath = null;
     if (els.screenshotPreview) { els.screenshotPreview.hidden = true; els.screenshotPreview.removeAttribute('src'); }
     if (els.screenshotNote) els.screenshotNote.textContent = '';
-    if (els.screenshot) els.screenshot.textContent = 'Capture screenshot instead';
+    if (els.screenshot) els.screenshot.textContent = 'SCREENSHOT';
     renderGame();
-    setStatus('Saving clip…', 'saving');
-    els.form.hidden = true;
+    setStatus('SAVING CLIP…', 'saving');
+    els.form.hidden = false;
+    els.save.disabled = true;
+    els.openLog.disabled = true;
+    updateTrimUI();
   }
 
   function showSaved(payload) {
+    const continuing = state.phase === 'saving' && state.stageOpen;
     supersedeOverlay();
-    resetCard();
+    if (!continuing) resetCard();
+    else {
+      state.leaving = false;
+      els.card.classList.remove('is-leaving');
+      els.stage.classList.remove('is-leaving');
+      clearAutoHide();
+    }
     overlayOpened();
     state.phase = 'saved';
     state.game = (payload && payload.game) || state.game;
@@ -558,20 +868,20 @@
 
     els.form.hidden = false;
     els.gameSelect.disabled = false;
+    els.save.disabled = false;
+    els.openLog.disabled = false;
     renderGame();
 
     if (error) {
-      setStatus('Clip failed', 'error');
+      setStatus('CLIP FAILED', 'error');
       showError(error);
     } else if (state.clipPath) {
       setStatus(
-        state.clipDuration
-          ? 'Clip saved · ' + formatTime(state.clipDuration)
-          : 'Clip saved',
+        state.clipDuration ? 'CLIP ' + formatTime(state.clipDuration).replace(/^0/, '') : 'CLIP SAVED',
         'saved'
       );
     } else {
-      setStatus('No clip saved', 'error');
+      setStatus('NO CLIP', 'error');
       showError('Capture Game may not be recording. You can still log the game.');
     }
 
@@ -605,8 +915,12 @@
     const canTrim =
       state.phase === 'saved' && Boolean(state.clipPath) &&
       !state.clipError && duration > 5;
-    els.trim.hidden = !canTrim || state.trim.open;
-    els.preview.hidden = !canTrim || state.trim.open;
+    els.trim.disabled = !canTrim || state.trim.open || state.busy;
+    els.preview.disabled = !canTrim || state.busy;
+    els.preview.textContent =
+      state.previewOpen && !state.trim.open ? '■ PREVIEW' : '▶ PREVIEW';
+    els.preview.setAttribute('aria-expanded', String(state.previewOpen));
+    els.previewTitle.textContent = state.trim.open ? 'Trim clip' : 'Preview';
     els.trimSummary.textContent = pendingTrim()
       ? ' · ' + formatTime(state.trim.start) + '–' + formatTime(state.trim.end)
       : '';
@@ -630,47 +944,144 @@
     updateBurnBand();
   }
 
-  async function openTrim() {
-    if (state.busy || state.savedLocked || !state.clipPath || !state.clipDuration) return;
-    markInteracted();
-    closeSearch();
-    state.trim.open = true;
-    try {
-      await invoke('resize_toast', { expanded: true });
-      state.expanded = true;
-    } catch (err) {
-      state.trim.open = false;
-      showError('Could not open the trim editor: ' + errorMessage(err));
-      updateTrimUI();
+  /* Preview pane: PREVIEW expands the card horizontally (medium
+     weight: 380ms out, 190ms back, prototype easings) and the
+     clip plays in a 16:9 area beside the form; the silhouette,
+     tab, rails and fill redraw from the real rect every frame.
+     TRIM opens the same pane with the cut controls. When the
+     work area cannot fit a usable pane the card stays put and
+     the pane stacks over the body instead. */
+  const PREVIEW_EXTRA = { side: 600, wide: 500 };
+  const PREVIEW_MIN_EXTRA = 280;
+
+  function bezier(x1, y1, x2, y2) {
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+    const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    const sampleX = (t) => ((ax * t + bx) * t + cx) * t;
+    const sampleY = (t) => ((ay * t + by) * t + cy) * t;
+    return (x) => {
+      let t = x;
+      for (let i = 0; i < 5; i += 1) {
+        const err = sampleX(t) - x;
+        if (Math.abs(err) < 1e-4) break;
+        const slope = (3 * ax * t + 2 * bx) * t + cx;
+        if (Math.abs(slope) < 1e-4) break;
+        t -= err / slope;
+      }
+      return sampleY(Math.min(1, Math.max(0, t)));
+    };
+  }
+  const easePreviewIn = bezier(.7, 0, .15, 1);
+  const easePreviewOut = bezier(.85, 0, .3, 1);
+
+  /* Size the 16:9 video box to the pane's real free area so the
+     burn overlay always sits on the picture, never on letterbox. */
+  function fitPreview() {
+    if (!state.previewOpen || els.previewPane.hidden) return;
+    const pane = els.previewPane;
+    const wrap = pane.querySelector('.toast-preview-wrap');
+    if (!wrap) return;
+    let used = 36; // pane vertical padding
+    [...pane.children].forEach((child) => {
+      if (child !== wrap && !child.hidden &&
+          getComputedStyle(child).display !== 'none') {
+        used += child.offsetHeight + 10; // row + gap
+      }
+    });
+    const availW = Math.max(160, pane.clientWidth - 40);
+    const availH = Math.max(90, pane.clientHeight - used);
+    const w = Math.min(availW, availH * 16 / 9);
+    wrap.style.width = w + 'px';
+    wrap.style.height = (w * 9 / 16) + 'px';
+  }
+
+  function animatePreviewExtra(target, done) {
+    const token = ++state.previewAnim;
+    const from = state.previewExtra;
+    const opening = target > from;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ms = reduced ? 0 : opening ? HUD_TIMES[0] : HUD_TIMES[1];
+    // Entry WAAPI would override the per-frame layer clip; the
+    // rails simply complete when the preview takes over.
+    hudAnims.forEach((a) => a.cancel());
+    hudAnims = [];
+    if (!ms || from === target) {
+      state.previewExtra = target;
+      renderHud(target, hudOpen);
+      fitPreview();
+      if (done) done();
       return;
     }
-    els.trimPanel.hidden = false;
-    els.card.classList.add('is-trimming');
+    const ease = opening ? easePreviewIn : easePreviewOut;
+    const start = performance.now();
+    const frame = (now) => {
+      if (token !== state.previewAnim) return;
+      const t = Math.min(1, (now - start) / ms);
+      state.previewExtra = from + (target - from) * ease(t);
+      renderHud(state.previewExtra, true);
+      fitPreview();
+      if (t < 1) window.requestAnimationFrame(frame);
+      else if (done) done();
+    };
+    window.requestAnimationFrame(frame);
+  }
+
+  function openPreview(mode) {
+    if (state.busy || state.savedLocked || !state.clipPath ||
+        !state.clipDuration || state.leaving) return false;
+    markInteracted();
+    closeSearch();
+    setOptions(false);
+    const wasOpen = state.previewOpen;
+    state.previewOpen = true;
+    state.trim.open = mode === 'trim';
+    els.previewPane.hidden = false;
+    els.previewPane.classList.toggle('is-trimming', state.trim.open);
+    els.card.classList.add('is-previewing');
+    els.card.classList.toggle('is-trimming', state.trim.open);
+    els.stage.classList.toggle('is-trimming', state.trim.open);
     if (els.trimVideo.dataset.path !== state.clipPath) {
       els.trimVideo.dataset.path = state.clipPath;
       els.trimVideo.src = fileSrc(state.clipPath);
     }
     els.trimVideo.muted = true;
+    if (!wasOpen) {
+      const pos = MODAL_POSITIONS.indexOf(state.settings.modal_position);
+      const wide = pos === 4 || pos % 3 === 1;
+      const desired = wide ? PREVIEW_EXTRA.wide : PREVIEW_EXTRA.side;
+      const fits = hudPlace(pos, window.innerWidth, window.innerHeight,
+        desired).extra;
+      state.previewStacked = fits < PREVIEW_MIN_EXTRA;
+      els.card.classList.toggle('is-preview-stacked', state.previewStacked);
+      animatePreviewExtra(state.previewStacked ? 0 : fits);
+    } else {
+      fitPreview();
+    }
     updateTrimUI();
+    return true;
   }
 
-  async function closeTrim() {
-    if (!state.trim.open) return;
+  function closePreview() {
+    if (!state.previewOpen || state.leaving) return;
+    state.previewOpen = false;
     state.trim.open = false;
     state.previewing = false;
     els.trimVideo.pause();
-    els.trimPanel.hidden = true;
-    els.card.classList.remove('is-trimming');
-    els.card.classList.remove('is-notify');
-    els.notify.hidden = true;
     updateTrimUI();
-    try {
-      await invoke('resize_toast', { expanded: false });
-      state.expanded = false;
-    } catch (err) {
-      showError('Could not shrink the modal back: ' + errorMessage(err));
-    }
+    animatePreviewExtra(0, () => {
+      if (state.previewOpen) return; // reopened mid-retract
+      els.previewPane.hidden = true;
+      els.previewPane.classList.remove('is-trimming');
+      els.card.classList.remove('is-previewing', 'is-trimming',
+        'is-preview-stacked');
+      els.stage.classList.remove('is-trimming');
+      state.previewStacked = false;
+    });
   }
+
+  async function openTrim() { openPreview('trim'); }
+
+  async function closeTrim() { closePreview(); }
 
   function onTrimSlider(which) {
     markInteracted();
@@ -721,6 +1132,7 @@
     els.search.hidden = false;
     els.form.hidden = true;
     els.card.classList.add('is-searching');
+    els.stage.classList.add('is-searching');
     renderGame();
     const term = els.searchInput.value.trim();
     if (term.length >= 2 && !els.searchResults.childElementCount) {
@@ -735,6 +1147,7 @@
   function closeSearch() {
     els.search.hidden = true;
     els.card.classList.remove('is-searching');
+    els.stage.classList.remove('is-searching');
     if (state.phase === 'saved') {
       els.form.hidden = false;
     }
@@ -848,12 +1261,12 @@
 
   function scheduleAutoHide(ms) {
     clearAutoHide();
-    if (state.interacted || state.phase !== 'saved' || state.trim.open) return;
+    if (state.interacted || state.phase !== 'saved' || state.previewOpen) return;
     state.hideRemaining = ms;
     state.hideDeadline = Date.now() + ms;
     state.hideTimer = window.setTimeout(() => {
       state.hideTimer = null;
-      if (state.interacted || state.busy || state.trim.open) return;
+      if (state.interacted || state.busy || state.previewOpen) return;
       const active = document.activeElement;
       const typing = active === els.rating || active === els.review ||
         active === els.searchInput;
@@ -873,7 +1286,7 @@
 
   function resumeAutoHide() {
     if (state.phase === 'saved' && !state.interacted && !state.hideTimer &&
-        !state.trim.open) {
+        !state.previewOpen) {
       scheduleAutoHide(state.hideRemaining || AUTO_HIDE_MS);
     }
   }
@@ -886,6 +1299,8 @@
   /* ---------------- Actions ---------------- */
 
   async function hideToast() {
+    if (state.leaving) return; // exit already running: never stack hides
+    state.leaving = true;
     if (state.phase !== 'hidden' && !els.card.classList.contains('is-notify')) {
       overlayDismissed();
     }
@@ -897,21 +1312,30 @@
     state.previewing = false;
     els.trimVideo.pause();
     els.card.classList.add('is-leaving');
-    const wasExpanded = state.expanded;
-    state.expanded = false;
+    els.stage.classList.add('is-leaving');
+    els.stage.classList.remove('is-open');
+    state.previewAnim += 1; // freeze expansion; exit uses its geometry
+    animateHud(false);
     state.trim.open = false;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const exitMs = els.stage.classList.contains('is-notify') ? 150
+      : reduced ? 120
+      : state.settings.modal_position === 'center' ? HUD_TIMES[1]
+      : HUD_TIMES[3] + HUD_TIMES[1];
     window.setTimeout(async () => {
       try {
         await invoke('hide_toast');
-        if (wasExpanded) await invoke('resize_toast', { expanded: false });
       } catch (err) {
-        // Browser preview / bridge gone: the card is already faded out.
+        // Browser preview / bridge gone: the card already retracted.
       }
-    }, 170);
+      state.stageOpen = false;
+      els.stage.classList.remove('is-leaving');
+      els.card.classList.remove('is-leaving');
+    }, exitMs); // rails retract 400ms, then card leaves in 190ms (prototype)
   }
 
   function parseRating() {
-    const raw = els.rating.value.trim();
+    const raw = els.rating.value.trim().replace(',', '.');
     if (!raw) return null;
     const value = Number(raw);
     if (!Number.isFinite(value) || value < 0 || (value > 10 && value !== 11)) return null;
@@ -935,11 +1359,15 @@
     els.trimReset.disabled = busy;
     els.trimDone.disabled = busy;
     els.preview.disabled = busy;
+    els.previewClose.disabled = busy;
     els.trackGame.disabled = busy;
     els.trackDiscord.disabled = busy;
     els.trackMic.disabled = busy;
     els.watermark.disabled = busy;
-    els.save.textContent = busy ? 'Saving…' : 'Save to diary';
+    els.eleven.disabled = busy;
+    els.options.disabled = busy;
+    els.screenshot.disabled = busy;
+    els.save.textContent = busy ? 'SAVING…' : 'SAVE TO DIARY';
   }
 
   async function quickSave(event) {
@@ -995,7 +1423,7 @@
                 duration_secs: state.clipDuration,
               }
             : null,
-          watermark: Boolean(state.clipPath && els.watermark.checked),
+          watermark: Boolean(state.clipPath && pressed(els.watermark)),
           audio_tracks: selectedTracks(),
         },
       });
@@ -1022,7 +1450,7 @@
       );
       return;
     }
-    if (state.trim.open) await closeTrim();
+    if (state.previewOpen) closePreview();
     state.busy = true;
     els.openLog.disabled = true;
     const game = effectiveGame();
@@ -1063,8 +1491,15 @@
   function showNotify(payload) {
     clearAutoHide();
     state.phase = 'saved';
-    els.card.classList.remove('is-trimming', 'is-searching', 'is-leaving');
+    els.card.classList.remove('is-trimming', 'is-searching', 'is-leaving',
+      'is-previewing', 'is-preview-stacked');
+    els.previewPane.hidden = true;
+    state.previewOpen = false;
+    state.previewExtra = 0;
     els.card.classList.add('is-notify');
+    els.stage.classList.remove('is-trimming', 'is-searching', 'is-leaving', 'is-open');
+    els.stage.classList.add('is-notify');
+    state.stageOpen = true;
     els.gameSelect.disabled = true;
     els.notify.hidden = false;
     els.notify.classList.toggle('is-warning', Boolean(payload.warning));
@@ -1099,7 +1534,6 @@
       await eventApi.listen('savepoint://clip-saved', (event) => {
         if (state.holding && isHolding()) {
           state.holding = false;
-          if (state.expanded) invoke('resize_toast', { expanded: true }).catch(() => {});
           return;
         }
         showSaved(payloadOf(event) || {});
@@ -1116,10 +1550,57 @@
     }
   }
 
+  /* Score bar, prototype verbatim: 20 skewed equaliser segments,
+     drag snaps to half points and stops at 10; 11 is its own
+     button. paintBar(null) is the app's empty state. */
+  function paintBar(value) {
+    const v = Number(value);
+    const has = value !== null && Number.isFinite(v);
+    [...els.scoreScale.children].forEach((seg, i) => {
+      seg.classList.toggle('on', has && (i + 1) / 2 <= v);
+    });
+    setPressed(els.eleven, has && v === 11);
+    els.scoreScale.setAttribute('aria-valuenow', has ? String(Math.min(v, 10)) : '0');
+  }
+  function setScore(value) {
+    const score = value === 11 ? 11 : Math.min(10, Math.max(0, value));
+    els.rating.value = score >= 10 ? String(score) : score.toFixed(1);
+    els.rating.classList.remove('is-invalid');
+    paintBar(score);
+    renderBurnPreview();
+  }
+
   function bindEvents() {
+
+    const stepScore = (delta) => {
+      if (state.busy || state.savedLocked || state.phase !== 'saved') return;
+      markInteracted();
+      const current = parseRating();
+      setScore(Math.min(current === null ? 0 : current, 10) + delta);
+    };
+    const bindStepper = (button, delta) => {
+      let delay = null, repeat = null;
+      const stop = () => { window.clearTimeout(delay); window.clearInterval(repeat); delay = repeat = null; };
+      button.addEventListener('pointerdown', (event) => {
+        if (event.button !== undefined && event.button !== 0) return;
+        stepScore(delta);
+        delay = window.setTimeout(() => { repeat = window.setInterval(() => stepScore(delta), 90); }, 350);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((name) => button.addEventListener(name, stop));
+      button.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); stepScore(delta); }
+      });
+    };
+    bindStepper(els.scoreUp, 0.5);
+    bindStepper(els.scoreDown, -0.5);
+    window.addEventListener('resize', queueLayoutHud);
     els.form.addEventListener('submit', quickSave);
     els.openLog.addEventListener('click', openFullLog);
-    els.close.addEventListener('click', () => {
+    /* Click outside the card closes. The rail/notch are
+       pointer-events:none, so a click on the line itself lands
+       here too: the line is never an interactive element. */
+    els.backdrop.addEventListener('pointerdown', () => {
+      if (els.stage.classList.contains('is-notify')) return;
       markInteracted();
       hideToast();
     });
@@ -1130,32 +1611,64 @@
         closeSearch();
         return;
       }
-      if (state.trim.open) await closeTrim();
+      if (state.previewOpen) closePreview();
       openSearch(true);
     });
 
     els.trim.addEventListener('click', openTrim);
-    els.preview.addEventListener('click', async () => {
-      await openTrim();
-      if (state.trim.open) {
+    els.preview.addEventListener('click', () => {
+      if (state.previewOpen && !state.trim.open) {
+        closePreview();
+        return;
+      }
+      if (openPreview('preview')) {
         renderBurnPreview();
         previewTrim();
       }
+    });
+    els.previewClose.addEventListener('click', () => {
+      markInteracted();
+      closePreview();
+      els.preview.focus();
     });
     els.notifyClose.addEventListener('click', () => {
       markInteracted();
       hideToast();
     });
     [els.trackGame, els.trackDiscord, els.trackMic, els.watermark]
-      .forEach((input) => {
-        input.addEventListener('change', () => {
+      .forEach((button) => {
+        button.addEventListener('click', () => {
           markInteracted();
+          setPressed(button, !pressed(button));
           renderBurnPreview();
+          updatePlayerUI();
         });
       });
+    els.options.addEventListener('click', () => {
+      markInteracted();
+      setOptions(els.optionsPanel.hidden);
+    });
+    els.optionsClose.addEventListener('click', () => {
+      markInteracted();
+      setOptions(false);
+      els.options.focus();
+    });
+    // Clicking elsewhere in the card closes just the panel.
+    els.card.addEventListener('click', (event) => {
+      if (els.optionsPanel.hidden) return;
+      if (els.optionsPanel.contains(event.target) ||
+          els.options.contains(event.target)) return;
+      setOptions(false);
+    });
+    els.eleven.addEventListener('click', () => {
+      if (state.busy || state.savedLocked || state.phase !== 'saved') return;
+      markInteracted();
+      setScore(parseRating() === 11 ? 10 : 11);
+    });
     els.trimDone.addEventListener('click', () => {
       markInteracted();
-      closeTrim();
+      closePreview();
+      els.trim.focus();
     });
     els.trimReset.addEventListener('click', resetTrim);
     els.trimPreview.addEventListener('click', previewTrim);
@@ -1180,21 +1693,37 @@
       updateTrimUI();
     });
     els.playerPlay.addEventListener('click', togglePlayer);
-    window.SPScore?.buildScoreScale(els.scoreScale, (v) => {
-      els.rating.value = v >= 11 ? '11' : v.toFixed(1);
-      window.SPScore.paintScoreScale(els.scoreScale, v);
+    for (let i = 0; i < 20; i += 1) {
+      els.scoreScale.appendChild(document.createElement('s'));
+    }
+    const snapBar = (event) => {
+      if (state.busy || state.savedLocked || state.phase !== 'saved') return;
       markInteracted();
-      renderBurnPreview();
+      const r = els.scoreScale.getBoundingClientRect();
+      setScore(Math.round((event.clientX - r.left) / r.width * 20) / 2);
+    };
+    els.scoreScale.addEventListener('pointerdown', (event) => {
+      try { els.scoreScale.setPointerCapture(event.pointerId); } catch { /* mouse still works */ }
+      snapBar(event);
     });
-    window.SPScore?.scoreScaleKeys(els.scoreScale, () => els.rating.value, (v) => {
-      els.rating.value = v >= 11 ? '11' : v.toFixed(1);
-      window.SPScore.paintScoreScale(els.scoreScale, v);
-      markInteracted();
-      renderBurnPreview();
+    els.scoreScale.addEventListener('pointermove', (event) => {
+      if (event.buttons) snapBar(event);
+    });
+    els.scoreScale.addEventListener('keydown', (event) => {
+      const d = { ArrowRight: .5, ArrowUp: .5, ArrowLeft: -.5, ArrowDown: -.5 }[event.key];
+      if (d && state.phase === 'saved' && !state.busy) {
+        event.preventDefault();
+        markInteracted();
+        setScore(Math.min(parseRating() || 0, 10) + d);
+      }
     });
     els.rating.addEventListener('input', () => {
-      const v = parseFloat(els.rating.value);
-      if (Number.isFinite(v)) window.SPScore?.paintScoreScale(els.scoreScale, v);
+      const v = parseFloat(els.rating.value.replace(',', '.'));
+      paintBar(Number.isFinite(v) ? v : null);
+    });
+    els.rating.addEventListener('change', () => {
+      const v = parseFloat(els.rating.value.replace(',', '.'));
+      if (Number.isFinite(v)) setScore(v === 11 ? 11 : Math.round(v * 2) / 2);
     });
     els.screenshot?.addEventListener('click', async () => {
       markInteracted();
@@ -1208,7 +1737,7 @@
         els.screenshotPreview.src = fileSrc(path);
         els.screenshotPreview.hidden = false;
         els.screenshotNote.textContent = 'Screenshot attached.';
-        els.screenshot.textContent = 'Retake screenshot';
+        els.screenshot.textContent = 'RETAKE SCREENSHOT';
       } catch (err) {
         els.screenshotNote.textContent = 'Screenshot failed.';
       }
@@ -1226,10 +1755,10 @@
       updatePlayerUI();
     });
     [[els.chipGame, els.trackGame], [els.chipDiscord, els.trackDiscord],
-     [els.chipMic, els.trackMic]].forEach(([chip, box]) => {
+     [els.chipMic, els.trackMic]].forEach(([chip, button]) => {
       chip.addEventListener('click', () => {
         markInteracted();
-        box.checked = !box.checked;
+        setPressed(button, !pressed(button));
         updatePlayerUI();
       });
     });
@@ -1251,6 +1780,7 @@
     });
 
     // Typing = interacting: the modal stays until Save/close.
+    els.rating.addEventListener('focus', () => els.rating.select());
     [els.rating, els.review].forEach((input) => {
       input.addEventListener('input', () => {
         markInteracted();
@@ -1278,8 +1808,9 @@
       }
       if (event.key === 'Escape') {
         markInteracted();
-        // First Escape closes the trim editor, the next dismisses.
-        if (state.trim.open) closeTrim();
+        // First Escape closes options/preview, the next dismisses.
+        if (!els.optionsPanel.hidden) setOptions(false);
+        else if (state.previewOpen) closePreview();
         else hideToast();
       }
     });

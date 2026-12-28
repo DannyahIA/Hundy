@@ -53,6 +53,18 @@ Lista viva do que falta, na ordem combinada com o Dan. Atualizada em 2026-12-22 
 - [ ] Revisar componentes um a um contra o DESIGN.md
 - [ ] Nome: Savepoint já existe no nicho como Letterboxd de jogos; alternativa considerada: "Zerei" (não checado domínio/INPI); alternativas globais Afterboss/Endsave. Decisão do Dan
 
+### Auditoria motion/UX dos dois reels (2026-12-28 — docs/AUDIT-MOTION-UX-2026-12-28.md)
+
+Aplicado na hora: palette nasce da origem, drawer 220ms, toast com saída inversa + pulso duro ao salvar, alvos de 44px via ::before, hover só pointer fine, stagger seco nas grades fora do Diary. Descartado pelo filtro brutalista: scale fofo, blur, arco, rubber band. Restou pra decisão do Dan, em lote:
+
+- [ ] Expandir o mesmo elemento capa→detalhe: continuidade visual da capa da grade pro painel (hoje é slide do painel). Maior ganho de sensação em aberto; custo médio, mexe no painel validado — prototipar antes
+- [ ] Odômetro na nota/contadores: rolar dígitos só se não atrasar a leitura; protótipo isolado e julgamento do Dan antes de entrar
+- [ ] Stage the focus com painel direito aberto: escurecer o resto muda a decisão de navegar ao lado (Dan, 2026-12-24); só com palavra dele
+- [ ] Hick: palette com 13 comandos, Settings densa, OPTIONS do popup com 6 itens — cortar/agrupar é decisão de produto
+- [ ] Tooltip customizado, se um dia nascer: primeiro com delay, próximos sem delay e sem animação (hoje só title nativo)
+- [ ] Pulso duro também no "Saved" das Settings (hoje só texto)
+- [ ] Medir invokes lentos contra o teto Doherty de 400ms (sensação já é otimista; falta número)
+
 ## Fechamento e release (só depois do resto)
 
 - [ ] Subir no GitHub sob autoria do Dan (DannyahIA), README final em inglês

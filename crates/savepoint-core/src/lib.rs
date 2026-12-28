@@ -2298,19 +2298,27 @@ impl WishlistStore {
 // Settings (modal position, watermark card)
 // ---------------------------------------------------------------------------
 
-/// Where the Friday-style quick-log modal ("toast") appears on the
-/// primary monitor. Serialized kebab-case for the frontend:
-/// `"center"`, `"left-middle"`, `"bottom-right"`.
+/// Where the quick-log popup appears on the primary monitor: the
+/// 9 positions of the approved prototype grid (2026-12-28),
+/// serialized kebab-case for the frontend ("left-top" ...
+/// "right-bottom"). The legacy "bottom-right" value still loads,
+/// as RightBottom.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum ModalPosition {
-    Center,
+    LeftTop,
+    CenterTop,
+    RightTop,
     /// Left edge, vertically centered. The default: out of the way of
     /// the game HUD (usually bottom-right) but impossible to miss.
     #[default]
     LeftMiddle,
-    /// Bottom-right corner, Medal/NVIDIA style (the original spot).
-    BottomRight,
+    Center,
+    RightMiddle,
+    LeftBottom,
+    CenterBottom,
+    #[serde(alias = "bottom-right")]
+    RightBottom,
 }
 
 /// Default seconds the watermark card stays on screen.
@@ -2865,9 +2873,10 @@ fn write_json_atomic(path: &Path, json: &str, label: &str) -> Result<(), String>
 /// 48 px bottom — the bottom margin clears the Windows taskbar) and
 /// scale with the monitor.
 ///
-/// * `Center`: centered both ways.
-/// * `LeftMiddle`: 16 px from the left edge, vertically centered.
-/// * `BottomRight`: 16 px from the right, 48 px from the bottom.
+/// The 9 grid positions: columns pin left (16 px), center, or right
+/// (16 px); rows pin top (16 px), center, or bottom (48 px, clearing
+/// the taskbar in the sized-window fallback). The HUD stage itself
+/// covers the work area and the frontend places the card.
 ///
 /// The result is clamped inside the monitor; a window larger than the
 /// monitor pins to the monitor's top-left corner.
@@ -2891,13 +2900,16 @@ pub fn modal_position_xy(
     let (mw, mh) = (f64::from(monitor_w), f64::from(monitor_h));
     let (ww, wh) = (window_w.max(0.0) * scale, window_h.max(0.0) * scale);
     let side_margin = 16.0 * scale;
-    let (x, y) = match position {
-        ModalPosition::Center => (mx + (mw - ww) / 2.0, my + (mh - wh) / 2.0),
-        ModalPosition::LeftMiddle => (mx + side_margin, my + (mh - wh) / 2.0),
-        ModalPosition::BottomRight => (
-            mx + mw - ww - side_margin,
-            my + mh - wh - 48.0 * scale,
-        ),
+    use ModalPosition::*;
+    let x = match position {
+        LeftTop | LeftMiddle | LeftBottom => mx + side_margin,
+        CenterTop | Center | CenterBottom => mx + (mw - ww) / 2.0,
+        RightTop | RightMiddle | RightBottom => mx + mw - ww - side_margin,
+    };
+    let y = match position {
+        LeftTop | CenterTop | RightTop => my + side_margin,
+        LeftMiddle | Center | RightMiddle => my + (mh - wh) / 2.0,
+        LeftBottom | CenterBottom | RightBottom => my + mh - wh - 48.0 * scale,
     };
     let clamp_axis = |value: f64, origin: f64, monitor_len: f64, window_len: f64| -> i32 {
         let max = origin + (monitor_len - window_len).max(0.0);

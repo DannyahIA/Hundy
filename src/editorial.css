@@ -893,3 +893,767 @@ input[type="number"], input[type="date"], textarea, select {
   /* Dissolve stays, breathing goes: static squares, as before. */
   .hero-art-dissolve { animation: none; opacity: 1; will-change: auto; }
 }
+
+/* ---------- quick-log popup: approved prototype (2026-12-28) ----------
+   Identical to Dan's approved Claude prototype, kept at
+   docs/prototypes/popup-quick-log-9-positions.html: 9 grid
+   positions, continuous accent contour glued to the card, short
+   diagonal to the wall, rail to ceiling/floor of the work area,
+   filled tab ("abinha") on the far edge near the end opposite
+   the cut, no border on the wall side. Medium animation weight:
+   card in 380ms / out 190ms, rails in 1100ms / out 400ms, card
+   waits for the rails when closing. Center and top/bottom-middle
+   are the wide card (640 wide); side walls are 392x536.
+   Search/trim/error/screenshot are app-only states the prototype
+   does not draw; they overlay inside the same card silhouette. */
+html:has(.toast-stage), body:has(.toast-stage) {
+  background: transparent !important;
+}
+.toast-stage {
+  position: fixed; inset: 0; background: transparent;
+  --a: var(--accent); --ink: var(--accent-ink);
+  --s1: #0c100e; --s2: #141a16; --mu: #a8b0a9;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --disp: Anton, Impact, sans-serif;
+  --t-micro: 10px; --t-small: 13px; --t-body: 16px; --t-lg: 20px;
+  --t-title: 31px; --t-big: 49px; --t-mega: 152px;
+  color: var(--bone); font: var(--t-small) Inter, sans-serif;
+}
+.toast-backdrop { position: absolute; inset: 0; background: transparent; }
+.toast-layer, .toast-rails {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  pointer-events: none;
+}
+.toast-edge, .toast-rails {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  fill: none; stroke: var(--a); stroke-width: 3;
+  stroke-linejoin: miter; overflow: hidden;
+}
+.toast-stage button, .toast-stage input {
+  font: inherit; color: inherit; border: 0; background: var(--s2);
+  border-radius: 0;
+}
+.toast-stage button { cursor: pointer; padding: 8px; }
+.toast-stage :focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }
+.toast-stage .toast-card {
+  position: absolute; background: var(--s1); pointer-events: auto;
+  display: flex; flex-direction: row; overflow: hidden;
+  padding: 0; gap: 0; border: 0; border-radius: 0;
+  animation: none; box-shadow: none; transform: none; opacity: 1;
+  transition: none; max-width: none; max-height: none;
+}
+.toast-stage:not(.is-open):not(.is-leaving):not(.is-notify) .toast-card,
+.toast-stage:not(.is-open):not(.is-leaving):not(.is-notify) .toast-rails,
+.toast-stage:not(.is-open):not(.is-leaving):not(.is-notify) .toast-edge {
+  visibility: hidden;
+}
+.toast-stage.is-leaving .toast-card { visibility: visible; opacity: 1; transform: none; transition: none; }
+/* Main column keeps the approved closed geometry; the preview
+   pane is the horizontal expansion beside it (Dan, 2026-12-28).
+   Right-wall positions mirror: form stays against the wall, the
+   clip expands toward the room. */
+.toast-main {
+  position: relative; flex: none; width: var(--main-w, 392px);
+  height: 100%; display: flex; flex-direction: column; overflow: hidden;
+}
+.toast-card[data-origin^="right"] { flex-direction: row-reverse; }
+.toast-preview-pane {
+  flex: 1 1 auto; min-width: 0; height: 100%; overflow: hidden;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 16px 20px 20px; background: var(--s1);
+  border-left: 2px solid var(--a);
+}
+.toast-card[data-origin^="right"] .toast-preview-pane {
+  border-left: 0; border-right: 2px solid var(--a);
+}
+.toast-preview-pane[hidden] { display: none; }
+.toast-preview-pane:not(.is-trimming) .trim-only { display: none !important; }
+.toast-preview-pane .toast-trim-head {
+  display: flex; align-items: center; gap: 16px; flex: none;
+  font: 700 var(--t-micro) var(--mono); letter-spacing: .1em; color: var(--mu);
+  text-transform: uppercase;
+}
+.toast-preview-pane .toast-trim-range { color: var(--a); letter-spacing: 0; }
+.toast-preview-pane #toastPreviewClose {
+  margin-left: auto; height: 28px; padding: 0 10px; background: var(--s2);
+  color: var(--bone); font: 700 var(--t-micro) var(--mono); letter-spacing: .08em;
+}
+.toast-preview-pane #toastPreviewClose:hover:not(:disabled) {
+  background: var(--a); color: var(--ink);
+}
+.toast-card .toast-preview-wrap {
+  flex: none; margin: auto; position: relative; overflow: hidden;
+  background: #000; border-radius: 0;
+}
+.toast-card .toast-preview-wrap .toast-trim-video {
+  display: block; width: 100%; height: 100%; object-fit: contain;
+  background: #000; border-radius: 0; cursor: pointer;
+}
+.toast-preview-pane .player-controls { flex: none; }
+.toast-preview-pane .player-btn {
+  width: 40px; height: 32px; border-radius: 0; background: var(--s2);
+  color: var(--bone); font-size: var(--t-small); padding: 0;
+}
+.toast-preview-pane .player-btn:hover { background: var(--a); color: var(--ink); }
+.toast-preview-pane .player-time {
+  font: 700 var(--t-micro) var(--mono); color: var(--mu); min-width: 86px;
+}
+.toast-preview-pane .player-timeline {
+  height: 32px; border-radius: 0; background: var(--s2);
+}
+.toast-preview-pane .player-trim-region {
+  background: color-mix(in srgb, var(--a) 30%, transparent);
+  border-left: 2px solid var(--a); border-right: 2px solid var(--a);
+}
+.toast-preview-pane .player-legend {
+  flex: none; font: 700 var(--t-micro) var(--mono); color: var(--mu);
+  text-transform: uppercase; letter-spacing: .06em;
+}
+.toast-preview-pane .player-swatch { border-radius: 0; }
+.toast-preview-pane .player-chip {
+  border-radius: 0; background: var(--s2); color: var(--mu);
+  font: 700 var(--t-micro) var(--mono); padding: 6px 10px;
+}
+.toast-preview-pane .player-chip.is-on {
+  color: var(--ink); background: var(--a); box-shadow: none;
+}
+.toast-preview-pane .toast-trim-row {
+  flex: none; display: grid; grid-template-columns: 48px 1fr 52px;
+  align-items: center; gap: 12px;
+  font: 700 var(--t-micro) var(--mono); color: var(--mu);
+  text-transform: uppercase; letter-spacing: .08em;
+}
+.toast-preview-pane .toast-trim-row input[type="range"] {
+  width: 100%; margin: 0; accent-color: var(--a); cursor: pointer;
+}
+.toast-preview-pane .toast-trim-time {
+  text-align: right; color: var(--bone); font-variant-numeric: tabular-nums;
+}
+.toast-preview-pane .toast-trim-actions { flex: none; display: flex; gap: 8px; }
+.toast-preview-pane .toast-trim-actions .toast-btn {
+  border-radius: 0; background: var(--s2); color: var(--bone);
+  font: 700 var(--t-micro) var(--mono); letter-spacing: .06em;
+  padding: 10px 14px; text-transform: uppercase;
+}
+.toast-preview-pane .toast-trim-actions .toast-btn-primary {
+  flex: 1; background: var(--a); color: var(--ink);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+.toast-preview-pane .toast-trim-note {
+  flex: none; margin: 0; font-size: var(--t-micro); color: var(--mu);
+}
+/* Narrow work area: no room to expand, pane stacks over the body
+   inside the closed silhouette instead of leaving the screen. */
+.toast-card.is-preview-stacked .toast-preview-pane {
+  position: absolute; left: 0; right: 0; top: 208px; bottom: 0; z-index: 5;
+  border-left: 0; border-right: 0; border-top: 2px solid var(--a);
+}
+.toast-card.mid.is-preview-stacked .toast-preview-pane { top: 168px; }
+
+/* Hero: whole top of the card, full banner bleed (Dan,
+   2026-12-28: fill everything with banner, dark, fading banner ->
+   black, wall/rail side dark too). Real banner covers the whole
+   hero edge to edge under a dark fade; no art keeps dark flat
+   shapes in the same geometry, never a light/orange slab. */
+.toast-card .hero {
+  height: 208px; flex: none; position: relative; overflow: hidden;
+  background: #050807; margin: 0; padding: 0; display: block;
+  transition: height 220ms ease;
+}
+.toast-card .hero i {
+  position: absolute; inset: 0;
+  background: linear-gradient(115deg, #050807 30%,
+    color-mix(in srgb, var(--a) 26%, #050807));
+  clip-path: polygon(48% 0, 100% 0, 100% 100%, 22% 100%);
+}
+.toast-card .hero i + i {
+  background: linear-gradient(140deg,
+    color-mix(in srgb, var(--a) 38%, #050807), #050807 85%);
+  clip-path: polygon(70% 8%, 90% 36%, 80% 68%, 58% 68%);
+  opacity: .75;
+}
+.toast-card .hero.has-art i { display: none; }
+.toast-card .toast-poster-solid {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: 50% 38%;
+  filter: brightness(.78) saturate(.92);
+}
+/* Dark fade over the banner: wall side darkest, dissolving
+   toward the far edge, plus top/bottom falloff into black. */
+.toast-card .hero::before {
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(5 8 7 / .55), transparent 34%,
+      transparent 52%, rgb(5 8 7 / .88) 88%, var(--s1)),
+    linear-gradient(90deg, rgb(5 8 7 / .94), rgb(5 8 7 / .55) 42%,
+      rgb(5 8 7 / .12) 78%, rgb(5 8 7 / .3));
+}
+.toast-card[data-origin^="right"] .hero::before {
+  background:
+    linear-gradient(180deg, rgb(5 8 7 / .55), transparent 34%,
+      transparent 52%, rgb(5 8 7 / .88) 88%, var(--s1)),
+    linear-gradient(270deg, rgb(5 8 7 / .94), rgb(5 8 7 / .55) 42%,
+      rgb(5 8 7 / .12) 78%, rgb(5 8 7 / .3));
+}
+.toast-card.mid .hero::before {
+  background:
+    linear-gradient(180deg, rgb(5 8 7 / .6), transparent 36%,
+      transparent 50%, rgb(5 8 7 / .9) 90%, var(--s1)),
+    linear-gradient(90deg, rgb(5 8 7 / .82), rgb(5 8 7 / .3) 45%,
+      rgb(5 8 7 / .45));
+}
+.toast-card .hero b {
+  position: absolute; right: 8px; top: -16px; z-index: 2;
+  font: var(--t-mega)/1.2 var(--disp); color: transparent;
+  -webkit-text-stroke: 2px #fff; mix-blend-mode: difference;
+  pointer-events: none; user-select: none;
+}
+.toast-card .hero u {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 140px; z-index: 1;
+  background: linear-gradient(#0000, var(--s1) 92%);
+  text-decoration: none; pointer-events: none;
+}
+.toast-card .hero::after {
+  content: ""; position: absolute; inset: 0 30% 0 0; z-index: 1;
+  pointer-events: none;
+  background:
+    conic-gradient(var(--s1) 25%, #0000 0) 0 0/64px 64px,
+    conic-gradient(#0000 50%, #0c100ec0 0 75%, #0000 0) 16px 16px/48px 48px,
+    linear-gradient(90deg, #0c100ee0, #0000);
+  -webkit-mask-image: linear-gradient(90deg, #000 30%, #0000);
+  mask-image: linear-gradient(90deg, #000 30%, #0000);
+}
+.toast-card[data-origin^="right"] .hero::after {
+  inset: 0 0 0 30%; transform: scaleX(-1);
+}
+/* Title fixed at the compact trim size in every state (Dan,
+   2026-12-28: the giant closed-state title polluted the popup;
+   keep the trim size always, no size jump on expand/retract).
+   Hierarchy inverted the same day: YOU FINISHED is the smaller,
+   quieter line (corpo 16px) and the game title sits a named
+   step above the old compact size (display-sm 36px), still far
+   from the polluted 49px giant. */
+.toast-card .title {
+  position: absolute; left: 24px; right: 24px; bottom: 16px; z-index: 3;
+  background: none; padding: 0; text-align: left; display: block;
+  max-width: none; min-width: 0;
+}
+.toast-card .title small {
+  display: block; font: var(--text-corpo)/1.1 var(--disp); color: transparent;
+  -webkit-text-stroke: 1px var(--bone); letter-spacing: 0;
+  text-shadow: 0 2px 10px rgb(0 0 0 / .8);
+}
+.toast-card .title h1 {
+  font: 400 var(--text-display-sm)/1.05 var(--disp); text-transform: uppercase;
+  margin: 0; color: var(--bone); letter-spacing: 0;
+  text-shadow: 0 2px 12px rgb(0 0 0 / .85);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Pick-the-game indicator (Dan, 2026-12-28): unidentified game
+   reads as an action; identified keeps a discreet change hint. */
+.toast-game-hint {
+  display: inline-block; margin-top: 8px; padding: 4px 8px;
+  font: 700 var(--t-micro) var(--mono); letter-spacing: .08em;
+  background: var(--a); color: var(--ink);
+}
+.toast-game-hint.is-known {
+  background: rgb(5 8 7 / .72); color: var(--mu);
+  box-shadow: inset 0 0 0 1px rgb(244 242 236 / .28);
+}
+.toast-card .title:hover .toast-game-hint.is-known { color: var(--bone); }
+.toast-card.mid .hero { height: 168px; }
+/* Options open: hero compacts, panel takes an in-flow row.
+   Nothing overlays score or save, in any position. Title size
+   does not change: it is already the compact size everywhere. */
+.toast-card.options-open .hero { height: 120px; }
+.toast-card.mid.options-open .hero { height: 112px; }
+.toast-card.options-open .title { bottom: 8px; }
+.toast-card.options-open .hero b { display: none; }
+/* Neutralize the legacy trim shrink in toast.css (17px, higher
+   specificity): title is the compact size in every state. */
+.toast-card.is-trimming .title h1.toast-game,
+.toast-card.is-searching .title h1.toast-game,
+.toast-card.is-previewing .title h1.toast-game {
+  font-size: var(--text-display-sm);
+}
+
+/* Body grid. Score reorganized as one unit (Dan, 2026-12-28):
+   number + triangles boxed together, equalizer bar below/beside
+   with the 11 button at its right end. */
+.toast-card .body {
+  flex: 1; display: grid; grid-template-columns: auto 1fr;
+  grid-template-areas: "score score" "bar bar" "review review"
+    "clip clip" "options options" "save save";
+  grid-template-rows: 76px 44px 40px 32px auto 48px; gap: 10px 16px;
+  padding: 14px 24px 20px; position: relative; margin: 0;
+}
+.toast-card .body[hidden] { display: none; }
+/* Options open compacts the body rows so the in-flow panel
+   fits the fixed card height without clipping save. */
+.toast-card.options-open .body {
+  grid-template-rows: 68px 34px 30px 26px auto 42px; gap: 7px 16px;
+  padding: 10px 24px 12px;
+}
+.toast-card.mid.options-open .body {
+  grid-template-rows: 36px 32px 26px auto 42px; gap: 6px 20px;
+  padding: 8px 24px 10px;
+}
+.toast-card.options-open .score input { font-size: 56px; }
+.toast-card.options-open .save button { height: 42px; }
+.toast-card.mid.options-open .audio { padding: 6px 12px 10px; }
+.toast-card.mid.options-open .audio-head { height: 20px; }
+.toast-card.mid.options-open .audio > button { height: 26px; }
+.toast-card.mid .body {
+  grid-template-columns: 196px 1fr;
+  grid-template-areas: "score bar" "score review" "clip clip"
+    "options options" "save save";
+  grid-template-rows: 44px 40px 32px auto 48px; gap: 8px 20px;
+  padding: 12px 24px 16px;
+}
+.toast-card .score {
+  grid-area: score; display: flex; align-items: stretch; gap: 8px;
+  background: var(--s2); border-left: 4px solid var(--a);
+  padding: 6px 8px 6px 14px; width: fit-content;
+}
+.toast-card.mid .score { width: auto; }
+.toast-card .score:focus-within { box-shadow: inset 0 0 0 1px var(--a); }
+.toast-card .score input {
+  width: 104px; background: none; font: 64px/1 var(--disp); color: var(--a);
+  border: 0; padding: 0; height: auto; outline: none; text-align: center;
+  font-variant-numeric: tabular-nums; cursor: text;
+}
+.toast-card .score input::placeholder { color: var(--mu); }
+.toast-card .score input.is-invalid { color: var(--destructive, #ff9f43); }
+.toast-card .step { display: flex; flex-direction: column; gap: 4px; }
+.toast-card .step button {
+  background: var(--s1); color: var(--bone); padding: 0;
+  width: 44px; flex: 1; min-height: 30px; font-size: var(--t-body);
+}
+.toast-card .step button:hover:not(:disabled) { color: var(--ink); background: var(--a); }
+.toast-card .bar-row {
+  grid-area: bar; display: flex; align-items: stretch; gap: 10px;
+}
+#toastEleven {
+  flex: none; width: 52px; background: none;
+  border: 1px solid var(--a); color: var(--a); font: var(--t-lg) var(--disp);
+  padding: 0;
+}
+#toastEleven[aria-pressed="true"] { background: var(--a); color: var(--ink); }
+#toastScoreScale {
+  flex: 1; display: flex; gap: 3px; align-items: flex-end;
+  cursor: ew-resize; touch-action: none; margin: 0; padding: 6px 4px;
+  background: var(--s2);
+}
+#toastScoreScale s {
+  flex: 1; background: #2a332d; height: 16px; transform: skewX(-16deg);
+  text-decoration: none; pointer-events: none;
+}
+#toastScoreScale s:nth-child(even) { height: 32px; }
+#toastScoreScale s:nth-child(odd) { height: 24px; }
+#toastScoreScale s.on { background: var(--a); }
+#toastReview {
+  grid-area: review; background: none; color: var(--bone);
+  border: 0; border-bottom: 1px solid #fff4; padding: 0;
+  font: var(--t-body) Inter, sans-serif; height: auto; width: auto;
+  border-radius: 0; outline: none;
+}
+#toastReview::placeholder { color: var(--faint); }
+#toastReview:focus { border-color: var(--a); }
+.toast-card .clip {
+  grid-area: clip; display: flex; align-items: center; gap: 16px;
+  font: 700 var(--t-micro) var(--mono); color: var(--mu);
+  white-space: nowrap; overflow: hidden;
+}
+.toast-card .clip button {
+  background: none; padding: 8px 0; font: inherit; color: var(--bone);
+  white-space: nowrap;
+}
+.toast-card .clip button:disabled { opacity: .45; cursor: default; }
+.toast-card .clip #toastOptions { margin-left: auto; color: var(--mu); }
+/* Options panel: in-flow row with explicit close (Dan,
+   2026-12-28). Esc / clicking elsewhere in the card closes just
+   this panel; click-outside still closes the popup. */
+.toast-card .audio {
+  grid-area: options; background: var(--s2);
+  border-top: 2px solid var(--a); padding: 8px 12px 12px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px;
+}
+.toast-card .audio[hidden] { display: none; }
+.toast-card.mid .audio { grid-template-columns: repeat(6, 1fr); }
+.toast-card .audio-head {
+  grid-column: 1 / -1; display: flex; align-items: center;
+  justify-content: space-between; height: 24px;
+  font: 700 var(--t-micro) var(--mono); letter-spacing: .1em; color: var(--mu);
+}
+.toast-card .audio-head button {
+  height: 24px; padding: 0 10px; background: var(--s1); color: var(--bone);
+  font: 700 var(--t-micro) var(--mono); letter-spacing: .08em;
+}
+.toast-card .audio-head button:hover { background: var(--a); color: var(--ink); }
+.toast-card .audio > button {
+  font: 700 var(--t-micro) var(--mono); height: 28px; padding: 0 8px;
+  text-align: left; background: var(--s1); color: var(--bone);
+  white-space: nowrap; overflow: hidden;
+}
+.toast-card .audio > button::before { content: "□ "; }
+.toast-card .audio > button[aria-pressed="true"] {
+  background: var(--a); color: var(--ink);
+}
+.toast-card .audio > button[aria-pressed="true"]::before {
+  content: "■ "; color: var(--a);
+}
+.toast-card .audio #toastScreenshot::before { content: ""; }
+.toast-card .toast-shot-note-wrap {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+}
+.toast-card .toast-shot-preview { height: 28px; width: 48px; object-fit: cover; }
+.toast-card .toast-shot-note {
+  font: 700 var(--t-micro) var(--mono); color: var(--mu);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.toast-card .save { grid-area: save; display: flex; gap: 16px; align-items: center; }
+.toast-card .save button { height: 48px; }
+.toast-card .save .p {
+  flex: 1; background: var(--a); color: var(--ink);
+  font: var(--t-lg) var(--disp); letter-spacing: .08em; padding: 8px;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+}
+.toast-card .save .p:hover:not(:disabled) { background: var(--a); }
+.toast-card .save .p:disabled { opacity: .5; cursor: default; }
+.toast-card .save .q { background: none; color: var(--mu); padding: 0; }
+.toast-card .save .q:disabled { opacity: .5; cursor: default; }
+.toast-card .toast-spinner {
+  display: inline-block; width: 8px; height: 8px; margin-right: 8px;
+  background: var(--a); animation: toast-pulse 900ms ease-in-out infinite alternate;
+}
+.toast-card .toast-spinner[hidden] { display: none; }
+@keyframes toast-pulse { from { opacity: .25; } }
+
+/* App-only states overlaid inside the prototype silhouette. */
+.toast-card .toast-search {
+  position: absolute; left: 0; right: 0; bottom: 0; top: 208px; z-index: 5;
+  background: var(--s1); padding: 16px 24px 24px; overflow: auto;
+  display: flex; flex-direction: column; gap: 12px; border: 0;
+  border-radius: 0; margin: 0;
+}
+.toast-card.mid .toast-search { top: 168px; }
+.toast-card .toast-search[hidden] { display: none; }
+.toast-card .toast-search input {
+  background: none; color: var(--bone); border: 0;
+  border-bottom: 1px solid #fff4; padding: 8px 0;
+  font: var(--t-body) Inter, sans-serif; border-radius: 0; outline: none;
+}
+.toast-card .toast-search input:focus { border-color: var(--a); }
+.toast-card .toast-result { border-radius: 0; background: var(--s2); }
+.toast-card .toast-error {
+  position: absolute; left: 0; right: 0; bottom: 80px; z-index: 6;
+  background: var(--s2); border-top: 2px solid var(--a);
+  padding: 12px 24px; margin: 0; font-size: var(--t-small);
+  line-height: 1.35; max-height: 72px; overflow: hidden;
+}
+.toast-card.mid .toast-error { bottom: 68px; }
+.toast-card .toast-error[hidden] { display: none; }
+
+/* Notify: small card, no stage, no rails. */
+.toast-stage.is-notify { position: static; }
+.toast-stage.is-notify .toast-backdrop,
+.toast-stage.is-notify .toast-rails,
+.toast-stage.is-notify .toast-edge { display: none; }
+.toast-stage.is-notify .toast-layer { position: static; pointer-events: auto; }
+.toast-stage.is-notify .toast-card {
+  position: static; width: 360px; height: 104px; padding: 16px;
+  border-left: 4px solid var(--a); clip-path: none; visibility: visible;
+  animation: toast-fade 150ms ease-out both;
+}
+.toast-stage.is-notify .toast-preview-pane { display: none; }
+.toast-stage.is-notify .toast-main { width: auto; flex: 1; }
+.toast-stage.is-notify .toast-main > *:not(.toast-notify) { display: none; }
+.toast-stage.is-notify.is-leaving .toast-card {
+  opacity: 0; transition: opacity 150ms ease-in;
+}
+.toast-notify-icon { border-radius: 0; background: var(--a); color: var(--ink); }
+@keyframes toast-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .toast-card .toast-spinner { animation: none; }
+}
+
+/* ---------- community / friends ---------- */
+.community-lede { font-size: var(--text-apoio); color: var(--muted-foreground); max-width: 64ch; }
+.post { background: var(--surface-1); padding: var(--space-md); margin-bottom: var(--space-md); border: 0; }
+.post-game {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: var(--text-titulo-tela); line-height: var(--leading-title);
+  text-transform: uppercase;
+}
+.post-review { font-size: var(--text-corpo); line-height: var(--leading-body); }
+.post-actions { gap: var(--space-sm); margin-top: var(--space-sm); }
+.post-action {
+  font-size: var(--text-apoio); font-weight: var(--weight-lead);
+  background: none; border: 0; color: var(--bone);
+  padding: var(--space-half) 0; cursor: pointer;
+}
+.post-action:hover { color: var(--accent-bright); }
+.friends-tools, .friends-list { background: var(--surface-1); padding: var(--space-md); margin-bottom: var(--space-md); }
+.friends-tools h3, .friends-list h3 {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: var(--text-display-sm); line-height: var(--leading-display-sm);
+  text-transform: uppercase; margin: 0 0 var(--space-md);
+}
+/* friend code ticket: barcode small, contained, generated */
+.friend-ticket {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  background: var(--surface-2);
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+  max-width: 480px;
+}
+.friend-ticket .kudos-count { flex-basis: 100%; }
+.friend-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-titulo-card); line-height: var(--leading-title-sm);
+  letter-spacing: .18em; color: var(--bone);
+  font-variant-numeric: tabular-nums;
+}
+.barcode-ticket {
+  display: block; flex-basis: 100%;
+  width: 224px; max-width: 224px; height: 32px;
+}
+.friend-add-row { display: flex; gap: var(--space-xs); margin-bottom: var(--space-sm); }
+.friend-invite {
+  display: flex; align-items: center; gap: var(--space-sm);
+  padding: var(--space-sm) 0; border-top: 1px solid var(--divider);
+}
+
+/* ---------- profile ---------- */
+.profile-head { display: flex; gap: var(--space-md); align-items: center; margin-bottom: var(--space-lg); }
+.profile-name {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: var(--text-display); line-height: var(--leading-display);
+  text-transform: uppercase; margin: 0;
+}
+.profile-meta { font-size: var(--text-apoio); color: var(--muted-foreground); }
+.top-four-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-md); }
+.top-four-slot {
+  aspect-ratio: 3 / 4; display: grid; place-items: center;
+  background: var(--surface-1); color: var(--faint);
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .12em; text-transform: uppercase;
+}
+
+/* ---------- settings: tool moment ---------- */
+.settings-grid { gap: var(--space-md); }
+.settings-card { background: var(--surface-1); padding: var(--space-md); border: 0; }
+.settings-card h3 {
+  font-size: var(--text-lead); line-height: var(--leading-lead);
+  font-weight: var(--weight-lead);
+}
+.settings-card-text { font-size: var(--text-apoio); color: var(--muted-foreground); }
+
+/* ---------- right panel / palette / toast ---------- */
+.modal { background: var(--surface-1); padding: var(--space-lg); }
+.modal h2, .modal h3 {
+  font-family: var(--font-display); font-weight: 400;
+  text-transform: uppercase;
+}
+.detail-title, #detailTitle {
+  font-size: var(--text-display-sm); line-height: var(--leading-display-sm);
+}
+.detail-rating {
+  font-family: var(--font-display);
+  font-size: var(--text-poster-sm); line-height: 1; color: var(--accent-bright);
+}
+.palette {
+  background: var(--surface-3); color: var(--bone);
+  border: 0; border-radius: 0; box-shadow: var(--shadow-hard);
+  padding: 0; width: min(560px, calc(100vw - 32px));
+}
+.palette input {
+  width: 100%; font-size: var(--text-lead); line-height: var(--leading-lead);
+  padding: var(--space-md); background: none; border: 0;
+  border-bottom: 1px solid var(--divider); color: var(--bone);
+}
+.palette li { padding: var(--space-sm) var(--space-md); font-size: var(--text-corpo); }
+.palette li.is-active, .palette li[aria-selected="true"] {
+  background: var(--accent); color: var(--accent-ink);
+}
+.palette-foot { padding: var(--space-sm) var(--space-md); color: var(--faint); }
+.toast-region { display: grid; gap: var(--space-xs); }
+.toast {
+  background: var(--surface-3); color: var(--bone);
+  font-size: var(--text-apoio); line-height: var(--leading-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-left: 4px solid var(--accent); border-radius: 0;
+  box-shadow: var(--shadow-hard);
+}
+
+/* ---------- empty state: poster moment, blueprint seasoning ---------- */
+.empty-state {
+  padding: var(--space-3xl) var(--space-lg);
+  text-align: left;
+  background-image:
+    linear-gradient(rgb(244 242 236 / .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(244 242 236 / .035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.empty-state h3 {
+  font-size: clamp(var(--text-poster-sm), 8cqi, var(--text-poster-xl));
+  line-height: .95; text-transform: uppercase; margin: 0 0 var(--space-md);
+}
+.empty-state p { font-size: var(--text-corpo); color: var(--muted-foreground); max-width: 48ch; }
+.loading-state {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .12em; text-transform: uppercase; color: var(--faint);
+  padding: var(--space-xl) 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .diary-hero *, .tab-button { transition: none; animation: none; }
+  /* Dissolve stays, breathing goes: static squares, as before. */
+  .hero-art-dissolve { animation: none; opacity: 1; will-change: auto; }
+}
+
+/* Settings: quick-log position grid, prototype selector verbatim
+   (3 columns of 32px, 2px gap, 24px cells, accent when chosen). */
+.modal-position-grid {
+  display: grid; grid-template-columns: repeat(3, 32px); gap: 2px;
+  margin: var(--space-sm) 0;
+}
+.modal-position-cell { display: block; cursor: pointer; }
+.modal-position-cell input {
+  position: absolute; opacity: 0; width: 32px; height: 24px; margin: 0;
+  cursor: pointer;
+}
+.modal-position-cell span {
+  display: block; width: 32px; height: 24px; background: var(--surface-2);
+}
+.modal-position-cell:hover span { background: var(--surface-3); }
+.modal-position-cell:has(input:checked) span { background: var(--accent); }
+.modal-position-cell:has(input:focus-visible) span {
+  outline: 2px solid var(--bone); outline-offset: 2px;
+}
+.modal-position-cell:has(input:disabled) { cursor: not-allowed; opacity: .55; }
+
+/* ---------- motion/UX audit layer (2026-12-28) ----------
+   Two-reel audit, docs/AUDIT-MOTION-UX-2026-12-28.md. Only
+   microinteraction that changes no approved geometry: Diary
+   hero and the quick-log popup silhouette are untouched.
+   Brutalist filter kept: no soft scale, no blur, no arc,
+   no rubber band. */
+
+/* Palette is a popover: it grows from its top edge (where the
+   command input lives), fast ease-out, never from scale 0.
+   Rows move by arrow keys, so rows never transition. */
+.palette {
+  transform-origin: 50% 0;
+  will-change: transform, opacity;
+}
+.palette[open] { animation: palette-in 160ms var(--ease) both; }
+@keyframes palette-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.99); }
+}
+.palette li { min-height: 44px; transition: none; }
+
+/* Detail drawer was the one UI move over 300ms (320ms in
+   layout.css); the panel contract is 220ms everywhere. */
+.modal-overlay:not([hidden]) > .modal.modal-detail {
+  animation-duration: 220ms;
+  will-change: transform;
+}
+
+/* Main-window toasts enter with a shift (system.css) but used
+   to vanish in one frame; exit is the inverse, 140ms ease-out.
+   Celebrate gets the hard pulse: the accent edge thickens once
+   and settles -- confirmation you feel, no soft scale. */
+.toast { transition: opacity 140ms var(--ease), transform 140ms var(--ease); }
+.toast.is-leaving { opacity: 0; transform: translateY(6px); }
+.toast.is-celebrate { animation: celebrate var(--dur-celebrate) var(--ease) both, confirm-pulse 400ms var(--ease) both; }
+@keyframes confirm-pulse {
+  0% { box-shadow: 0 0 0 0 var(--accent); }
+  35% { box-shadow: 8px 8px 0 0 var(--accent); }
+  100% { box-shadow: var(--shadow-hard); }
+}
+
+/* Notify exit was the one ease-in left in a loaded file. */
+.toast-stage.is-notify.is-leaving .toast-card {
+  transition: opacity 150ms ease-out;
+}
+
+/* Hit areas reach 44px without moving any layout: invisible
+   ::before growth on the small controls. Visual size is the
+   approved one; only the clickable area grows. */
+.btn-small, .icon-button, .modal-close, .list-chip,
+.segmented-btn, .post-action, .shelf-action, .capture-toggle {
+  position: relative;
+}
+.btn-small::before, .icon-button::before, .modal-close::before,
+.list-chip::before, .segmented-btn::before, .post-action::before,
+.shelf-action::before, .capture-toggle::before {
+  content: ""; position: absolute; inset: -6px;
+}
+.capture-toggle::before { inset: -2px; }
+
+/* Hover is a fine-pointer privilege. On coarse pointers the
+   hover-only wishlist affordances stay visible instead of
+   waiting for a hover that never comes, and hover tone shifts
+   do not stick after a tap. */
+@media (hover: none), (pointer: coarse) {
+  .wishlist-toggle, .wishlist-remove {
+    opacity: 1; transform: none;
+  }
+  .tab-button:hover, .list-chip:hover, .segmented-btn:hover,
+  .post-action:hover, .shelf-action:hover,
+  .modal-position-cell:hover span { background: inherit; color: inherit; }
+  .card:hover .cover-wrap { outline-color: transparent; }
+  .card:hover .card-name { text-decoration: none; }
+}
+
+/* Grid stagger, dry version: covers rise 6px in sequence,
+   capped so the whole grid settles inside ~400ms and daily
+   re-renders never feel like a ceremony. Diary grid excluded:
+   it sits under the poster hero and is already validated. */
+#libraryGrid > *, #discoverGrid > *, #wishlistGrid > *,
+#profileRecent > * {
+  animation: grid-rise 180ms var(--ease) both;
+  animation-delay: calc(min(var(--i, 0), 10) * 22ms);
+}
+@keyframes grid-rise {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palette[open], .toast.is-celebrate,
+  #libraryGrid > *, #discoverGrid > *, #wishlistGrid > *,
+  #profileRecent > * { animation: none; }
+  .toast { transition: none; }
+}
+
+/* Pending endings: one counted slab, queue on click (Dan,
+   2026-12-28). Number is the protagonist; rows only exist
+   inside the opened queue, under the validated Diary hero. */
+.drafts { display: block; margin-bottom: 16px; }
+.drafts:empty { display: none; margin: 0; }
+.drafts-head {
+  display: flex; align-items: center; gap: 16px; width: 100%;
+  min-height: 64px; padding: 8px 16px; text-align: left;
+  background: var(--surface-1); color: var(--bone);
+  border: 0; border-left: 4px solid var(--accent);
+  border-radius: 0; cursor: pointer; font: inherit;
+}
+.drafts-head:hover { background: var(--surface-2); }
+.drafts-count {
+  font-family: Anton, Impact, sans-serif; font-size: 48px;
+  line-height: 1; color: var(--accent); min-width: 1.2em;
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+.drafts-label { flex: 1; display: grid; gap: 2px; }
+.drafts-label strong {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px; letter-spacing: .14em;
+}
+.drafts-label small { color: var(--muted-foreground); font-size: 14px; }
+.drafts-chevron { color: var(--accent); font-size: 20px; }
+.drafts-queue { display: grid; gap: 8px; margin-top: 8px; }
+.drafts-queue[hidden] { display: none; }
+.drafts-queue .draft.is-unknown { border-left-color: var(--surface-3); }

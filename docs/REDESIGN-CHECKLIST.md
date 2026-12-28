@@ -202,18 +202,91 @@ validating the items above.
 - [ ] Prototype pass: row hierarchy, mono shortcuts, empty state.
 - [ ] Validate by screenshot.
 
-## Quick-log overlay (the popup) — partial, prototype pending
+## Quick-log overlay (the popup) — closed, validated by Dan 2026-12-28
 
-- The modal (`#logOverlay` in `src/index.html`) received the
-  editorial layer (`.modal`), but was not redesigned as its own
-  poster moment; the toast window (`src/toast.html`) loads
-  `editorial.css` too.
-- [ ] Decide: overlay as celebration/poster (score protagonist,
-  game art background, inverted score) vs tool form. It is the
-  "you finished" moment, so poster is the likely answer.
-- [ ] Trim editor, status/score controls, audience choice in the
-  new hierarchy; layer order over the game-facing toast.
-- [ ] Validate by screenshot with a real capture.
+- Normative reference: Dan approved Claude's prototype ("nailed")
+  and chose the **medium animation weight**. The prototype file
+  lives at `docs/prototypes/popup-quick-log-9-positions.html`;
+  the app popup must be **identical** to it — geometry, silhouette,
+  tab, diagonals, rails, sizes, spacing, type, colours, states and
+  animation — in all 9 grid positions (left/center/right x
+  top/middle/bottom). Divergence only where the real app imposes a
+  technical limit, named when it happens.
+- "Peso" in the prototype is animation weight, not stroke:
+  medium = card in 380ms / out 190ms, rails in 1100ms / out
+  400ms; closing, the card waits for the rails to retract into it
+  before leaving. Easings: in cubic-bezier(.7,0,.15,1), out
+  cubic-bezier(.85,0,.3,1), frames reversed. Center fades while
+  expanding from a central point. Reduced motion: 120ms fade.
+- Geometry (prototype constants): rail offset R=8, diagonal run
+  D=24, chamfer C=32, filled tab 160 long protruding 24 on the far
+  edge near the end opposite the cut, stroke 3. Side-wall cards
+  392x536 (hero 208); wide cards (center, center-top,
+  center-bottom) 640x404 (hero 168, two-column body). Corners sit
+  48px from the perpendicular edge; left/right-middle sit 32px
+  below exact center. No border on the wall side.
+- Body (prototype rows): score input in Anton accent with step
+  triangles beside it and the 11 button apart; 20 skewed
+  equaliser segments (drag, snap 0.5, stops at 10); one-line
+  review with bottom rule only; clip row (CLIP time, PREVIEW,
+  TRIM, OPTIONS); audio toggles overlay above the save row;
+  SAVE TO DIARY accent mass with 16px top-right cut, Full log
+  quiet. No SAVEPOINT header, no close button: click outside,
+  Esc or save closes. Rails/edge never clickable. Stage is the
+  monitor work area, transparent, never over the taskbar.
+- Settings: position picker is the prototype 3x3 grid
+  (32x24 cells, 2px gap). Legacy `bottom-right` migrates to
+  `right-bottom`; `left-middle` (default) and `center` keep names.
+- App-only states the prototype does not draw (search, trim,
+  error, screenshot capture) overlay inside the same card
+  silhouette; screenshot lives in the OPTIONS overlay. Real game
+  banner art replaces the simulated hero art, same geometry.
+Approved deviations from the prototype (Dan, 2026-12-28, after
+validating the popup over a game — "perfeito, mas temos alguns
+ajustes"): hero banner fills the whole hero dark, fading banner
+-> black with the wall/rail side darkest, no light flat shape
+when art exists and a dark fallback without art; OPTIONS is an
+in-flow row (hero compacts) with an explicit CLOSE, Esc/card
+click closes just the panel, never overlaying score or save —
+this also fixes the wide/center card; the 11 button sits at the
+right end of the equaliser bar; the score is one boxed unit
+(number + bigger triangles, focus selects the number) with the
+bar in its own slab; an unidentified game shows an accent
+"CLICK TO PICK THE GAME" indicator in the hero (discreet
+"CHANGE GAME" when identified). Second round (Dan, 2026-12-28): the silhouette
+the lines draw is filled solid mass -- wall strip, diagonal
+wedges and card backing in the card surface tone, tab and
+contour in accent on top -- so no desktop leaks inside the
+lines, while the stage outside the silhouette stays fully
+transparent and click-outside still closes. Pending endings on
+the Diary collapse into one counted slab (big Anton number +
+PENDING ENDINGS) that opens the finish/discard queue on click;
+never stacked rows over the grid. Third round (Dan,
+2026-12-28): PREVIEW expands the card horizontally and the clip
+plays in a 16:9 pane beside the form (side walls +600px toward
+the room, wide cards +500px symmetric; 380ms out / 190ms back,
+silhouette redrawn from the real rect each frame); TRIM opens
+the same pane with the cut controls, Esc closes the pane first.
+Expansion clamps to the work area; when under 280px fits, the
+pane stacks over the body inside the closed silhouette. The
+strip between the wall and the rail line is solid black in the
+popup tone the whole length of the wall, mirroring by position;
+transparency lives only outside the lines, and click-outside
+still closes (the strip is decoration, never clickable).
+Fourth round (Dan, 2026-12-28): the hero title is fixed at
+the compact trim size in every state -- closed, preview,
+trim, options, search -- because the giant closed-state
+title polluted the popup; no size jump on expand/retract,
+legacy 17px trim shrink neutralized. Hierarchy inverted
+the same day: YOU FINISHED is the smaller, quieter line
+(corpo 16px) and the game title a named step up
+(display-sm 36px), still far from the old 49px giant.
+Everything else stays identical to the prototype.
+- [x] Validated by Dan over a game 2026-12-28 ("perfeito"):
+  silhouette, preview/trim expansion, black wall strip, fixed
+  compact title, hero flicker fixed. Ships as v0.3.1
+  "popup rebranded". Video burn stays last, at Dan's request
+  (2026-12-28): after the remaining pages, not before.
 
 ## Toasts — applied, prototype pending
 
@@ -250,7 +323,7 @@ validating the items above.
 ## Order of work
 
 1. Diary leftovers (long title, light art, panel open, narrow).
-2. Quick-log overlay (the popup) — highest-visibility moment.
+2. Quick-log overlay (the popup) — done, validated 2026-12-28, v0.3.1.
 3. Library / Discover / Shelf as one grid family.
 4. Community / Friends / Profile.
 5. Settings, palette, toasts, year card, empty states.

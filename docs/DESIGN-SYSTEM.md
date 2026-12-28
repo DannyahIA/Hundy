@@ -169,6 +169,7 @@ Dry and confident.
 - Panel enter/exit: full-distance slide on the same **220ms** curve the shell reflows on (shell width + right margin animate together; covers reflow continuously, no column snap). One width token, one curve — layered files must not transition different properties. Under 900px the panel overlays and the shell never squeezes. Palette/overlay: short shift + fade. Toast: shift in, no bounce.
 - **Celebration is the poster moment** (saved ending, 11 score): bigger type, up to **400ms**. This is the one place motion and scale get loud.
 - `prefers-reduced-motion` honoured everywhere: remove translations, keep instant state change; celebration becomes static poster treatment.
+- Two-reel audit rules (2026-12-28, `docs/AUDIT-MOTION-UX-2026-12-28.md`): popovers grow from their origin edge; nothing the arrow keys move ever transitions; hit areas reach 44px via invisible `::before` growth, visual size unchanged; hover is a fine-pointer privilege (coarse pointers keep hover-only affordances visible); grids stagger dry (22ms/item, capped ~400ms, Diary grid excluded under the poster); exits are the inverse of entrances, ease-out, never a one-frame vanish; saving confirms with one hard pulse, never a soft scale. Discarded by the brutalist filter: soft button scale, blur crossfades, arc travel, rubber-band scroll.
 
 ## 8. Components
 
@@ -348,3 +349,82 @@ never to a broken-image icon.
 
 - **Deleting a shared post is a soft delete.** It leaves Community/Friends immediately, stays restorable for **7 days** in Profile → Recently deleted (days left in mono, Restore, Delete forever), and an Undo toast covers the first seconds. The confirm and the toast both say the local diary entry stays — server deletion never touches the diary. After 7 days the row and its clip/print objects are purged (Storage API first, row second; Edge Function `purge-deleted-entries` on a schedule, plus opportunistic purge of your own expired trash when the app opens/shares). Re-sharing a deleted entry restores the same row, never duplicates.
 - **Feed cards show the media up front** per the Feed post structure above. Friends uses the identical card; only the header mass and the audience differ.
+
+
+## Quick-log popup (2026-12-28)
+
+Normative reference: Dan approved Claude's prototype ("nailed")
+and chose the **medium animation weight**. The file is kept at
+`docs/prototypes/popup-quick-log-9-positions.html` and the app
+popup is identical to it in all 9 grid positions
+(left/center/right x top/middle/bottom): geometry, silhouette,
+tab, diagonals, rails, sizes, spacing, type, colours, states
+and animation. Do not reinterpret or "improve" it; divergence
+only where the real app imposes a technical limit, named in
+the checklist.
+
+"Peso" is animation weight, not stroke. Medium: card in 380ms /
+out 190ms, rails in 1100ms / out 400ms, closing card delayed
+until the rails retract into it; easings cubic-bezier(.7,0,.15,1)
+in and cubic-bezier(.85,0,.3,1) out with reversed frames.
+Center fades expanding from a central point. Reduced motion:
+120ms fade only.
+
+Silhouette (prototype constants): one continuous accent contour,
+stroke 3, rail offset 8 from the wall, 24px diagonal run, 32px
+chamfer, filled tab 160 long protruding 24 on the far edge near
+the end opposite the cut. Side-wall cards 392x536 with a 208px
+hero; wide cards (center, center-top, center-bottom) 640x404
+with a 168px hero and two-column body. Corners sit 48px from
+the perpendicular edge; left/right-middle 32px below exact
+center. No border on the wall side: pulled out of the wall.
+No SAVEPOINT header, no close button; click outside, Esc or
+save closes. Rails and edge are decoration (pointer-events:
+none); the transparent work-area stage backdrop owns the
+outside click and never covers the taskbar.
+
+Body: Anton accent score number with step triangles beside it,
+11 as its own outlined button, 20 skewed equaliser segments as
+the drag surface (snap 0.5, stops at 10), one-line review with
+a bottom rule, clip row (CLIP time / PREVIEW / TRIM / OPTIONS),
+audio toggles in an overlay above the save row, SAVE TO DIARY
+accent mass with a 16px top-right cut and a quiet Full log.
+Hero takes the whole top full-bleed: real banner art (simulated
+shapes only with no art), square dissolve overlay, ghost initial
+inverting, quiet outlined YOU FINISHED, name protagonist.
+Settings position picker is the prototype 3x3 grid; legacy
+`bottom-right` migrates to `right-bottom`.
+
+Approved deviations from the prototype (Dan, 2026-12-28, after
+validating the popup over a game — "perfeito, mas temos alguns
+ajustes"): hero banner fills the whole hero dark, fading banner
+-> black with the wall/rail side darkest, no light flat shape
+when art exists and a dark fallback without art; OPTIONS is an
+in-flow row (hero compacts) with an explicit CLOSE, Esc/card
+click closes just the panel, never overlaying score or save —
+this also fixes the wide/center card; the 11 button sits at the
+right end of the equaliser bar; the score is one boxed unit
+(number + bigger triangles, focus selects the number) with the
+bar in its own slab; an unidentified game shows an accent
+"CLICK TO PICK THE GAME" indicator in the hero (discreet
+"CHANGE GAME" when identified). Second round (Dan, 2026-12-28): the silhouette
+the lines draw is filled solid mass -- wall strip, diagonal
+wedges and card backing in the card surface tone, tab and
+contour in accent on top -- so no desktop leaks inside the
+lines, while the stage outside the silhouette stays fully
+transparent and click-outside still closes. Pending endings on
+the Diary collapse into one counted slab (big Anton number +
+PENDING ENDINGS) that opens the finish/discard queue on click;
+never stacked rows over the grid. Third round (Dan,
+2026-12-28): PREVIEW expands the card horizontally and the clip
+plays in a 16:9 pane beside the form (side walls +600px toward
+the room, wide cards +500px symmetric; 380ms out / 190ms back,
+silhouette redrawn from the real rect each frame); TRIM opens
+the same pane with the cut controls, Esc closes the pane first.
+Expansion clamps to the work area; when under 280px fits, the
+pane stacks over the body inside the closed silhouette. The
+strip between the wall and the rail line is solid black in the
+popup tone the whole length of the wall, mirroring by position;
+transparency lives only outside the lines, and click-outside
+still closes (the strip is decoration, never clickable).
+Everything else stays identical to the prototype.
