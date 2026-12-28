@@ -4,8 +4,7 @@ A Letterboxd for games, for PC. Signed out, everything stays on your PC; an opti
 
 You finish a game. You press **Ctrl+Alt+F9**. Savepoint saves the last
 minutes from its replay buffer (length configurable, 1–30, default 5) in the background and shows a
-Friday/Medal-style overlay (position configurable: center, left-middle
-or bottom-right) with the game
+Friday/Medal-style overlay (position configurable on a 3×3 grid) with the game
 it detected running. Confirm the game (or search inline if detection
 missed), give it a **0–10 rating** (one decimal place, e.g. 8.5) and a
 short review, save, done — the main window never opens. It lands in your
@@ -15,11 +14,11 @@ minimizes to the tray, and starting with Windows is an opt-in toggle. The
 capture buffer starts with the app (stop it from the tray for the
 session), prunes its ring every few seconds, and restarts its ffmpeg
 if it dies.
-The design system is Savepoint's own, "Poster & Blueprint": solid
-brutalism with a game soul — flat Night `#050807` slabs, Ultraviolet
-`#B84BF0` as the one action and meaning colour (primary button,
-selection, live capture, rating, burn edge), orange reserved for
-errors, square corners, structural rules, Anton as poster type,
+The design system is Savepoint's own, editorial brutalism with a
+launcher organisation — flat dark slabs, one user-chosen accent
+colour (Ultraviolet `#B84BF0` by default) carrying action and
+meaning (primary button, selection, live capture, rating, burn
+edge), square corners, structural rules, Anton as poster type,
 Inter for UI and mono for metadata — Anton and Inter embedded under
 the SIL Open Font License. Tokens live in `src/tokens.css`, shared by
 the main window and the overlay; the system is documented in
@@ -35,9 +34,7 @@ the Steam catalog; exact portrait covers come from Steam's keyless
 GetItems asset metadata (hash-folder art included) and, for installed
 games, the Steam client's own library cache, so newer games
 whose art only exists on `store_item_assets` still show portrait
-capsules. Design analysis for the next fronts (Steam account library,
-audio mixer, community/Discord share) lives in `docs/ANALYSIS-next.md`;
-the living task list is `docs/TODO.md`.
+capsules. Where the project is headed lives in `docs/ROADMAP.md`.
 
 - **Installed games**: Savepoint reads your local Steam library
   (`libraryfolders.vdf` + `appmanifest_*.acf`). Manifests with a missing
@@ -235,7 +232,7 @@ MIT. See [LICENSE](LICENSE). Bundled FFmpeg is LGPL; see
 [docs/DATA-INVENTORY.md](docs/DATA-INVENTORY.md), terms:
 [docs/TERMS.md](docs/TERMS.md).
 
-## Catalog, Discord bot and external clips (2026-12-27)
+## Catalog, Discord bot and external clips
 
 - **Any-platform catalog:** Discover now also searches IGDB (bring
   your own free Twitch/IGDB key, Settings → Game catalog; see

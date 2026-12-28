@@ -1,10 +1,61 @@
 # Publicar uma versão
 
+## v0.3.2 — Library, Discover e Shelf
+
+Família de grades fechada e validada pelo mantenedor em 2026-12-28:
+Library, Discover e Shelf na direção editorial, sidebar fixa com
+usuário no rodapé (só o conteúdo rola), notch diagonal como
+assinatura das capas, hover em X nos cantos cortados, hero do
+Discover na receita do Diary (banner largo dissolvendo em
+quadrados, bleed atrás do cabeçalho e da busca, hero inteiro
+clicável), busca estilo Steam com dropdown e página só no Enter,
+filtros pendurados na barra como no Diary. Junto: workflow de
+release com cache semeado na `main` e limpeza da documentação do
+repositório, mantendo só o que serve a quem usa e avalia.
+
+## Workflow de release — cache (2026-12-28)
+
+As runs de release duravam cerca de 6–9 minutos compilando todas
+as dependências Rust do zero e baixando o ffmpeg de novo. Agora
+`release.yml` restaura dois caches: dependências Rust
+(`Swatinem/rust-cache`, registry/git + `target/` só com artefatos
+de dependência) e a pasta do ffmpeg empacotado (chave pelo
+SHA-256 pinado em `scripts/fetch-ffmpeg.ps1`).
+
+O detalhe que decide se isso funciona: cache do GitHub Actions é
+escopado pelo ref que salvou. Cache salvo pela tag `v0.3.1` é
+invisível pra `v0.3.2`; só cache da branch padrão é lido por
+qualquer ref. Por isso existe `.github/workflows/cache-warm.yml`:
+roda em push na `main` que toque lockfile/manifests/script,
+semanalmente (cache sem acesso por 7 dias é despejado) e sob
+demanda, compilando o app em release sem bundle nem assinatura,
+só pra semear os caches com as mesmas chaves. Sem secrets,
+permissão de leitura apenas.
+
+Ganho esperado, honesto: a primeira run depois desta mudança
+ainda é fria no que importa, porque o seed precisa rodar na
+`main` antes da próxima tag. Com o seed quente, a etapa de build
+deixa de recompilar dependência e passa a compilar só os crates
+do workspace mais o bundling NSIS+MSI e a assinatura; a
+expectativa é a run cair pra casa de 2–4 minutos, mas isso só a
+próxima tag prova, comparando o tempo da etapa do tauri-action
+com e sem "Cache restored" no log. Se o log mostrar miss, o
+seed não rodou ou a chave divergiu.
+
+Segurança: pins por SHA mantidos nas actions novas; a chave de
+assinatura do updater continua só no env da etapa do
+tauri-action, depois do restore, e o rust-cache limpa do
+`target/` tudo que não é dependência antes de salvar, então
+bundle e assinatura não entram no cache. O risco residual é o
+de sempre em cache compartilhado: quem pode pushar na `main`
+pode envenenar o seed que a release restaura; hoje esse alguém é
+só o mantenedor. Proposta não aplicada: dropar o MSI
+economizaria a etapa de bundling WiX (minutos ou fração disso,
+sem medição), mas muda o produto.
+
 ## v0.3.1 — popup rebranded
 
-Popup quick-log refeito e fechado/validado pelo Dan em
-2026-12-28 ("perfeito"): protótipo aprovado implementado idêntico
-no código, 9 posições em grade 3×3 nas Settings (todas ligadas às
+Popup quick-log refeito: 9 posições em grade 3×3 nas Settings (todas ligadas às
 bordas, centro como exceção com fade expandindo de ponto central),
 peso médio de animação (card 380/190ms, linhas 1100/400ms
 crescendo do card), silhueta HUD preenchida com faixa preta entre
@@ -15,17 +66,14 @@ pendentes do Diary colapsados num slab com número, e os gaps da
 auditoria de motion/UX aplicados (palette nascendo da origem,
 alvos de 44px, stagger seco nas grades, pulso de confirmação).
 Patch sobre a v0.3.0 porque é a segunda tela da nova direção, sem
-mudança de dados. Burn do vídeo fica por último, a pedido do Dan;
-próxima página na ordem da checklist: Library / Discover / Shelf
-como família de grades.
+mudança de dados.
 
 ## v0.3.0 — nova visão visual (B+C)
 
-Direção híbrida aprovada na página viva do design system em
-2026-12-27: brutalismo editorial com organização de launcher,
+Brutalismo editorial com organização de launcher,
 fundamento de hierarquia visual, grade de 8 pontos, escala
 tipográfica 1.25 com degraus nomeados e hero full-bleed em
-camadas. Diary fechado e validado por screenshot em 2026-12-28:
+camadas. Diary:
 hero full-bleed com o banner largo do jogo (Steam library_hero /
 artwork do IGDB, capa como fallback, sempre qualidade cheia)
 dissolvendo em quadrados de fileiras variadas que respiram de
@@ -36,9 +84,8 @@ separadores Months/Years/All (padrão All, escolha salva) pendurados
 na linha branca; gráfico do ano saiu do Diary e virou colunas de
 quadrados no Profile; sidebar com Capture Game (triângulo/quadrado,
 status Recording/Not recording). Barcode só em ticket, blueprint
-só como tempero. As demais telas seguem na atualização gradual
-acompanhada em `docs/REDESIGN-CHECKLIST.md` (popup quick-log é a
-próxima). Bump minor porque é a nova cara do app, não correção.
+só como tempero. As demais telas seguem na atualização gradual.
+Bump minor porque é a nova cara do app, não correção.
 
 Antes de publicar: rodar `supabase/014_audit_fixes.sql` e validar
 com duas contas, conferir o draft do workflow e testar o instalador
@@ -79,7 +126,7 @@ update e verifica atualização se a config `updater` existir no build
 Quem instalou a v0.1.0 (sem updater) atualiza na mão uma vez para a
 v0.1.1; daí em diante o app pergunta antes de instalar a próxima.
 
-### Passos do Dan (uma vez, antes da tag v0.1.1) — chave pública já commitada
+### Passos do mantenedor (uma vez, antes da tag v0.1.1) — chave pública já commitada
 
 > Estado atual: a chave pública real já está em
 > `src-tauri/tauri.updater.conf.json` no repo. Não substitua por

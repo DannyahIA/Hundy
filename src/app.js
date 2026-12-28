@@ -47,8 +47,9 @@
     libraryEmptyText: $('libraryEmptyText'),
     libraryEmptyLog: $('libraryEmptyLog'),
     discoverView: $('discoverView'),
-    discoverSubtitle: $('discoverSubtitle'),
+    discoverPoster: $('discoverPoster'),
     discoverSearch: $('discoverSearch'),
+    discoverSuggest: $('discoverSuggest'),
     discoverHint: $('discoverHint'),
     discoverLoading: $('discoverLoading'),
     discoverGrid: $('discoverGrid'),
@@ -63,6 +64,13 @@
     wishlistEmpty: $('wishlistEmpty'),
     wishlistEmptyDiscover: $('wishlistEmptyDiscover'),
     shelfFilters: $('shelfFilters'),
+    libraryFilters: $('libraryFilters'),
+    librarySort: $('librarySort'),
+    discoverFeatured: $('discoverFeatured'),
+    sidebarUser: $('sidebarUser'),
+    sidebarUserAvatar: $('sidebarUserAvatar'),
+    sidebarUserName: $('sidebarUserName'),
+    sidebarUserMeta: $('sidebarUserMeta'),
     detailOverlay: $('detailOverlay'),
     detailClose: $('detailClose'),
     detailCover: $('detailCover'),
@@ -192,6 +200,8 @@
     loadingWishlist: false,
     wishlistBusy: new Set(),
     shelfFilter: 'all',
+    libraryFilter: 'all',
+    librarySort: 'name',
     listFilter: (() => {
       try {
         return localStorage.getItem('savepoint.diaryListFilter') || null;
@@ -571,17 +581,41 @@
     'capsule_231x87.jpg',
   ];
 
-  /* Wide banner art for the Diary hero background (Dan,
-     2026-12-28): the hero mass is a poster background, so it
-     wants the game's landscape banner, not the portrait cover.
-     Best first; every step falls through on 404 to the next,
-     then to the portrait cover chain, then to the solid mass. */
+  /* Wide banner art for hero backgrounds (Dan, 2026-12-28):
+     the hero mass is a poster background, so it wants the
+     game's landscape banner, never the portrait card stretched
+     or zoom-cropped to fill it ("tentar pegar banner e n card
+     do jogo em hero"). Guessed canonical files, best first;
+     exact payload art is ranked into the same order below. */
   const BANNER_FILES = [
     'library_hero_2x.jpg',
     'library_hero.jpg',
+    'hero_capsule_2x.jpg',
+    'hero_capsule.jpg',
     'capsule_616x353.jpg',
     'header.jpg',
   ];
+
+  /* Rank a Steam asset URL as hero banner art, or null when it
+     is not banner-shaped. The filename decides, never a loose
+     /capsule/ match: library_capsule* is the PORTRAIT card and
+     classifying it as landscape is what stretched the Discover
+     hero (Dan, 2026-12-28). Tiny capsules (231x87) are wide
+     but far too small to fill a poster, so they rank null too
+     and the hero degrades to the contained portrait / solid
+     mass instead of a blurry blow-up. */
+  function bannerRank(url) {
+    const file = String(url || '').split(/[?#]/)[0].split('/').pop().toLowerCase();
+    if (/library_hero_2x/.test(file)) return 0;
+    if (/library_hero/.test(file)) return 1;
+    if (/hero_capsule_2x/.test(file)) return 2;
+    if (/hero_capsule/.test(file)) return 3;
+    if (/main_capsule_2x|capsule_1232x706/.test(file)) return 4;
+    if (/main_capsule|capsule_616x353/.test(file)) return 5;
+    if (/header_2x|capsule_920x430/.test(file)) return 6;
+    if (/^header\.|capsule_460x215/.test(file)) return 7;
+    return null;
+  }
 
   function steamAppId(url, appid) {
     let id = appid === null || appid === undefined ? null : String(appid);
@@ -606,32 +640,69 @@
     return bases;
   }
 
-  /* Ordered hero-background candidates for an entry, best first:
+  /* Ordered hero BANNER candidates for an entry, best first:
      explicit wide art stored with the entry (IGDB artwork /
-     screenshot at t_1080p), Steam banner files interleaved per
-     host, then the full portrait cover chain as fallback. An
-     empty chain means solid accent mass + cut initial. */
+     screenshot at t_1080p), then exact payload banner art and
+     guessed canonical banner files interleaved by rank (exact
+     before guessed at the same rank -- for hash-folder games
+     only the exact URLs resolve; for older games the guessed
+     library_hero outranks an exact small capsule). Portrait
+     art NEVER enters this chain: it lives in heroPortraitChain
+     and is shown contained, not stretched. Empty chain (or
+     every candidate 404ing) degrades in buildHeroMass. */
   function heroArtChain(entry) {
-    const chain = [];
-    const push = (candidate) => {
+    const ranked = [];
+    const push = (candidate, rank, exact) => {
       const src = candidate ? coverSrc(candidate) : null;
-      if (src && !chain.includes(src)) chain.push(src);
+      if (src && rank !== null && !ranked.some((r) => r.src === src)) {
+        ranked.push({ src, rank, exact: exact ? 0 : 1, order: ranked.length });
+      }
     };
     const wide = [entry.banner_url, entry.artwork_url, entry.hero_url];
-    for (const candidate of wide) {
+    wide.forEach((candidate, i) => {
       if (candidate && /images\.igdb\.com/.test(candidate)) {
-        push(String(candidate).replace(/\/t_[^/]+\//, '/t_1080p/'));
+        push(String(candidate).replace(/\/t_[^/]+\//, '/t_1080p/'), -10 + i, true);
       }
-      push(candidate);
-    }
+      push(candidate, -10 + i, true);
+    });
     const artUrl = entry.cover_url || entry.screenshot_path;
+    const exact = Array.isArray(entry.cover_urls) ? entry.cover_urls : [];
+    exact.forEach((u) => push(u, bannerRank(u), true));
+    push(artUrl, bannerRank(artUrl), true);
     const id = steamAppId(artUrl, entry.appid);
     if (id) {
       const bases = steamArtBases(artUrl, id);
-      for (const file of BANNER_FILES) {
-        for (const base of bases) push(base + file);
-      }
+      BANNER_FILES.forEach((file, rank) => {
+        /* Guessed ranks mirror bannerRank's scale: the two
+           hero files, the two hero capsules, then the wide
+           capsule and header at their exact-art ranks. */
+        const fileRank = [0, 1, 2, 3, 5, 7][rank];
+        for (const base of bases) push(base + file, fileRank, false);
+      });
     }
+    return ranked
+      .sort((a, b) => a.rank - b.rank || a.exact - b.exact || a.order - b.order)
+      .map((r) => r.src);
+  }
+
+  /* Portrait fallback for heroes with no banner art: the card
+     itself, shown CONTAINED on the mass (never stretched to
+     fill it), then the solid accent mass + cut initial. */
+  function heroPortraitChain(entry) {
+    const chain = [];
+    const push = (candidate) => {
+      const src = candidate ? coverSrc(candidate) : null;
+      /* Tiny wide capsules are neither banner nor card: too
+         small to show at poster scale in any fit. */
+      if (src && bannerRank(candidate) === null &&
+          !/capsule_231x87|small_capsule/.test(String(candidate)) &&
+          !chain.includes(src)) {
+        chain.push(src);
+      }
+    };
+    const artUrl = entry.cover_url || entry.screenshot_path;
+    const exact = Array.isArray(entry.cover_urls) ? entry.cover_urls : [];
+    exact.forEach(push);
     const igdbUpgrade = artUrl && /images\.igdb\.com/.test(artUrl)
       ? [String(artUrl).replace(/\/t_[^/]+\//, '/t_1080p/')]
       : undefined;
@@ -1334,47 +1405,47 @@
     });
   }
 
-  function renderDiaryHero() {
-    const host = els.diaryHero;
-    if (!host) return;
-    const entry = state.entries[0];
-    if (!entry || state.loadingEntries) { host.hidden = true; host.textContent = ''; return; }
-    const name = entry.game_name || 'Untitled game';
-    const rating = formatRating(entry.rating);
-    const metaBits = ['Finished'];
-    if (entry.platform) metaBits.push(entry.platform);
-    if (formatHours(entry.hours_played)) metaBits.push(formatHours(entry.hours_played));
-    metaBits.push(formatDate(entry.finished_at));
-    const review = typeof entry.review === 'string' ? entry.review.trim() : '';
-
-    host.textContent = '';
+  /* Shared poster-hero mass (Diary + Discover featured): with
+     banner art it fills the widened mass, solid right of the
+     seam, dissolving into breathing squares left of it,
+     initial inverting over the art. With only portrait art
+     the card sits CONTAINED on the solid mass -- degraded,
+     never stretched (Dan, 2026-12-28). With neither, solid
+     accent + cut initial. One recipe, both heroes. */
+  function buildHeroMass(name, heroChain, portraitChain) {
     const mass = document.createElement('div');
     mass.className = 'hero-mass';
     mass.setAttribute('aria-hidden', 'true');
     const initial = document.createElement('span');
     initial.className = 'hero-initial';
     initial.textContent = (name.trim()[0] || 'S').toUpperCase();
-    mass.appendChild(initial);
-    /* The game's BANNER art is the mass's BACKGROUND, filling it
-       edge to edge (Dan, 2026-12-27/28) -- wide art first
-       (Steam library_hero, IGDB artwork/screenshot), portrait
-       cover only as fallback, never a contained card, and never
-       over the style: the cut outlined initial stays on top of
-       the art as a graphic layer, and the score block inverts
-       against it. Full-res only: no 300px cache thumbnail here.
-       No art (or art that fails every fallback) removes
-       .has-art and leaves the solid mass + cut initial. */
-    const heroChain = heroArtChain(entry);
+
+    const showContained = () => {
+      if (!portraitChain || !portraitChain.length) return;
+      const art = document.createElement('figure');
+      art.className = 'hero-contained-art';
+      art.setAttribute('aria-hidden', 'true');
+      const cover = createCover(portraitChain[0], name,
+        'cover hero-contained-cover', null, undefined,
+        { fullRes: true, chain: portraitChain });
+      art.appendChild(cover);
+      mass.insertBefore(art, initial);
+      mass.classList.add('has-contained-art');
+      new MutationObserver((_, observer) => {
+        if (cover.classList.contains('no-art')) {
+          art.remove();
+          mass.classList.remove('has-contained-art');
+          observer.disconnect();
+        } else if (cover.classList.contains('has-art')) {
+          observer.disconnect();
+        }
+      }).observe(cover, { attributes: true, attributeFilter: ['class'] });
+    };
+
     if (heroChain.length) {
       const art = document.createElement('figure');
       art.className = 'hero-art';
       art.setAttribute('aria-hidden', 'true');
-      /* Solid half: one unmasked layer clipped to the right of
-         the seam, never animated. Dissolve half: one layer per
-         breathing group, clipped left of the seam and masked to
-         its rows; only those layers' opacity animates. Every
-         layer loads the same chain (browser-cached, one decode
-         shared), so a fallback lands identically on all of them. */
       const solid = document.createElement('div');
       solid.className = 'hero-art-layer hero-art-solid';
       const cover = createCover(heroChain[0], name, 'cover hero-art-cover',
@@ -1394,17 +1465,40 @@
       mass.classList.add('has-art');
       new MutationObserver((_, observer) => {
         if (cover.classList.contains('no-art')) {
+          /* Every banner candidate 404ed: degrade to the
+             contained portrait card, never stretch it. */
           art.remove();
           mass.classList.remove('has-art');
           observer.disconnect();
+          showContained();
         } else if (cover.classList.contains('has-art')) {
           observer.disconnect();
         }
       }).observe(cover, { attributes: true, attributeFilter: ['class'] });
+    } else {
+      showContained();
     }
-    /* Initial last in the mass: graphic layer over the art
-       background, under the score box (sibling, higher z). */
+    /* Initial last: graphic layer over the art background,
+       under the score/rank box (sibling, higher z). */
     mass.appendChild(initial);
+    return mass;
+  }
+
+  function renderDiaryHero() {
+    const host = els.diaryHero;
+    if (!host) return;
+    const entry = state.entries[0];
+    if (!entry || state.loadingEntries) { host.hidden = true; host.textContent = ''; return; }
+    const name = entry.game_name || 'Untitled game';
+    const rating = formatRating(entry.rating);
+    const metaBits = ['Finished'];
+    if (entry.platform) metaBits.push(entry.platform);
+    if (formatHours(entry.hours_played)) metaBits.push(formatHours(entry.hours_played));
+    metaBits.push(formatDate(entry.finished_at));
+    const review = typeof entry.review === 'string' ? entry.review.trim() : '';
+
+    host.textContent = '';
+    const mass = buildHeroMass(name, heroArtChain(entry), heroPortraitChain(entry));
 
     const head = document.createElement('div');
     head.className = 'hero-head';
@@ -1644,6 +1738,26 @@
   // the card button (never nested inside it) and stays visible
   // once the game is listed; before that it reveals on hover or
   // keyboard focus, like the card overlay.
+  function diaryEntryFor(game) {
+    return state.entries.find((entry) => sameGameIdentity(entry, game)) || null;
+  }
+
+  /* Family signature (Dan, 2026-12-28): your score as a solid
+     white badge at the cover's top right; only the 11 wears the
+     accent. Games without a diary entry carry no badge -- the
+     badge is a score, never decoration. */
+  function appendScoreBadge(wrap, game) {
+    const entry = diaryEntryFor(game);
+    if (!entry || clampRating(entry.rating) === null) return false;
+    const badge = document.createElement('span');
+    badge.className = 'rating-badge family-score' +
+      (clampRating(entry.rating) >= 11 ? ' is-eleven' : '');
+    badge.textContent = formatRating(entry.rating);
+    badge.setAttribute('aria-label', 'Your score ' + formatRating(entry.rating));
+    wrap.appendChild(badge);
+    return true;
+  }
+
   function createWishlistToggle(game) {
     const name = game.name || game.game_name || 'Untitled game';
     const listed = Boolean(wishlistItemFor(game)) || Boolean(game.in_wishlist);
@@ -1684,11 +1798,9 @@
 
     const shelfStatus = ['playing', 'abandoned'].includes(item.shelf_status)
       ? item.shelf_status : 'want';
-    const statusChip = document.createElement('span');
-    statusChip.className = 'shelf-status-chip is-' + shelfStatus;
-    statusChip.textContent = shelfStatus === 'playing' ? 'Playing'
-      : shelfStatus === 'abandoned' ? 'Abandoned' : 'Want';
-    wrap.appendChild(statusChip);
+    /* No status chip on the cover and no status repeat in the
+       meta: status lives in the filter counts and the Move menu
+       (prototype, Dan 2026-12-28). */
 
     const overlay = document.createElement('span');
     overlay.className = 'card-overlay';
@@ -1707,9 +1819,7 @@
 
     const meta = document.createElement('span');
     meta.className = 'card-meta';
-    meta.textContent = (shelfStatus === 'playing' ? 'Playing now'
-      : shelfStatus === 'abandoned' ? 'Abandoned' : 'Want to play') +
-      ' · added ' + formatDate(item.added_at);
+    meta.textContent = 'Added ' + formatDate(item.added_at);
     card.appendChild(meta);
 
     card.addEventListener('click', () => {
@@ -1730,32 +1840,73 @@
     shell.className = 'card-shell';
     shell.appendChild(card);
 
-    const actions = document.createElement('div');
-    actions.className = 'shelf-actions';
+    /* Move menu (prototype): one quiet word-action under the
+       card opens the sections; current section marked, Remove
+       lives in the same menu. No chip + three buttons repeating
+       the status three times. */
+    const moveWrap = document.createElement('div');
+    moveWrap.className = 'shelf-move-wrap';
+    const move = document.createElement('button');
+    move.type = 'button';
+    move.className = 'shelf-move';
+    move.textContent = 'Move \u25be';
+    move.setAttribute('aria-haspopup', 'menu');
+    move.setAttribute('aria-expanded', 'false');
+    move.setAttribute('aria-label', 'Move ' + name + ' to another shelf section');
+    const menu = document.createElement('div');
+    menu.className = 'shelf-move-menu';
+    menu.setAttribute('role', 'menu');
+    menu.hidden = true;
+    const closeMenu = () => {
+      menu.hidden = true;
+      move.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('pointerdown', onOutside, true);
+    };
+    const onOutside = (event) => {
+      if (!moveWrap.contains(event.target)) closeMenu();
+    };
     [['want', 'Want'], ['playing', 'Playing'], ['abandoned', 'Abandoned']]
       .forEach(([status, label]) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'shelf-action' + (status === shelfStatus ? ' is-current' : '');
-        b.textContent = label;
-        b.setAttribute('aria-pressed', String(status === shelfStatus));
-        b.setAttribute('aria-label', 'Mark ' + name + ' as ' + label);
-        b.addEventListener('click', () => setShelfStatus(item, status));
-        actions.appendChild(b);
+        b.setAttribute('role', 'menuitemradio');
+        b.setAttribute('aria-checked', String(status === shelfStatus));
+        b.className = 'shelf-move-item' + (status === shelfStatus ? ' is-current' : '');
+        b.textContent = (status === shelfStatus ? '\u2713 ' : '') + label;
+        b.addEventListener('click', () => { closeMenu(); setShelfStatus(item, status); });
+        menu.appendChild(b);
       });
-    shell.appendChild(actions);
-
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.className = 'wishlist-remove';
-    remove.textContent = '×';
-    remove.setAttribute('aria-label', 'Remove ' + name + ' from shelf');
-    remove.title = 'Remove from shelf';
-    remove.addEventListener('click', (event) => {
-      event.stopPropagation();
-      toggleWishlist({ name, appid: item.appid, cover_url: item.cover_url });
+    remove.setAttribute('role', 'menuitem');
+    remove.className = 'shelf-move-item is-remove';
+    remove.textContent = 'Remove from shelf';
+    remove.addEventListener('click', () => {
+      closeMenu();
+      toggleWishlist({ name, appid: item.appid, cover_url: item.cover_url, igdb_id: igdbIdOf(item) });
     });
-    shell.appendChild(remove);
+    menu.appendChild(remove);
+    move.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const opening = menu.hidden;
+      document.querySelectorAll('.shelf-move-menu:not([hidden])')
+        .forEach((m) => { m.hidden = true; });
+      menu.hidden = !opening;
+      move.setAttribute('aria-expanded', String(opening));
+      if (opening) {
+        document.addEventListener('pointerdown', onOutside, true);
+        menu.querySelector('.is-current')?.focus();
+      }
+    });
+    menu.addEventListener('keydown', (event) => {
+      const items = [...menu.querySelectorAll('button')];
+      const i = items.indexOf(document.activeElement);
+      if (event.key === 'Escape') { closeMenu(); move.focus(); }
+      if (event.key === 'ArrowDown') { event.preventDefault(); items[(i + 1) % items.length].focus(); }
+      if (event.key === 'ArrowUp') { event.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    });
+    moveWrap.append(move, menu);
+    shell.appendChild(moveWrap);
     return shell;
   }
 
@@ -1787,6 +1938,12 @@
         '. Click a cover when you beat it.'
       : 'Games waiting for their ending.';
     if (els.shelfFilters) {
+      els.shelfFilters.querySelectorAll('[data-shelf-count]').forEach((span) => {
+        const key = span.dataset.shelfCount;
+        const n = key === 'all' ? count : state.wishlist.filter((x) =>
+          (['playing', 'abandoned'].includes(x.shelf_status) ? x.shelf_status : 'want') === key).length;
+        span.textContent = String(n);
+      });
       els.shelfFilters.querySelectorAll('[data-shelf]').forEach((b) => {
         const active = b.dataset.shelf === state.shelfFilter;
         b.classList.toggle('is-active', active);
@@ -1843,7 +2000,7 @@
 
     const badges = document.createElement('span');
     badges.className = 'card-badges';
-    if (inDiary(game)) {
+    if (inDiary(game) && !appendScoreBadge(wrap, game)) {
       const badge = document.createElement('span');
       badge.className = 'card-badge is-logged';
       badge.textContent = 'In diary';
@@ -1892,7 +2049,35 @@
 
   function renderLibrary() {
     const total = state.games.length;
-    const games = filteredGames(els.librarySearch.value);
+    let games = filteredGames(els.librarySearch.value);
+    if (state.libraryFilter === 'in-diary') games = games.filter((g) => inDiary(g));
+    if (state.libraryFilter === 'not-logged') games = games.filter((g) => !inDiary(g));
+    if (state.libraryFilter === 'on-shelf') games = games.filter((g) => wishlistItemFor(g));
+    const byName = (a, b) => (a.name || '').localeCompare(b.name || '');
+    if (state.librarySort === 'name') games.sort(byName);
+    if (state.librarySort === 'name-desc') games.sort((a, b) => byName(b, a));
+    if (state.librarySort === 'score') {
+      const score = (g) => {
+        const e = diaryEntryFor(g);
+        const r = e ? clampRating(e.rating) : null;
+        return r === null ? -1 : r;
+      };
+      games.sort((a, b) => score(b) - score(a) || byName(a, b));
+    }
+    if (els.libraryFilters) {
+      els.libraryFilters.querySelectorAll('[data-library-filter]').forEach((b) => {
+        const active = b.dataset.libraryFilter === state.libraryFilter;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+    }
+    if (els.librarySort) {
+      els.librarySort.querySelectorAll('[data-library-sort]').forEach((b) => {
+        const active = b.dataset.librarySort === state.librarySort;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+    }
     els.libraryCount.textContent = String(total);
     els.librarySubtitle.textContent = total
       ? total + ' installed ' + (total === 1 ? 'game' : 'games') +
@@ -1910,13 +2095,17 @@
         : 'Open the Savepoint desktop app so it can look for your Steam library. You can still preview the log form here.';
       els.libraryEmptyLog.hidden = false;
     } else if (games.length === 0) {
-      els.libraryEmptyTitle.textContent = 'No games match your search';
+      els.libraryEmptyTitle.textContent = state.libraryFilter === 'all' ? 'No games match your search' : 'Nothing in this filter';
       els.libraryEmptyText.textContent = 'Try a different title, or clear the search to see your whole library.';
       els.libraryEmptyLog.hidden = true;
     }
 
     els.libraryGrid.textContent = '';
-    games.forEach((game) => els.libraryGrid.appendChild(createLibraryCard(game)));
+    games.forEach((game, index) => {
+      const card = createLibraryCard(game);
+      card.style.setProperty('--i', String(Math.min(index, 18)));
+      els.libraryGrid.appendChild(card);
+    });
   }
 
   /* ---------------- Discover (Steam popular + catalog search) ---------------- */
@@ -1944,7 +2133,7 @@
     if (installed || logged) {
       const badges = document.createElement('span');
       badges.className = 'card-badges';
-      if (logged) {
+      if (logged && !appendScoreBadge(wrap, game)) {
         const badge = document.createElement('span');
         badge.className = 'card-badge is-logged';
         badge.textContent = 'In diary';
@@ -1996,35 +2185,92 @@
   // Two modes, one grid: no query (or under 2 chars) shows the
   // popular-now list; a real query shows search results. Clearing the
   // search falls back to popular, which stays loaded for the session.
+  /* Discover's single poster moment: the top popular game,
+     full-bleed inside the content area, banner art as ground,
+     rank labelled on the accent mass. Community average needs
+     an IGDB match plus sign-in (game page), which a Steam
+     popular row does not carry -- the mass labels what is
+     true here instead of inventing a number. */
+  function renderDiscoverFeatured(hasQuery, loading, games) {
+    const host = els.discoverFeatured;
+    const poster = els.discoverPoster;
+    if (!host || !poster) return;
+    const game = !hasQuery && !loading ? games[0] : null;
+    host.hidden = !game;
+    host.textContent = '';
+    /* The art mass and the hit button live on the poster, not
+       in the featured slot: the bleed runs behind the whole
+       page head, search included (Dan, 2026-12-28). Clear the
+       previous pair before deciding -- no featured game, no
+       bleed, the head goes back to plain ground. */
+    poster.querySelectorAll(':scope > .hero-mass, :scope > .discover-featured-hit')
+      .forEach((node) => node.remove());
+    poster.classList.toggle('has-featured', Boolean(game));
+    if (!game) return;
+    const name = game.name || 'Untitled game';
+    /* Same poster recipe as the Diary hero (Dan, 2026-12-28):
+       banner fills the right mass and dissolves into breathing
+       squares toward the title, cut initial inverting over the
+       art, rank where the Diary score sits. No flat accent slab
+       with a smooth fade. */
+    const mass = buildHeroMass(name, heroArtChain(game), heroPortraitChain(game));
+    const copy = document.createElement('div');
+    copy.className = 'discover-featured-copy';
+    const eyebrow = document.createElement('p');
+    eyebrow.className = 'hero-meta discover-featured-eyebrow';
+    eyebrow.textContent = 'Popular now on Steam';
+    const outlined = document.createElement('p');
+    outlined.className = 'hero-finished discover-featured-outlined';
+    outlined.textContent = 'Discover';
+    outlined.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('h3');
+    title.className = 'hero-title discover-featured-title';
+    title.textContent = name;
+    const actions = document.createElement('div');
+    actions.className = 'hero-actions discover-featured-actions';
+    const log = document.createElement('button');
+    log.type = 'button';
+    log.className = 'btn btn-primary';
+    log.textContent = inDiary(game) ? 'Log again' : 'Log as finished';
+    const openFeaturedLog = () => openLog({
+      game: { name, appid: game.appid ?? null, cover_url: game.cover_url || null, source: 'catalog' },
+      subtitle: 'Logging ' + name + ' from the Steam catalog.',
+    });
+    log.addEventListener('click', openFeaturedLog);
+    actions.append(log, createWishlistToggle(game));
+    copy.append(eyebrow, outlined, title, actions);
+    const rankBox = document.createElement('div');
+    rankBox.className = 'hero-scorebox discover-featured-rankbox';
+    const cap = document.createElement('p');
+    cap.className = 'hero-yourscore';
+    cap.textContent = 'Top seller';
+    const sub = document.createElement('p');
+    sub.className = 'hero-rec';
+    sub.textContent = 'Right now';
+    const rank = document.createElement('p');
+    rank.className = 'hero-score discover-featured-rank';
+    rank.textContent = '#1';
+    rank.setAttribute('aria-label', 'Number 1 top seller right now');
+    rankBox.append(cap, sub, rank);
+    /* The whole hero is clickable (Dan, 2026-12-28): a stretched
+       hit button over the poster, under the head and the copy
+       (pointer-events off there, search and actions keep their
+       own clicks -- clicking the search, its label or the
+       suggestion dropdown never opens the log). */
+    const hit = document.createElement('button');
+    hit.type = 'button';
+    hit.className = 'discover-featured-hit';
+    hit.setAttribute('aria-label', 'Log ' + name + ' as finished');
+    hit.addEventListener('click', openFeaturedLog);
+    poster.prepend(mass, hit);
+    host.append(copy, rankBox);
+  }
   function renderDiscover() {
     const d = state.discover;
     const hasQuery = d.query.trim().length >= 2;
     const games = hasQuery ? d.results : d.popular;
     const loading = hasQuery ? d.loading : d.popularLoading;
     const error = hasQuery ? d.error : d.popularError;
-
-    if (hasQuery) {
-      els.discoverSubtitle.textContent = loading
-        ? 'Searching Steam for “' + d.query.trim() + '”…'
-        : d.searched && !error
-          ? d.results.length + (d.results.length === 1 ? ' result' : ' results') +
-            ' for “' + d.query.trim() + '”. Click a cover to log it.'
-          : 'Search any game on Steam and log it — installed or not.';
-    } else if (d.popularLoaded) {
-      els.discoverSubtitle.textContent = d.popularStale
-        ? 'Popular now — showing the cached list; Steam could not be ' +
-          'reached to refresh it. Click a cover to log it.'
-        : 'Popular now on Steam — click a cover to log it, or search ' +
-          'for any game.';
-    } else if (loading) {
-      els.discoverSubtitle.textContent = 'Loading what is popular on Steam…';
-    } else if (error) {
-      els.discoverSubtitle.textContent =
-        'Popular now could not be loaded. You can retry, or search above.';
-    } else {
-      els.discoverSubtitle.textContent =
-        'Search any game on Steam and log it — installed or not.';
-    }
 
     els.discoverLoading.textContent = hasQuery
       ? 'Searching Steam…'
@@ -2065,10 +2311,13 @@
       }
     }
 
+    renderDiscoverFeatured(hasQuery, loading, games);
     els.discoverGrid.textContent = '';
-    games.forEach((game) => els.discoverGrid.appendChild(
-      createDiscoverCard(game, hasQuery ? 'Steam catalog' : 'Popular on Steam')
-    ));
+    games.forEach((game, index) => {
+      const card = createDiscoverCard(game, hasQuery ? 'Steam catalog' : 'Popular on Steam');
+      card.style.setProperty('--i', String(Math.min(index, 18)));
+      els.discoverGrid.appendChild(card);
+    });
   }
 
   // Lazy, once per session: the first Discover opening (or the first
@@ -2182,20 +2431,112 @@
     }
   }
 
+  /* Steam-style search (Dan, 2026-12-28): typing only opens a
+     suggestion dropdown; the page itself updates on Enter.
+     Clicking a suggestion opens that game's log flow. */
+  let suggestSeq = 0;
+  let suggestItems = [];
+  let suggestActive = -1;
+  function closeSuggestions() {
+    suggestSeq++;
+    suggestItems = [];
+    suggestActive = -1;
+    if (els.discoverSuggest) {
+      els.discoverSuggest.hidden = true;
+      els.discoverSuggest.textContent = '';
+    }
+    els.discoverSearch.setAttribute('aria-expanded', 'false');
+    els.discoverSearch.removeAttribute('aria-activedescendant');
+  }
+  function paintSuggestActive() {
+    if (!els.discoverSuggest) return;
+    [...els.discoverSuggest.children].forEach((row, i) => {
+      row.classList.toggle('is-active', i === suggestActive);
+      row.setAttribute('aria-selected', String(i === suggestActive));
+    });
+    if (suggestActive >= 0) {
+      els.discoverSearch.setAttribute('aria-activedescendant',
+        'discoverSuggest-' + suggestActive);
+      els.discoverSuggest.children[suggestActive]
+        ?.scrollIntoView({ block: 'nearest' });
+    } else {
+      els.discoverSearch.removeAttribute('aria-activedescendant');
+    }
+  }
+  function openSuggestGame(game) {
+    closeSuggestions();
+    openLog({
+      game: { name: game.name, appid: game.appid ?? null,
+        cover_url: game.cover_url || null, source: 'catalog' },
+      subtitle: 'Logging ' + (game.name || 'game') + ' from the Steam catalog.',
+    });
+  }
+  async function runSuggestions() {
+    const query = els.discoverSearch.value.trim();
+    if (query.length < 2 || !els.discoverSuggest) return;
+    const seq = ++suggestSeq;
+    try {
+      const data = await fetchStorePage(query, 0);
+      if (seq !== suggestSeq) return;
+      suggestItems = (data.games || []).slice(0, 8);
+      suggestActive = -1;
+      const host = els.discoverSuggest;
+      host.textContent = '';
+      if (!suggestItems.length) {
+        const empty = document.createElement('p');
+        empty.className = 'discover-suggest-empty';
+        empty.textContent = 'No matches — press Enter to search anyway.';
+        host.appendChild(empty);
+      }
+      suggestItems.forEach((game, i) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.id = 'discoverSuggest-' + i;
+        row.className = 'discover-suggest-item';
+        row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', 'false');
+        row.appendChild(createCover(game.cover_url, game.name || 'Game',
+          'cover discover-suggest-cover', game.appid, game.cover_urls));
+        const copy = document.createElement('span');
+        copy.className = 'discover-suggest-copy';
+        const title = document.createElement('strong');
+        title.textContent = game.name || 'Untitled game';
+        const meta = document.createElement('span');
+        meta.textContent = inDiary(game) ? 'In your diary'
+          : state.games.some((g) => String(g.appid) === String(game.appid))
+            ? 'Installed' : 'Steam catalog';
+        copy.append(title, meta);
+        row.appendChild(copy);
+        row.addEventListener('click', () => openSuggestGame(game));
+        row.addEventListener('pointerenter', () => {
+          suggestActive = i; paintSuggestActive();
+        });
+        host.appendChild(row);
+      });
+      host.hidden = false;
+      els.discoverSearch.setAttribute('aria-expanded', 'true');
+    } catch {
+      if (seq === suggestSeq) closeSuggestions();
+    }
+  }
   function queueDiscoverSearch() {
     const d = state.discover;
-    d.page = 0;
-    d.popularLoaded = false;
     window.clearTimeout(d.timer);
     if (els.discoverSearch.value.trim().length < 2) {
-      // Cleared (or nearly): back to popular immediately, no debounce
-      // wait and no new call if popular is already loaded.
+      closeSuggestions();
+      d.page = 0;
       runDiscoverSearch();
       return;
     }
-    // Debounce: one request per pause in typing, not per keystroke —
-    // kind to Steam's rate limit and to the UI.
-    d.timer = window.setTimeout(runDiscoverSearch, 350);
+    d.timer = window.setTimeout(runSuggestions, 300);
+  }
+  function commitDiscoverSearch() {
+    const d = state.discover;
+    window.clearTimeout(d.timer);
+    closeSuggestions();
+    d.page = 0;
+    d.popularLoaded = false;
+    runDiscoverSearch();
   }
 
   function retryDiscover() {
@@ -2642,12 +2983,81 @@
 
   /* ---------------- Views & side panels ---------------- */
 
+  /* Sidebar user (Dan, 2026-12-28): identity anchored at the
+     foot of the fixed sidebar, always visible. Signed in it
+     opens Profile; signed out it is a quiet door to Settings,
+     where sign-in lives. Session is read fresh each render --
+     account.js owns sign-in/out and writes the same key. */
+  /* Sessions saved before the avatar was captured (or with a
+     metadata shape account.js did not read) carry no avatar:
+     the rodapé showed an accent block with a dot (Dan,
+     2026-12-28). Heal once from the auth user endpoint and
+     persist, so the real Discord avatar lands without a
+     re-login. */
+  let avatarHealTried = false;
+  async function healSidebarAvatar(session) {
+    if (avatarHealTried || !session?.access || !window.SUPABASE?.url) return;
+    avatarHealTried = true;
+    try {
+      const res = await fetch(window.SUPABASE.url + '/auth/v1/user', {
+        headers: { apikey: window.SUPABASE.key,
+          Authorization: 'Bearer ' + session.access },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) return;
+      const user = await res.json();
+      const meta = user?.user_metadata || {};
+      const identity = user?.identities?.[0]?.identity_data || {};
+      const avatar = meta.avatar_url || meta.picture ||
+        identity.avatar_url || identity.picture || null;
+      if (!avatar) return;
+      const current = JSON.parse(localStorage.getItem('savepoint.session'));
+      if (!current) return;
+      current.avatar = avatar;
+      localStorage.setItem('savepoint.session', JSON.stringify(current));
+      renderSidebarUser();
+    } catch { /* offline: monogram stays */ }
+  }
+  function renderSidebarUser() {
+    if (!els.sidebarUser) return;
+    let session = null;
+    try { session = JSON.parse(localStorage.getItem('savepoint.session')); } catch { /* offline */ }
+    const name = session?.name || 'Player';
+    els.sidebarUserName.textContent = name;
+    els.sidebarUserMeta.textContent = session
+      ? '@' + (session.username || name) : 'Sign in with Discord';
+    els.sidebarUser.setAttribute('aria-label', session
+      ? 'Open your profile, ' + name : 'Sign in with Discord in Settings');
+    const AVATAR_HOSTS = ['cdn.discordapp.com', 'media.discordapp.net'];
+    const avatarUrl = session?.avatar
+      ? okRemoteImage(session.avatar, AVATAR_HOSTS) : null;
+    const initial = (name.match(/[A-Za-z0-9]/)?.[0] || 'P').toUpperCase();
+    els.sidebarUserAvatar.textContent = '';
+    if (avatarUrl) {
+      const img = document.createElement('img');
+      img.src = avatarUrl; img.alt = ''; img.referrerPolicy = 'no-referrer';
+      img.onerror = () => { img.remove(); els.sidebarUserAvatar.textContent = initial; healSidebarAvatar(session); };
+      els.sidebarUserAvatar.appendChild(img);
+    } else {
+      els.sidebarUserAvatar.textContent = initial;
+      if (session) healSidebarAvatar(session);
+    }
+    els.sidebarUser.onclick = () => {
+      let current = null;
+      try { current = JSON.parse(localStorage.getItem('savepoint.session')); } catch { /* offline */ }
+      switchView(current ? 'profile' : 'settings');
+    };
+  }
+
   function switchView(view) {
     state.view = view;
     window.SPAnalytics?.track('tab_viewed', { tab: view });
     // Each tab starts at its heading; keeping the old scroll offset
     // slid the new heading under the sticky topbar (clipped title).
-    window.scrollTo(0, 0);
+    /* Only the content column scrolls now; the sidebar is
+       structure apart from the pages (Dan, 2026-12-28). */
+    document.querySelector('.app-shell > main')?.scrollTo(0, 0);
+    renderSidebarUser();
     els.tabButtons.forEach((button) => {
       const active = button.dataset.view === view;
       button.classList.toggle('is-active', active);
@@ -3956,7 +4366,54 @@
     });
 
     els.librarySearch.addEventListener('input', renderLibrary);
+    if (els.libraryFilters) {
+      els.libraryFilters.querySelectorAll('[data-library-filter]').forEach((b) =>
+        b.addEventListener('click', () => {
+          state.libraryFilter = b.dataset.libraryFilter;
+          renderLibrary();
+        }));
+    }
+    if (els.librarySort) {
+      els.librarySort.querySelectorAll('[data-library-sort]').forEach((b) =>
+        b.addEventListener('click', () => {
+          state.librarySort = b.dataset.librarySort;
+          renderLibrary();
+        }));
+    }
+    /* Banners belong to the scrolling content, never to the
+       fixed sidebar structure. */
+    const mainEl = document.querySelector('.app-shell > main');
+    if (mainEl) {
+      [els.appWarning, els.errorBanner, els.nowPlaying]
+        .filter(Boolean).forEach((node) => mainEl.prepend(node));
+    }
+    renderSidebarUser();
+    window.addEventListener('focus', renderSidebarUser);
     els.discoverSearch.addEventListener('input', queueDiscoverSearch);
+    els.discoverSearch.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (suggestActive >= 0 && suggestItems[suggestActive]) {
+          openSuggestGame(suggestItems[suggestActive]);
+        } else {
+          commitDiscoverSearch();
+        }
+      } else if (event.key === 'Escape') {
+        closeSuggestions();
+      } else if (event.key === 'ArrowDown' && suggestItems.length) {
+        event.preventDefault();
+        suggestActive = (suggestActive + 1) % suggestItems.length;
+        paintSuggestActive();
+      } else if (event.key === 'ArrowUp' && suggestItems.length) {
+        event.preventDefault();
+        suggestActive = (suggestActive - 1 + suggestItems.length) % suggestItems.length;
+        paintSuggestActive();
+      }
+    });
+    els.discoverSearch.addEventListener('blur', (event) => {
+      if (els.discoverSuggest?.contains(event.relatedTarget)) return;
+      window.setTimeout(closeSuggestions, 150);
+    });
     els.discoverRetry.addEventListener('click', retryDiscover);
     els.gameSearch.addEventListener('input', renderGameResults);
     els.gamePickerToggle.addEventListener('click', () => {

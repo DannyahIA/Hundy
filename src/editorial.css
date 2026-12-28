@@ -895,8 +895,8 @@ input[type="number"], input[type="date"], textarea, select {
 }
 
 /* ---------- quick-log popup: approved prototype (2026-12-28) ----------
-   Identical to Dan's approved Claude prototype, kept at
-   docs/prototypes/popup-quick-log-9-positions.html: 9 grid
+   Identical to the approved prototype, specified in
+   docs/DESIGN-SYSTEM.md (Quick-log popup): 9 grid
    positions, continuous accent contour glued to the card, short
    diagonal to the wall, rail to ceiling/floor of the work area,
    filled tab ("abinha") on the far edge near the end opposite
@@ -1536,7 +1536,7 @@ html:has(.toast-stage), body:has(.toast-stage) {
 .modal-position-cell:has(input:disabled) { cursor: not-allowed; opacity: .55; }
 
 /* ---------- motion/UX audit layer (2026-12-28) ----------
-   Two-reel audit, docs/AUDIT-MOTION-UX-2026-12-28.md. Only
+   Motion rules, docs/DESIGN-SYSTEM.md. Only
    microinteraction that changes no approved geometry: Diary
    hero and the quick-log popup silhouette are untouched.
    Brutalist filter kept: no soft scale, no blur, no arc,
@@ -1657,3 +1657,769 @@ html:has(.toast-stage), body:has(.toast-stage) {
 .drafts-queue { display: grid; gap: 8px; margin-top: 8px; }
 .drafts-queue[hidden] { display: none; }
 .drafts-queue .draft.is-unknown { border-left-color: var(--surface-3); }
+
+/* ---------- fixed sidebar, scrolling content (Dan, 2026-12-28) ----------
+   The sidebar is structure apart from the pages: it never scrolls
+   away. Root cause of it disappearing: the shell was min-height
+   100vh in normal flow, so the whole document scrolled and the
+   sidebar rode along. Now the shell is exactly the window, the
+   sidebar column is fixed by the grid, and only <main> scrolls.
+   Scoped to the main window via :has(.app-shell) so the toast
+   window keeps its own stage. */
+body:has(.app-shell) { height: 100dvh; overflow: hidden; }
+.app-shell { height: 100dvh; min-height: 0; }
+.app-shell > main {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+@media (min-width: 901px) {
+  .app-shell {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+  .topbar { grid-row: 1; }
+  .tabs {
+    grid-row: 2;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+  }
+  .app-shell > main { grid-row: 1 / span 3; min-height: 0; }
+  .app-footer { display: none; }
+}
+@media (max-width: 900px) {
+  .app-shell { display: flex; flex-direction: column; overflow: hidden; }
+  .topbar, .tabs, .sidebar-user { flex: none; }
+  .tabs { overflow-x: auto; overflow-y: hidden; }
+  .app-shell > main { flex: 1 1 auto; min-height: 0; }
+  .app-footer { display: none; }
+}
+
+/* Sidebar user: identity anchored at the foot of the fixed
+   sidebar (Dan, 2026-12-28). Separation by mass, no line stack:
+   surface-1 slab, square avatar with the family notch, name in
+   body type, mono meta. Signed out it stays quiet. */
+.sidebar-user {
+  grid-column: 1; grid-row: 3;
+  display: flex; align-items: center; gap: var(--space-sm);
+  width: calc(100% - var(--space-md) * 2);
+  margin: var(--space-sm) var(--space-md) var(--space-md);
+  padding: var(--space-sm);
+  background: var(--surface-1); color: var(--bone);
+  border: 0; border-radius: 0; cursor: pointer;
+  text-align: left; font: inherit;
+}
+.sidebar-user:hover { background: var(--surface-2); }
+.sidebar-user:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sidebar-user-avatar {
+  flex: none; width: 40px; height: 40px;
+  display: grid; place-items: center; overflow: hidden;
+  background: var(--accent); color: var(--accent-ink);
+  font-family: var(--font-display); font-size: var(--text-titulo-card);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+.sidebar-user-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sidebar-user-copy { display: grid; gap: 2px; min-width: 0; }
+.sidebar-user-copy strong {
+  font-size: var(--text-corpo); line-height: var(--leading-sm);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sidebar-user-copy span {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  line-height: var(--leading-meta); letter-spacing: .06em;
+  color: var(--muted-foreground);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+  .sidebar-user { width: auto; margin: var(--space-xs) var(--space-md) var(--space-sm); padding: var(--space-xs) var(--space-sm); }
+  .sidebar-user-avatar { width: 32px; height: 32px; font-size: var(--text-apoio); }
+}
+
+/* ---------- Library / Discover / Shelf family (approved
+   prototype, Dan 2026-12-28) ----------
+   Library and Shelf: tool moment, quiet 3:4 cover grid, score
+   badge white at top right, only the 11 in accent. Discover:
+   one poster moment in the featured slot, tool grid below.
+   Family signature: diagonal notch cut at top right and
+   bottom left of the cover art (Dan, 2026-12-28). The cut is
+   on the art and overlay only -- badge, toggle and focus ring
+   sit outside the clip and stay whole. */
+#libraryGrid .cover, #discoverGrid .cover, #wishlistGrid .cover,
+#libraryGrid .card-overlay, #discoverGrid .card-overlay,
+#wishlistGrid .card-overlay {
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+}
+#libraryGrid .cover, #discoverGrid .cover, #wishlistGrid .cover {
+  aspect-ratio: 3 / 4;
+}
+.family-score.is-eleven { background: var(--accent); color: var(--accent-ink); }
+.card-shell:has(.family-score) .wishlist-toggle { top: 52px; }
+.family-controls {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+.family-controls .segmented { margin-bottom: 0; }
+.family-sort {
+  display: inline-flex; align-items: center; gap: var(--space-xs);
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .1em; text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.shelf-count { font-variant-numeric: tabular-nums; opacity: .75; margin-left: var(--space-half); }
+#shelfFilters { margin-bottom: var(--space-md); }
+
+/* Discover featured: full-bleed inside the content area only,
+   never over the sidebar. Banner art is ground, title in front,
+   rank labelled on the accent mass at the right. */
+.discover-featured {
+  position: relative; overflow: hidden; isolation: isolate;
+  min-height: 320px;
+  margin: 0 calc(-1 * var(--space-lg)) var(--space-lg);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 28%);
+  align-items: end;
+  background: var(--night); color: var(--bone);
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 28px 100%, 0 calc(100% - 28px));
+}
+.discover-featured[hidden] { display: none; }
+.discover-featured-art {
+  position: absolute; inset: 0; z-index: 0;
+  aspect-ratio: auto;
+}
+.discover-featured-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%; }
+.discover-featured::after {
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(to top, rgb(0 0 0 / .86), rgb(0 0 0 / .25) 55%, rgb(0 0 0 / .35));
+  pointer-events: none;
+}
+.discover-featured-copy {
+  position: relative; z-index: 2;
+  padding: var(--space-xl) var(--space-lg) var(--space-lg);
+  min-width: 0;
+}
+.discover-featured-eyebrow {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--accent-bright); margin: 0 0 var(--space-xs);
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95);
+}
+.discover-featured-title {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: clamp(var(--text-display), 6cqi, var(--text-poster-sm));
+  line-height: .95; text-transform: uppercase; margin: 0;
+  color: #fff; overflow-wrap: anywhere;
+  text-shadow: 0 2px 3px rgb(0 0 0 / .9), 0 4px 24px rgb(0 0 0 / .75);
+}
+.discover-featured-actions {
+  display: flex; gap: var(--space-sm); flex-wrap: wrap;
+  margin-top: var(--space-md); position: relative;
+}
+.discover-featured-actions .wishlist-toggle {
+  position: static; opacity: 1; transform: none;
+  padding: var(--space-xs) var(--space-md);
+  font-size: var(--text-apoio); letter-spacing: 0; text-transform: none;
+  background: #fff; color: #000;
+}
+.discover-featured-actions .wishlist-toggle.is-listed {
+  background: var(--accent); color: var(--accent-ink);
+}
+.discover-featured-mass {
+  position: relative; z-index: 2; align-self: stretch;
+  display: grid; align-content: end; justify-items: end;
+  gap: var(--space-half);
+  padding: var(--space-lg);
+  background: linear-gradient(to left, var(--accent) 62%, transparent);
+  color: var(--accent-ink); text-align: right;
+}
+.discover-featured-rank {
+  font-family: var(--font-display);
+  font-size: var(--text-poster-sm); line-height: .9;
+}
+.discover-featured-label {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .1em; text-transform: uppercase; font-weight: 700;
+}
+@media (max-width: 900px) {
+  .discover-featured { margin: 0 0 var(--space-lg); min-height: 260px;
+    grid-template-columns: minmax(0, 1fr) minmax(120px, 32%); }
+  .discover-featured-copy { padding: var(--space-lg) var(--space-md) var(--space-md); }
+}
+
+/* ---------- family correction round (Dan, 2026-12-28) ----------
+   Faithful to the approved prototype: dense quiet grid, hover
+   silhouette follows the notch, Shelf Move menu, Discover
+   search dropdown, featured hero like the other heroes. */
+
+/* Dense tool grid: covers keep prototype size even with two
+   games installed -- auto-fill with a capped track, never
+   stretching a handful of cards across the page. */
+#libraryGrid, #discoverGrid, #wishlistGrid {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 200px));
+  justify-content: start;
+}
+
+/* Hover/focus silhouette = cover silhouette. The wrap itself
+   is clipped to the notch polygon, overlay and shine inherit
+   the cut, no rounded rectangle floats over the cut corners,
+   no tilt. The ring is drawn inside the clipped shape with
+   diagonal segments closing the two cut corners. */
+#libraryGrid .cover-wrap, #discoverGrid .cover-wrap,
+#wishlistGrid .cover-wrap {
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  transform: none;
+  transition: transform var(--dur) var(--ease);
+}
+#libraryGrid .card:hover .cover-wrap,
+#discoverGrid .card:hover .cover-wrap,
+#wishlistGrid .card:hover .cover-wrap,
+#libraryGrid .card:focus-visible .cover-wrap,
+#discoverGrid .card:focus-visible .cover-wrap,
+#wishlistGrid .card:focus-visible .cover-wrap {
+  transform: translateY(-4px);
+  box-shadow: none;
+  outline: none;
+}
+#libraryGrid .cover-wrap::after, #discoverGrid .cover-wrap::after,
+#wishlistGrid .cover-wrap::after {
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+}
+#libraryGrid .cover-wrap::before, #discoverGrid .cover-wrap::before,
+#wishlistGrid .cover-wrap::before {
+  content: ""; position: absolute; inset: 0; z-index: 3;
+  pointer-events: none; opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1.5px), var(--accent) calc(50% - 1.5px), var(--accent) calc(50% + 1.5px), transparent calc(50% + 1.5px))
+      top right / 18px 18px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - 1.5px), var(--accent) calc(50% - 1.5px), var(--accent) calc(50% + 1.5px), transparent calc(50% + 1.5px))
+      bottom left / 18px 18px no-repeat;
+}
+#libraryGrid .card:hover .cover-wrap::before,
+#discoverGrid .card:hover .cover-wrap::before,
+#wishlistGrid .card:hover .cover-wrap::before,
+#libraryGrid .card:focus-visible .cover-wrap::before,
+#discoverGrid .card:focus-visible .cover-wrap::before,
+#wishlistGrid .card:focus-visible .cover-wrap::before { opacity: 1; }
+#libraryGrid .card-overlay, #discoverGrid .card-overlay,
+#wishlistGrid .card-overlay {
+  border-radius: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / .82), transparent 55%);
+  box-shadow: none;
+}
+
+/* Shelf Move menu: one quiet word-action, hard popover. */
+.shelf-move-wrap { position: relative; margin-top: var(--space-xs); }
+.shelf-move {
+  background: var(--surface-1); color: var(--muted-foreground);
+  border: 0; border-radius: 0; cursor: pointer;
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .1em; text-transform: uppercase;
+  padding: var(--space-xs) var(--space-sm); min-height: 32px;
+}
+.shelf-move:hover, .shelf-move[aria-expanded="true"] {
+  background: var(--surface-2); color: var(--bone);
+}
+.shelf-move:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shelf-move-menu {
+  position: absolute; left: 0; top: calc(100% + 2px); z-index: 40;
+  min-width: 184px; display: grid;
+  background: var(--surface-3); box-shadow: 8px 8px 0 rgb(0 0 0 / .55);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+.shelf-move-menu[hidden] { display: none; }
+.shelf-move-item {
+  background: none; border: 0; cursor: pointer; text-align: left;
+  color: var(--bone); font: inherit; font-size: var(--text-apoio);
+  padding: var(--space-xs) var(--space-sm); min-height: 36px;
+}
+.shelf-move-item:hover, .shelf-move-item:focus-visible {
+  background: var(--surface-2); outline: none;
+}
+.shelf-move-item.is-current { color: var(--accent); font-weight: var(--weight-lead); }
+.shelf-move-item.is-remove { color: var(--muted-foreground); }
+
+/* Discover search dropdown (Steam-style): suggestions while
+   typing, page updates only on Enter. */
+.discover-search { position: relative; }
+.discover-suggest {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 60;
+  width: min(520px, 92vw); max-height: 420px; overflow-y: auto;
+  background: var(--surface-3); box-shadow: 8px 8px 0 rgb(0 0 0 / .55);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+.discover-suggest[hidden] { display: none; }
+.discover-suggest-item {
+  display: flex; align-items: center; gap: var(--space-sm);
+  width: 100%; background: none; border: 0; cursor: pointer;
+  text-align: left; color: var(--bone); font: inherit;
+  padding: var(--space-xs) var(--space-sm); min-height: 52px;
+}
+.discover-suggest-item:hover, .discover-suggest-item.is-active {
+  background: var(--surface-2);
+}
+.discover-suggest-cover {
+  flex: none; width: 72px; aspect-ratio: 460 / 215;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+.discover-suggest-copy { display: grid; gap: 2px; min-width: 0; }
+.discover-suggest-copy strong {
+  font-size: var(--text-apoio); line-height: var(--leading-sm);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.discover-suggest-copy span {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.discover-suggest-empty {
+  margin: 0; padding: var(--space-sm);
+  color: var(--muted-foreground); font-size: var(--text-apoio);
+}
+
+/* Featured hero in the house style: banner fills the slot,
+   dark fade only where text lives (left/bottom), art reads on
+   the right, accent mass carries the rank, notch on the slot.
+   No art: designed fallback -- surface mass, outlined initial,
+   accent top rule -- never a black hole. */
+.discover-featured-art { border-radius: 0; }
+.discover-featured-art img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: 50% 38%;
+}
+.discover-featured-art .cover-fallback {
+  background: var(--surface-1);
+  border-top: 6px solid var(--accent);
+  align-items: flex-start; justify-content: flex-end;
+  padding: var(--space-lg);
+}
+.discover-featured-art .cover-monogram {
+  margin: 0; font-size: var(--text-poster);
+  color: transparent;
+  -webkit-text-stroke: 2px var(--accent);
+  opacity: .55;
+}
+.discover-featured-art .cover-fallback-title { display: none; }
+.discover-featured-art.has-art .cover-fallback { opacity: 0; }
+.discover-featured::after {
+  background:
+    linear-gradient(to top, rgb(0 0 0 / .88), transparent 52%),
+    linear-gradient(to right, rgb(0 0 0 / .72), transparent 58%);
+}
+
+/* ---------- family fine-tuning (Dan, 2026-12-28) ----------
+   Discover hero = Diary hero recipe; hover X intentional;
+   filters/search faithful to the approved prototype. */
+
+/* Discover featured: same poster as the Diary hero. Banner
+   fills the right mass, dissolves into breathing squares
+   behind the title, cut initial inverts over the art, rank
+   sits where the Diary score sits. No flat accent slab, no
+   smooth fade, no notch clip on the slot -- the poster is
+   square full-bleed like the Diary's. */
+.discover-featured {
+  clip-path: none;
+  min-height: 480px;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 39%);
+  align-items: stretch;
+}
+.discover-featured::after { content: none; }
+.discover-featured:has(.hero-mass.has-art)::before {
+  content: ""; position: absolute; inset: 0; z-index: 2;
+  background:
+    linear-gradient(to right,
+      rgb(5 8 7 / .84) 0%, rgb(5 8 7 / .58) 34%,
+      rgb(5 8 7 / .18) 52%, transparent 68%),
+    linear-gradient(to top,
+      rgb(5 8 7 / .68) 0%, rgb(5 8 7 / .3) 30%, transparent 52%);
+  -webkit-mask-image: linear-gradient(to right, #000 54%, transparent 72%);
+  mask-image: linear-gradient(to right, #000 54%, transparent 72%);
+  pointer-events: none;
+}
+.discover-featured-copy {
+  z-index: 3; align-self: end; min-width: 0;
+  padding: var(--space-xl) var(--space-lg) var(--space-lg);
+  text-shadow: 0 2px 3px rgb(0 0 0 / .92), 0 6px 32px rgb(0 0 0 / .78);
+}
+.discover-featured-eyebrow { margin: 0 0 var(--space-sm); }
+.discover-featured-outlined {
+  font-size: clamp(var(--text-display), 5cqi, var(--text-poster-sm));
+}
+.discover-featured-title {
+  font-size: clamp(var(--text-poster-sm), 8cqi, var(--text-poster));
+  line-height: .92; max-width: 108%;
+}
+.discover-featured-rankbox { z-index: 3; }
+.discover-poster:has(> .hero-mass.has-art) .discover-featured-rankbox { color: #fff; }
+.discover-poster:has(> .hero-mass.has-art) .hero-yourscore,
+.discover-poster:has(> .hero-mass.has-art) .hero-rec {
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .98), 0 2px 12px rgb(0 0 0 / .9);
+}
+.discover-poster:has(> .hero-mass.has-art) .discover-featured-rank {
+  mix-blend-mode: difference;
+  -webkit-text-stroke: 3px #000;
+  paint-order: stroke fill;
+}
+@media (max-width: 900px) {
+  .discover-featured { min-height: 400px;
+    grid-template-columns: minmax(0, 1fr) minmax(160px, 39%); }
+  .discover-featured-copy { padding: var(--space-lg) var(--space-md) var(--space-md); }
+  .discover-featured-rankbox { padding: var(--space-lg) var(--space-md) var(--space-md); }
+}
+
+/* Hover X: the diagonal marks at the cut corners are the
+   gesture now, not an accident. Each notched corner gets an
+   X: one stroke closing the cut itself (aligned to the
+   notch diagonal), one shorter stroke crossing it, both
+   3px, centred on the cut, clipped by the cover silhouette
+   so nothing overshoots. Same on hover and focus. */
+#libraryGrid .cover-wrap::before, #discoverGrid .cover-wrap::before,
+#wishlistGrid .cover-wrap::before {
+  background:
+    linear-gradient(45deg, transparent calc(50% - 1.5px), var(--accent) calc(50% - 1.5px), var(--accent) calc(50% + 1.5px), transparent calc(50% + 1.5px))
+      top right / 18px 18px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - 1.5px), var(--accent) calc(50% - 1.5px), var(--accent) calc(50% + 1.5px), transparent calc(50% + 1.5px))
+      calc(100% - 3px) 3px / 12px 12px no-repeat,
+    linear-gradient(45deg, transparent calc(50% - 1.5px), var(--accent) calc(50% - 1.5px), var(--accent) calc(50% + 1.5px), transparent calc(50% + 1.5px))
+      bottom left / 18px 18px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - 1.5px), var(--accent) calc(50% - 1.5px), var(--accent) calc(50% + 1.5px), transparent calc(50% + 1.5px))
+      3px calc(100% - 3px) / 12px 12px no-repeat;
+}
+
+/* Filters/search, prototype verbatim: tool-bar framed by a
+   2px bone rule on top and a faint rule below, search with
+   a visible mono label, segmented on a surface-2 track,
+   sort as mono word-actions. */
+#libraryView .section-head, #discoverView .section-head,
+#wishlistView .section-head {
+  border-bottom: 0; padding-bottom: 0;
+  margin-bottom: var(--space-md);
+}
+.family-tool-bar {
+  border-top: 2px solid var(--bone);
+  border-bottom: 1px solid rgb(255 255 255 / .14);
+  padding: var(--space-sm) 0;
+  margin-bottom: var(--space-lg);
+  gap: var(--space-sm) var(--space-md);
+  justify-content: flex-start;
+}
+.family-search { flex: 1 1 200px; max-width: 320px; display: block; }
+#discoverView .family-search { flex: 1 1 220px; max-width: 360px; }
+.family-search-label {
+  display: block; margin-bottom: var(--space-half);
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  line-height: var(--leading-meta); letter-spacing: .1em;
+  text-transform: uppercase; color: var(--faint);
+}
+.family-search input {
+  width: 100%; min-height: 44px;
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--surface-1); color: var(--bone);
+  border: 1px solid rgb(255 255 255 / .38);
+  border-radius: var(--radius-control);
+  font-size: var(--text-corpo);
+}
+.family-search input::placeholder { color: var(--faint); }
+.family-search input:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--bone); outline-offset: 2px;
+  box-shadow: none;
+}
+.family-tool-bar .segmented, #shelfFilters {
+  display: inline-flex; background: var(--surface-2);
+  padding: var(--space-half); gap: var(--space-half);
+  margin-bottom: 0;
+}
+.family-tool-bar .segmented-btn {
+  border: 0; background: none; color: var(--muted-foreground);
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .08em; text-transform: uppercase;
+  padding: var(--space-xs) var(--space-sm); min-height: 40px;
+  border-radius: var(--radius-control); cursor: pointer;
+}
+.family-tool-bar .segmented-btn:hover { background: var(--surface-3); color: var(--bone); }
+.family-tool-bar .segmented-btn.is-active {
+  background: var(--accent); color: var(--accent-ink); font-weight: 700;
+}
+.family-tool-bar .segmented-btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.family-tool-bar .shelf-count {
+  font-variant-numeric: tabular-nums; opacity: .75;
+  margin-left: var(--space-half);
+}
+.family-sort {
+  margin-left: auto; display: flex; align-items: center;
+  gap: var(--space-xs); flex-wrap: wrap;
+}
+.family-sort-label {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .1em; text-transform: uppercase;
+  color: var(--faint); margin-right: var(--space-half);
+}
+.family-sort .word-action {
+  background: none; border: 0; cursor: pointer;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .1em; text-transform: uppercase;
+  padding: var(--space-xs) var(--space-half);
+  margin-right: var(--space-md); min-height: 40px;
+}
+.family-sort .word-action:last-child { margin-right: 0; }
+.family-sort .word-action:hover { color: var(--bone); text-decoration: underline; }
+.family-sort .word-action.is-active { color: var(--accent-bright); font-weight: 700; }
+.family-sort .word-action:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .family-sort { margin-left: 0; }
+}
+
+/* ---------- banner, clickable hero, hanging filters
+   (Dan, 2026-12-28) ---------- */
+
+/* Portrait-only degradation: the card sits CONTAINED on the
+   solid accent mass, right-aligned, whole and undistorted --
+   never stretched or zoom-cropped to fill the poster. The
+   mass keeps its no-art 39% width; scrim, inverting initial
+   and white score/rank labels behave as over banner art. */
+.hero-mass.has-contained-art { width: 39%; background: var(--accent); }
+.hero-contained-art {
+  position: absolute; inset: 0; z-index: 1; margin: 0;
+}
+.hero-contained-cover {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  aspect-ratio: auto; border: 0; border-radius: 0;
+  box-shadow: none; background: none;
+}
+.hero-contained-cover .cover-fallback { opacity: 0; }
+.hero-contained-cover img {
+  object-fit: contain;
+  object-position: 100% 50%;
+}
+.hero-mass.has-contained-art::after {
+  content: ""; position: absolute; inset: 0; z-index: 2;
+  background:
+    radial-gradient(130% 78% at 100% 100%,
+      rgb(0 0 0 / .9) 0%, rgb(0 0 0 / .68) 44%, transparent 74%),
+    linear-gradient(to bottom, rgb(0 0 0 / .58), transparent 24%),
+    linear-gradient(to top, rgb(0 0 0 / .82), rgb(0 0 0 / .38) 34%, transparent 58%);
+  pointer-events: none;
+}
+.hero-mass.has-contained-art .hero-initial {
+  -webkit-text-stroke: 3px #fff;
+  mix-blend-mode: difference;
+  opacity: 1;
+}
+.diary-hero:has(.hero-mass.has-contained-art) .hero-scorebox,
+.discover-poster:has(> .hero-mass.has-contained-art) .discover-featured-rankbox {
+  color: #fff;
+}
+.diary-hero:has(.hero-mass.has-contained-art) .hero-yourscore,
+.diary-hero:has(.hero-mass.has-contained-art) .hero-rec,
+.discover-poster:has(> .hero-mass.has-contained-art) .hero-yourscore,
+.discover-poster:has(> .hero-mass.has-contained-art) .hero-rec {
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .98), 0 2px 12px rgb(0 0 0 / .9);
+}
+.diary-hero:has(.hero-mass.has-contained-art) .hero-score,
+.discover-poster:has(> .hero-mass.has-contained-art) .discover-featured-rank {
+  mix-blend-mode: difference;
+  -webkit-text-stroke: 3px #000;
+  paint-order: stroke fill;
+}
+#diaryHero:has(.hero-mass.has-contained-art) + .diary-subhead .diary-stats {
+  color: #fff; font-weight: 700;
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-2xl);
+  background: linear-gradient(to left,
+    rgb(0 0 0 / .78) 0%, rgb(0 0 0 / .58) 68%, transparent 100%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / .98), 0 2px 10px rgb(0 0 0 / .85);
+}
+
+/* Discover featured: the whole hero is clickable. A stretched
+   hit button sits above the mass and below the copy; copy and
+   rank let clicks through, the actions keep their own. */
+.discover-featured-hit {
+  position: absolute; inset: 0; z-index: 2;
+  background: none; border: 0; border-radius: 0;
+  padding: 0; margin: 0; cursor: pointer;
+}
+.discover-featured-hit:hover { background: rgb(255 255 255 / .03); }
+.discover-featured-hit:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -4px;
+}
+.discover-featured-copy,
+.discover-featured-rankbox { pointer-events: none; }
+.discover-featured-actions { pointer-events: auto; }
+
+/* Filters hang below the tool-bar rule, right-aligned and
+   glued to it, like Months/Years/All under the Diary white
+   rule: compact mono tabs, dark slabs, active inverted to
+   the white of the rule itself. Search and sort stay in the
+   bar. Shelf has no search/sort, so its bar collapses to the
+   rule the filters hang from. */
+.family-tool-bar:has(+ .family-filter-hang) { margin-bottom: 0; }
+.family-tool-bar-rule {
+  border-bottom: 0; padding: 0; margin-bottom: 0; min-height: 0;
+}
+.family-filter-hang {
+  display: flex; justify-content: flex-end;
+  margin: 0 0 var(--space-lg);
+}
+.family-filter-hang .segmented {
+  display: flex; flex-wrap: wrap; justify-content: flex-end;
+  gap: 2px; margin: 0; padding: 0; background: none;
+}
+.family-filter-hang .segmented-btn {
+  border: 0; border-radius: 0; cursor: pointer;
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  line-height: var(--leading-meta);
+  letter-spacing: .08em; text-transform: uppercase;
+  white-space: nowrap;
+  padding: var(--space-half) var(--space-xs);
+  min-height: 0;
+  background: var(--surface-2); color: var(--bone);
+}
+.family-filter-hang .segmented-btn:hover { background: var(--surface-3); }
+.family-filter-hang .segmented-btn.is-active {
+  background: #fff; color: #000; font-weight: 700;
+}
+.family-filter-hang .segmented-btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+.family-filter-hang .shelf-count {
+  font-variant-numeric: tabular-nums; opacity: .75;
+  margin-left: var(--space-half);
+}
+
+/* ---------- Discover poster bleeds behind the page head
+   (Dan, 2026-12-28) ----------
+   The featured hero englobes the whole head strip -- Steam
+   catalog eyebrow and search included -- the way the Diary
+   hero englobes its header and Log button. The art mass and
+   the stretched hit button are poster children (app.js);
+   the head and the featured copy sit in front of them.
+   No featured game (searching, loading, empty): no bleed,
+   the head is plain ground exactly as before, and the
+   suggestion dropdown is never clipped by the poster. */
+.discover-poster { position: relative; isolation: isolate; }
+.discover-poster.has-featured {
+  margin: calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg)) var(--space-lg);
+  background: var(--night);
+  color: var(--bone);
+}
+/* Legibility floor over the whole poster, head strip
+   included: the Diary floor (left/bottom, feathered across
+   the seam) plus a top band so the eyebrow, the search
+   label and the field keep reading on light or busy art.
+   Above the mass, below head/copy; never catches a click. */
+.discover-poster.has-featured:has(> .hero-mass.has-art)::before {
+  content: ""; position: absolute; inset: 0; z-index: 2;
+  background:
+    linear-gradient(to right,
+      rgb(5 8 7 / .84) 0%, rgb(5 8 7 / .58) 34%,
+      rgb(5 8 7 / .18) 52%, transparent 68%),
+    linear-gradient(to top,
+      rgb(5 8 7 / .68) 0%, rgb(5 8 7 / .3) 30%, transparent 52%);
+  -webkit-mask-image: linear-gradient(to right, #000 54%, transparent 72%);
+  mask-image: linear-gradient(to right, #000 54%, transparent 72%);
+  pointer-events: none;
+}
+/* The floor moved to the poster; the slot's own copy of it
+   would double-darken the title. */
+.discover-poster .discover-featured:has(.hero-mass.has-art)::before,
+.discover-poster.has-featured .discover-featured::before {
+  content: none;
+}
+/* Head in front of the art, clicks through to the hit
+   button -- except the search, which is fully its own:
+   field, label and dropdown never open the log. */
+.discover-poster.has-featured .discover-head {
+  position: relative; z-index: 4;
+  align-items: flex-start;
+  margin-bottom: 0;
+  padding: var(--space-lg) var(--space-lg) var(--space-md);
+  pointer-events: none;
+  /* Top band of the legibility floor, unmasked so it also
+     covers the search on the right, feathering out at the
+     strip's bottom edge into the poster below. */
+  background: linear-gradient(to bottom,
+    rgb(5 8 7 / .44) 0%, rgb(5 8 7 / .2) 62%, transparent 100%);
+}
+.discover-poster.has-featured .discover-head .eyebrow {
+  color: var(--accent-bright);
+  margin-bottom: 0;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95), 0 2px 14px rgb(0 0 0 / .8);
+}
+.discover-poster.has-featured .discover-search {
+  pointer-events: auto;
+}
+/* Search over the bleed follows the Diary text-over-image
+   scheme (Dan, 2026-12-28): no opaque slab behind the words.
+   The label is plain bold text with the hard safety shadow,
+   and the field is translucent so the banner breathes
+   through it; the poster's legibility floor plus the text
+   shadow carry reading on light or busy art. The dropdown
+   keeps its own slab: it is a floating surface. */
+.discover-poster.has-featured .family-search-label {
+  /* No-art fallback: the field sits on the solid accent
+     mass, so the label inverts to accent ink, still with
+     no box behind it. */
+  background: none;
+  color: var(--accent-ink); font-weight: 700;
+}
+.discover-poster.has-featured .family-search input {
+  background: rgb(5 8 7 / .16);
+  color: var(--accent-ink);
+  border-color: rgb(5 8 7 / .55);
+  box-shadow: none;
+}
+.discover-poster.has-featured .family-search input::placeholder {
+  color: rgb(5 8 7 / .62);
+}
+.discover-poster.has-featured:has(> .hero-mass.has-art) .family-search-label {
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .98), 0 0 6px rgb(0 0 0 / .9),
+    0 2px 12px rgb(0 0 0 / .9);
+}
+.discover-poster.has-featured:has(> .hero-mass.has-art) .family-search input {
+  background: rgb(5 8 7 / .34);
+  color: #fff; font-weight: 600;
+  border-color: rgb(255 255 255 / .65);
+  box-shadow: 0 2px 16px rgb(0 0 0 / .35);
+  text-shadow: 0 1px 2px rgb(0 0 0 / .98), 0 2px 12px rgb(0 0 0 / .85);
+}
+.discover-poster.has-featured:has(> .hero-mass.has-art) .family-search input::placeholder {
+  color: rgb(255 255 255 / .78);
+  text-shadow: 0 1px 2px rgb(0 0 0 / .98), 0 2px 12px rgb(0 0 0 / .85);
+}
+.discover-poster.has-featured:has(> .hero-mass.has-art) .family-search input:focus {
+  background: rgb(5 8 7 / .46);
+}
+.discover-poster.has-featured .family-search input:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--bone); outline-offset: 2px;
+}
+/* Featured slot inside the poster: transparent (the mass
+   behind it is the ground now), no side bleed of its own,
+   clicks through to the hit button except the actions. */
+.discover-poster.has-featured .discover-featured {
+  position: relative; z-index: 3;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.discover-poster.has-featured .discover-featured-actions {
+  pointer-events: auto;
+}
+@media (max-width: 900px) {
+  .discover-poster.has-featured { margin: 0 0 var(--space-lg); }
+  .discover-poster.has-featured .discover-head {
+    padding: var(--space-md) var(--space-md) 0;
+  }
+}

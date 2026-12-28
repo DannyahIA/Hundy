@@ -1,6 +1,6 @@
 # Bundled ffmpeg — strategy, license, size
 
-Decision (Dan, 2026-12-26): the end user never installs ffmpeg.
+Decision: the end user never installs ffmpeg.
 Release builds bundle it; dev builds fall back to PATH and say so.
 
 ## Resolution order (one resolver for capture, share, screenshot, trim, burn)

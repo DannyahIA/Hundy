@@ -47,7 +47,9 @@
       access: data.access_token, refresh: data.refresh_token,
       name: meta.full_name || meta.name || meta.user_name || 'player',
       username: meta.user_name || meta.name || meta.full_name || 'player',
-      avatar: meta.avatar_url || null,
+      avatar: meta.avatar_url || meta.picture ||
+        data.user?.identities?.[0]?.identity_data?.avatar_url ||
+        data.user?.identities?.[0]?.identity_data?.picture || null,
     }));
   }
 

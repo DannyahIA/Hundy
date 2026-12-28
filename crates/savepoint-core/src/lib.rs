@@ -217,15 +217,25 @@ pub fn store_items_url(appids: &[u32]) -> String {
     )
 }
 
-/// Asset fields worth using as cover art, best first: portrait library
-/// capsule (retina, then plain), then the landscape fallbacks.
-const STORE_ITEM_ASSET_FIELDS: [&str; 6] = [
+/// Asset fields worth using as art, best first for cards: portrait
+/// library capsule (retina, then plain), then the landscape
+/// fallbacks, then the wide hero banners. The banner fields ride
+/// at the end so card order is unchanged; the UI ranks them first
+/// for hero backgrounds, where the portrait card must never be
+/// stretched to fill the poster (Dan, 2026-12-28). For
+/// hash-folder games these exact URLs are the only banner art
+/// that resolves at all.
+const STORE_ITEM_ASSET_FIELDS: [&str; 10] = [
     "library_capsule_2x",
     "library_capsule",
     "main_capsule_2x",
     "main_capsule",
     "header_2x",
     "header",
+    "library_hero_2x",
+    "library_hero",
+    "hero_capsule_2x",
+    "hero_capsule",
 ];
 
 /// Parse a GetItems response into exact cover-art URLs per appid.

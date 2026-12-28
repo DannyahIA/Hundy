@@ -262,8 +262,8 @@
   }
 
 
-  /* HUD geometry + motion: Dan's approved Claude prototype,
-     identical (docs/prototypes/popup-quick-log-9-positions.html),
+  /* HUD geometry + motion: the approved prototype,
+     identical (docs/DESIGN-SYSTEM.md, Quick-log popup),
      medium weight. Constants and formulas are the prototype's:
      R rail offset 8, D diagonal run 24, C chamfer 32, tab 160 long
      protruding 24 near the far end; side cards 392x536, wide

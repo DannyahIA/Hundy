@@ -1,9 +1,9 @@
 # Savepoint — security model and audit notes
 
-Testing-period hardening pass, 2026-12-27 (Dan asked for explicit
-XSS / SQL-injection validation before anything public). This file
-records what was checked, what was fixed, and what still needs a
-maintainer audit. It is a working document, not a
+Hardening pass before anything public, with explicit XSS /
+SQL-injection validation. This file records what was checked,
+what was fixed, and what still needs a maintainer audit. It is
+a working document, not a
 guarantee.
 
 ## Trust boundaries
@@ -164,7 +164,7 @@ gaps. Fixed in `supabase/013_game_page.sql` + client/Edge code:
   visuals, catalog log → share → game page end to end, consent
   refused on the notebook sends nothing to PostHog.
 - Asset protocol scope narrowing; `style-src 'unsafe-inline'`
-  removal; screenshot EXIF stripping (already in TODO).
+  removal; screenshot EXIF stripping (tracked in docs/ROADMAP.md).
 - IGDB secret in localStorage is readable by any XSS — there is
   none known, but moving catalog search behind a proxy removes
   the class entirely (CATALOG.md).
@@ -174,7 +174,7 @@ gaps. Fixed in `supabase/013_game_page.sql` + client/Edge code:
   webhook, narrower asset scope, `withGlobalTauri` off.
 - Dashboard-only settings could not be audited from the repo:
   Auth providers/rate limits/captcha, Security Advisor output.
-  Dan: confirm only Discord OAuth is enabled.
+  Maintainer: confirm only Discord OAuth is enabled.
 
 ## External audit of v0.1.1 and fixes in v0.1.2 (2026-12-27)
 
@@ -213,6 +213,6 @@ service-role key or webhook. It also found, and v0.1.2 fixes:
 
 Not verified by the audit: compilation, Edge Functions running,
 the real Supabase project, published binaries, IGDB command detail.
-Dan still needs to run migration 014, redeploy the three Discord/
+The maintainer still needs to run migration 014, redeploy the three Discord/
 purge functions, and validate v0.1.2 on Windows with two accounts
 (account-switch prompt, tombstone scrub, unlink delete).

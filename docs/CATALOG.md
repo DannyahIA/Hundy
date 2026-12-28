@@ -22,7 +22,7 @@ the webview bundle in minutes. If Savepoint embedded one key for everyone:
   every user at once;
 - it would violate Twitch's developer terms, which expect each
   application's secret to stay server-side;
-- Dan would personally own the fallout of a key he cannot rotate without
+- The maintainer would personally own the fallout of a key that cannot be rotated without
   shipping an update to everyone.
 
 So the honest v1 is **bring your own free key**: each user creates their

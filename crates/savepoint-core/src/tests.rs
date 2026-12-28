@@ -108,7 +108,9 @@
             "asset_url_format":"steam/apps/3764200/${FILENAME}?t=1797984636",
             "library_capsule":"ed3b2cae7d15f598f41006f5f1e605ec5517b5e4/library_capsule.jpg",
             "library_capsule_2x":"ed3b2cae7d15f598f41006f5f1e605ec5517b5e4/library_capsule_2x.jpg",
-            "main_capsule":"0731e32e73a1311c20a71199f4e4fd78ee9e9411/capsule_616x353.jpg"}},
+            "main_capsule":"0731e32e73a1311c20a71199f4e4fd78ee9e9411/capsule_616x353.jpg",
+            "library_hero_2x":"aabbccddeeff00112233445566778899aabbccdd/library_hero_2x.jpg",
+            "hero_capsule":"11223344556677889900aabbccddeeff11223344/hero_capsule.jpg"}},
           {"appid":4824610,"assets":{
             "asset_url_format":"steam/apps/4824610/${FILENAME}?t=1796970339",
             "library_capsule":"249c95eeaf9a26ffc90b6a55f3eda7fc72b1545c/library_capsule.jpg"}},
@@ -123,6 +125,14 @@
             covers[&3764200][0],
             "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3764200/ed3b2cae7d15f598f41006f5f1e605ec5517b5e4/library_capsule_2x.jpg?t=1797984636"
         );
+        // Wide hero banners ride along for hero backgrounds,
+        // after the portrait/main-capsule card art.
+        assert!(covers[&3764200].iter().any(|u| u.ends_with(
+            "/aabbccddeeff00112233445566778899aabbccdd/library_hero_2x.jpg?t=1797984636"
+        )));
+        assert!(covers[&3764200].iter().any(|u| u.ends_with(
+            "/11223344556677889900aabbccddeeff11223344/hero_capsule.jpg?t=1797984636"
+        )));
         assert_eq!(
             covers[&4824610][0],
             "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4824610/249c95eeaf9a26ffc90b6a55f3eda7fc72b1545c/library_capsule.jpg?t=1796970339"

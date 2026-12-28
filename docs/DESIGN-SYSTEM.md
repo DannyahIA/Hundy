@@ -1,10 +1,10 @@
 # Savepoint Design System — Editorial organizado (B+C)
 
-**Editorial organizado** — B Brutalismo editorial as the soul, C Launcher moderno as the organisation (quiet sidebar, minimal chrome, air). Modern brutalism/maximalism without clutter: one huge thing per screen, the rest quiet. Blueprint is seasoning for specific things only (year card, empty, celebration, ticket), never the base — the old Poster & Blueprint read beautiful but dated and polluted (Dan, 2026-12-27).
+**Editorial organizado** — B Brutalismo editorial as the soul, C Launcher moderno as the organisation (quiet sidebar, minimal chrome, air). Modern brutalism/maximalism without clutter: one huge thing per screen, the rest quiet. Blueprint is seasoning for specific things only (year card, empty, celebration, ticket), never the base.
 
-Source of truth for Savepoint's visual system. Dan approved the B+C hybrid on the living design-system page on 2026-12-27 ("perfeito" ×3) and delivered its HTML as the normative reference; the specimens there are contract — the app repeats sizes, outlined/filled numbers, buttons, tags and spacing, and divergence is a bug. If this file conflicts with older docs, **this file wins**. Tokens live in `src/tokens.css`; layers load `base.css` → `layout.css` → `system.css` → `editorial.css` (the B+C layer, last). Old `DESIGN.md` points here.
+Source of truth for Savepoint's visual system. The specimens and sizes here are contract — the app repeats sizes, outlined/filled numbers, buttons, tags and spacing, and divergence is a bug. Tokens live in `src/tokens.css`; layers load `base.css` → `layout.css` → `system.css` → `editorial.css` (the B+C layer, last).
 
-## 0. Foundation contract (2026-12-27)
+## 0. Foundation contract
 
 - **Visual hierarchy:** size → weight/contrast → colour → position → whitespace, in that order of strength. One element commands per screen; everything else obeys.
 - **8pt grid:** every spacing a multiple of 8, 4 as half-step (`--space-half/xs/sm/md/lg/xl/2xl/3xl/4xl`). Internal padding never exceeds the external gap of its group.
@@ -15,7 +15,7 @@ Source of truth for Savepoint's visual system. Dan approved the B+C hybrid on th
 
 Context: Tauri + Rust desktop app. Letterboxd for games + Medal-style ending clips. Tabs: Diary / Library / Discover / Shelf / Profile / Community / Friends / Settings. Right-side detail/log panel (docked, no backdrop), `Ctrl+Alt+F9` quick-log overlay window, `Ctrl+K` command palette, toasts.
 
-Why this exists: the app still reads generic/template-made, especially Community/Friends. A design system rescued Hermes mid-production from the same problem; this is the same rescue. The 2026-12-26 anti-line pass (gap/tone instead of boxes, faint dividers, outline only on selection, pills removed) is absorbed where it works and replaced where it left rules undecided.
+Why this exists: without a system the app reads generic/template-made. Gap/tone instead of boxes, faint dividers, outline only on selection, no pills.
 
 ## 1. Principles
 
@@ -58,7 +58,7 @@ Night evolves darker and flatter. All surfaces are flat slabs.
 
 Rules:
 
-- **The accent is a user-chosen token** (Dan, 2026-12-26, after approving the design-system page). Ultraviolet is the brand default and what marketing/screenshots use. Settings offers the official list below as solid swatch masses with mono names; selection is the accent outline. The choice applies instantly everywhere via `--accent` and its derived tokens — main window, quick-log overlay, toasts, year-card canvas, and the score-card burn (Rust `AccentColor`). No surface hardcodes an accent hex; grep before shipping.
+- **The accent is a user-chosen token** . Ultraviolet is the brand default and what marketing/screenshots use. Settings offers the official list below as solid swatch masses with mono names; selection is the accent outline. The choice applies instantly everywhere via `--accent` and its derived tokens — main window, quick-log overlay, toasts, year-card canvas, and the score-card burn (Rust `AccentColor`). No surface hardcodes an accent hex; grep before shipping.
 - **One accent at a time.** No second decorative hue alongside the chosen one. Community vs Friends, sections, and categories are distinguished by header mass treatment (see §9), never by new hues.
 - **Text on the accent is near-black** (`--accent-ink`). Accent text goes on Night/slabs. Never white text on an accent fill.
 
@@ -169,7 +169,7 @@ Dry and confident.
 - Panel enter/exit: full-distance slide on the same **220ms** curve the shell reflows on (shell width + right margin animate together; covers reflow continuously, no column snap). One width token, one curve — layered files must not transition different properties. Under 900px the panel overlays and the shell never squeezes. Palette/overlay: short shift + fade. Toast: shift in, no bounce.
 - **Celebration is the poster moment** (saved ending, 11 score): bigger type, up to **400ms**. This is the one place motion and scale get loud.
 - `prefers-reduced-motion` honoured everywhere: remove translations, keep instant state change; celebration becomes static poster treatment.
-- Two-reel audit rules (2026-12-28, `docs/AUDIT-MOTION-UX-2026-12-28.md`): popovers grow from their origin edge; nothing the arrow keys move ever transitions; hit areas reach 44px via invisible `::before` growth, visual size unchanged; hover is a fine-pointer privilege (coarse pointers keep hover-only affordances visible); grids stagger dry (22ms/item, capped ~400ms, Diary grid excluded under the poster); exits are the inverse of entrances, ease-out, never a one-frame vanish; saving confirms with one hard pulse, never a soft scale. Discarded by the brutalist filter: soft button scale, blur crossfades, arc travel, rubber-band scroll.
+- Motion rules: popovers grow from their origin edge; nothing the arrow keys move ever transitions; hit areas reach 44px via invisible `::before` growth, visual size unchanged; hover is a fine-pointer privilege (coarse pointers keep hover-only affordances visible); grids stagger dry (22ms/item, capped ~400ms, Diary grid excluded under the poster); exits are the inverse of entrances, ease-out, never a one-frame vanish; saving confirms with one hard pulse, never a soft scale. Discarded by the brutalist filter: soft button scale, blur crossfades, arc travel, rubber-band scroll.
 
 ## 8. Components
 
@@ -200,7 +200,7 @@ Cover art radius 2px, no border, no shadow. Score badge: accent square (notch op
 
 ### Feed post (Community / Friends)
 
-Flat surface-1 slab, square, no border. **Media first** (Dan, 2026-12-26): author row (square-notch avatar, display name, @username · relative time, audience in mono), Anton game title, then the 16:9 media slab — screenshot straight in, clip in the shared player with poster frame (the screenshot when both exist), reactive score over the media, media kind as a mono ticket. Review in Inter under the media. No autoplay on load: media signs/loads near the viewport; muted hover preview only with a fine pointer and no reduced-motion preference; click plays with sound. Spoiler veils media + review and does not load the media until revealed. Actions are uppercase mono word-actions (VIEW PROFILE, GIVE KUDOS with count, DELETE SHARED POST on your own) — ghost style, underline on hover. Kudos given: accent text + count, state readable without colour. Loading is flat skeleton slabs, no shimmer.
+Flat surface-1 slab, square, no border. **Media first**: author row (square-notch avatar, display name, @username · relative time, audience in mono), Anton game title, then the 16:9 media slab — screenshot straight in, clip in the shared player with poster frame (the screenshot when both exist), reactive score over the media, media kind as a mono ticket. Review in Inter under the media. No autoplay on load: media signs/loads near the viewport; muted hover preview only with a fine pointer and no reduced-motion preference; click plays with sound. Spoiler veils media + review and does not load the media until revealed. Actions are uppercase mono word-actions (VIEW PROFILE, GIVE KUDOS with count, DELETE SHARED POST on your own) — ghost style, underline on hover. Kudos given: accent text + count, state readable without colour. Loading is flat skeleton slabs, no shimmer.
 
 ### List row
 
@@ -213,8 +213,7 @@ Radius 2px, mono uppercase 11px, flat mass per §3. Chips label; they are not bu
 ### Status picker (log / edit)
 
 Four known statuses — Completed / Want / Playing / Abandoned — are
-shown as visible options, never hidden in a select (Dan,
-2026-12-26). Radio semantics with a checkbox face: square box
+shown as visible options, never hidden in a select . Radio semantics with a checkbox face: square box
 (2px field border), chosen option gets accent fill in the box, a
 near-black check, accent outline on the slab, bone mono uppercase
 label; unchosen labels muted on surface-2. One click, native radio
@@ -275,16 +274,22 @@ Surface-3 slab, square, **4px accent left bar**, hard shadow. Mono kicker (SAVED
 
 ## 9. Screen patterns
 
-- **Diary:** layered full-bleed hero of the latest ending first (screen header inverted over the poster, YOU FINISHED outlined over the giant Anton title, accent mass right with the game's wide banner art as its background (Steam library_hero / IGDB artwork-screenshot first, portrait cover only as fallback, then solid mass), edge-to-edge (never a contained card, and the background never overwrites the style: the cut outlined initial stays on top of the art as a graphic layer, inverting via difference; no accent seam line divides the hero (removed 2026-12-28: only the dissolve effect and the image; accent lives on buttons/meta/sidebar selection); the banner reaches left toward the title behind the text and dissolves into squares of varying row lengths (deterministic SVG masks on the art only, never a smooth gradient fade, text always in front; the seam is seamless -- layers overlap past it, mask squares run past it at full opacity and every scrim/background feathers across it, so the only transition is image -> dissolve squares, no residual line (Dan, 2026-12-28); the dissolve squares breathe very subtly (opacity .94–1, three desynchronised row groups on 7.5–13.5s cycles, opacity-only, off under prefers-reduced-motion; solid half, score and initial never animate)); legibility floor over the art wherever text lives (darkening layer above the dissolve below the title/review, corner scrim under Log/score/counters) because inversion alone washes out on mid-tone or busy art; background art is always full-res — the chain's best URL, never the 300px cover-cache thumbnail; no art = solid mass + cut initial only), "Your score / ● Rec · clip saved" in plain white with hard shadow over the corner scrim and only the protagonist score inverting against the art via difference (black stroke behind the fill) over that scrim, counters plain white on a feathered dark backing, giant title white with a dark stroke edge and YOU FINISHED a quiet thin outlined layer subordinate to it (no halo, no thick stroke -- Dan, 2026-12-28), review and actions last; no barcode, and no second "latest ending" banner below the hero — the hero is that banner). Then the quiet subtitle/stats line, then the entry grid. No insights here and no Top 4: favorites and year stats are profile identity (Dan, 2026-12-28).
+- **Diary:** layered full-bleed hero of the latest ending first (screen header inverted over the poster, YOU FINISHED outlined over the giant Anton title, accent mass right with the game's wide banner art as its background (wide banner only in the fill chain -- Steam library_hero / hero_capsule / main capsule / header, exact payload art ranked with guessed canonical files, IGDB artwork-screenshot first; the portrait card is never stretched or zoom-cropped to fill the poster: with no banner it sits contained on the solid mass, then solid mass + initial alone), edge-to-edge (never a contained card, and the background never overwrites the style: the cut outlined initial stays on top of the art as a graphic layer, inverting via difference; no accent seam line divides the hero (only the dissolve effect and the image; accent lives on buttons/meta/sidebar selection); the banner reaches left toward the title behind the text and dissolves into squares of varying row lengths (deterministic SVG masks on the art only, never a smooth gradient fade, text always in front; the seam is seamless -- layers overlap past it, mask squares run past it at full opacity and every scrim/background feathers across it, so the only transition is image -> dissolve squares, no residual line ; the dissolve squares breathe very subtly (opacity .94–1, three desynchronised row groups on 7.5–13.5s cycles, opacity-only, off under prefers-reduced-motion; solid half, score and initial never animate)); legibility floor over the art wherever text lives (darkening layer above the dissolve below the title/review, corner scrim under Log/score/counters) because inversion alone washes out on mid-tone or busy art; background art is always full-res — the chain's best URL, never the 300px cover-cache thumbnail; no art = solid mass + cut initial only), "Your score / ● Rec · clip saved" in plain white with hard shadow over the corner scrim and only the protagonist score inverting against the art via difference (black stroke behind the fill) over that scrim, counters plain white on a feathered dark backing, giant title white with a dark stroke edge and YOU FINISHED a quiet thin outlined layer subordinate to it (no halo, no thick stroke), review and actions last; no barcode, and no second "latest ending" banner below the hero — the hero is that banner). Then the quiet subtitle/stats line, then the entry grid. No insights here and no Top 4: favorites and year stats are profile identity.
 - **Profile:** identity slab (avatar square, Anton name, mono stats), Top 4 as four flat slabs, year insights (protagonist Anton numbers; endings-per-month as stacked squares -- one square per ending in its month column, peak month in accent, empty months a faint tick, no y-axis or gridlines, tiles shrink as the peak grows and become a segmented slab past a dozen; year selector + year-card PNG download live here), recent endings grid. Other players open the same surface from the feed (their Top 4, visible entries, kudos received). Top 4 syncs via `profile_favorites` (migration 005); without it the local profile works and others' profiles say so honestly.
-- **Library:** dense cover grid; sort/filter as mono word-actions and segmented control, not boxed toolbar. Counts in mono.
-- **Discover:** search as a big field (poster-scale input on a 2px rule, mono kicker above), popular grid below. Results are cover cards, same as Library.
-- **Shelf:** status masses (§3) organise the screen — Playing/Want/Finished/Abandoned sections headed by their mass treatment, section heads on 2px rules with mono counts.
+- **Library:** tool moment. Quiet 3:4 cover grid; controls in the prototype tool-bar (2px bone rule on top, faint rule below): search with a visible mono label, search and sort in the bar, segmented filter (All / Not logged / Logged / On shelf) hanging below the bar's bottom rule, right-aligned and glued to it like Months/Years/All under the Diary white rule -- compact mono tabs, dark slabs, active inverted to white with black text; sort as mono word-actions (A–Z / Z–A / Score, active in accent-bright), counts in mono. Your score rides the cover as a solid white badge at top right; only the 11 wears the accent. No badge without a diary entry.
+- **Discover:** the family's single poster moment is the featured slot, built with the Diary hero recipe exactly: top popular game full-bleed inside the content area (never over the sidebar), banner filling the right mass and dissolving into breathing squares behind the title, cut initial inverting over the art, meta mono + quiet outlined word over the protagonist title, actions last, rank (#1 top seller) where the Diary score sits, inverting over the corner scrim. The poster bleeds behind the whole page head -- Steam catalog eyebrow and search included -- the way the Diary hero englobes its header (no subtitle line under the eyebrow); the search follows the Diary text-over-image scheme over the art (bold white label with the hard safety shadow and no opaque slab, translucent field so the banner breathes through, legibility floor with a feathered top band) and its dropdown sits above everything, never clipped. The whole hero is clickable and opens that game's log flow (stretched hit button under the head and the copy, cursor + visible focus); Log as finished and + Want keep their own actions above it, and clicking the search, its label or the dropdown never opens the log. No featured game (searching, loading, empty) means no bleed: the head is plain ground. No flat accent slab with a smooth fade, no notch clip on the slot. Search carries the same visible mono label as the Library tool-bar. Community average belongs to the game page (needs an IGDB match and sign-in); a Steam popular row labels what is true instead of inventing a number. Search is Steam-style: typing opens a suggestion dropdown, only Enter updates the page, clicking a suggestion opens that game's log flow. Tool grid below; results are cover cards, same as Library.
+- **Shelf:** tool moment, same quiet 3:4 grid. Segmented status filter (All / Want / Playing / Abandoned) with mono counts, hanging below the tool-bar rule right-aligned and glued to it, active inverted white, same gesture as Library and the Diary grouping switch; status lives in the filter counts and one quiet **Move** menu per card (current section marked, Remove in the same menu) — never chip + buttons repeating it.
 - **Community:** public feed. Header: outlined kicker + solid Anton title, quiet. Feed posts per §8. This header treatment is what separates Community from Friends — not a new hue.
 - **Friends:** circle block first (members as list rows, avatars circular), then feed. Header mass: bone slab with black Anton title (inverted vs Community). Friend code as a **mono ticket**: surface-2 slab, code in large mono, small generated barcode contained in the ticket, copy as ghost word-action.
 - **Settings:** rows on rules, no cards-in-cards. Default sharing audience (Community / Friends only / Offline only) is a visible-options picker; it governs auto-posting only — manual share per entry always overrides, including Offline. Asked once, non-blocking, after the first save while signed in; until answered nothing auto-posts. Section heads: mono kicker + 2px rule. Each row: label + description left, control right. Destructive zone last, orange words.
 - **Overlay:** per §8. Poster header, giant score, save = celebration.
 - **Year card:** poster format — Night ground, outlined year above solid Anton headline, protagonist numbers (games, hours, top score), small barcode ticket generated from the year record. Built to be screenshotted/shared.
+
+## Fixed sidebar + family notch (2026-12-28)
+
+- **The sidebar is structure apart from the pages.** The shell is exactly the window height; only the content column scrolls. Brand, Capture Game, navigation and the user block never scroll away, in any view, narrow or wide, panel open or closed. Banners belong to the scrolling content. Narrow windows keep the same rule: topbar and tab row fixed, content scrolls, user block anchored at the foot.
+- **Sidebar user:** identity anchored at the foot of the fixed sidebar. Square avatar with the diagonal notch, name in body type, @username in mono meta, separation by mass (surface slab), no line stack. Signed in, it opens Profile; signed out it is a quiet door to Settings, where sign-in lives.
+- **Family notch:** Library, Discover and Shelf covers carry a diagonal cut at the top right and bottom left of the art (18px). The cut is on art and overlay only: score badge, want toggle and status chip sit outside the clip and stay whole. Hover and focus draw an intentional **X** at each cut corner: one 3px stroke closing the cut along its diagonal, one shorter 3px stroke crossing it, centred on the cut and clipped by the silhouette, symmetric in both corners, identical for hover and focus. Diary covers do not carry it yet; spreading it is a separate decision.
 
 ## 10. Anti-slop prohibitions
 
@@ -312,22 +317,22 @@ If a change introduces any of these, it is wrong regardless of how it looks in i
 ## 12. Migration note
 
 - Tokens in `src/tokens.css` (colour, type scale, radius, lines, shadow, motion). Component layer in `src/system.css`, **loaded last** so it wins over legacy sheets during migration.
-- `docs/DESIGN.md` becomes a pointer to this file. Older rules (Imperial Red, Night `#000F08` ground, one-sun soft shadow, pill/rounded treatments) are superseded, not merged.
+- Older rules (Imperial Red, Night `#000F08` ground, one-sun soft shadow, pill/rounded treatments) are superseded, not merged.
 - Migrate screen by screen, Community/Friends first (weakest visual read). A screen is done when it passes §10 and §11 without exceptions, not when it merely has accent on it.
 - New component or screen: compose from §8/§9 first. If it genuinely needs a new pattern, add it here in the same change — the system grows by amendment, not by local invention.
 
-## 13. Amendments — Windows test feedback (2026-12-26)
+## 13. Amendments
 
 - **Score scale, not a slider.** 21 square segments (0–10, half points, whole points taller), Anton number as protagonist, **11 as a separate outlined state** beyond the scale. Typing stays (0.1 precision), arrows step 0.5 (Shift 0.1), focus ring visible. Same component in log, edit and overlay (`src/score.js`). No round thumb, no pill, no gradient.
 - **Status picker geometry.** Check box owns a fixed grid column (`18px 1fr`); the label can never slide under it. Two columns in narrow panels, four when wide. Same component for status, share audience and default audience.
-- **Reactive score.** Over media only (cover art, video frame, hero), the protagonist score inverts against what is behind it via `mix-blend-mode: difference` — but inversion alone is never the legibility plan (Dan, 2026-12-28: it washes out on mid-tone/busy art). It always sits over a localized dark scrim that pulls any backdrop down first, so white+difference lands near-white, with a black stroke behind the fill for a hard edge. Small text over art (score labels, counters, meta) is plain white, bold, hard shadow, feathered dark backing where needed — never inverted. Card notch = solid white slab + black digits + hard accent shadow, readable on every cover. Never on flat surfaces (accent score there), never for body text.
+- **Reactive score.** Over media only (cover art, video frame, hero), the protagonist score inverts against what is behind it via `mix-blend-mode: difference` — but inversion alone is never the legibility plan (it washes out on mid-tone/busy art). It always sits over a localized dark scrim that pulls any backdrop down first, so white+difference lands near-white, with a black stroke behind the fill for a hard edge. Small text over art (score labels, counters, meta) is plain white, bold, hard shadow, feathered dark backing where needed — never inverted. Card notch = solid white slab + black digits + hard accent shadow, readable on every cover. Never on flat surfaces (accent score there), never for body text.
 - **Player.** One component (`src/player.js`) for detail and feed; trim preview keeps its editor controls. Square seek bar with accent progress + visible buffer + square thumb + hover time, mono word buttons (PLAY/PAUSE, MUTE, speed, LOOP, PIP, FULL), tabular clock, targets ≥32px. **Fullscreen is the container**, never the bare `<video>`: black letterbox, aspect preserved, no native controls, score and bar inside, controls/cursor fade after 2.5s idle while playing, Esc exits. Click video toggles, double-click fullscreen; keyboard only while the player is focused (click/tab) or fullscreen — Space/K, ←/→ ±5s, J/L ±10s, ↑/↓ volume, M mute, F fullscreen — and never leaks to global shortcuts. PiP button hides itself where the WebView lacks support.
 - **Screenshot endings.** An entry carries clip, screenshot, both or neither. Capture = last frame of the replay buffer (same source as clips); attach copies an image from the PC. Preview in log/edit/detail; card cover falls back to the screenshot; share uploads the still (migration `006_screenshots.sql`) under the same audience/spoiler rules, degrading to entry-only with the file named when the migration is missing.
 - **Screen tops:** Diary opens with the layered full-bleed hero (poster moment, header englobed with inverted colours). Other screens: mono eyebrow + Anton display-sm title + one useful subtitle or stats line, numbers once. Tool screens stay quiet; one poster moment per screen, maximum.
 - **Panel swapping.** One right panel at a time, swapped directly: clicking any card/entry with a panel open replaces its content (log ↔ detail) without closing first. Unsaved typing asks once before discarding; cancelling keeps the panel.
 
 
-## Shell, panel and picker responsiveness (2026-12-26)
+## Shell, panel and picker responsiveness
 
 - One shrink mechanism only: with a side panel open the shell's width and right margin animate together (220ms); no legacy padding may shrink it a second time. The shell is a container — header, tabs and grids respond to the width left beside the panel, not the window.
 - Tabs never show a horizontal scrollbar: they compress, counts drop first, invisible scroll is the last resort. Header stays one row; capture copy and tagline yield before anything stacks.
@@ -336,7 +341,7 @@ If a change introduces any of these, it is wrong regardless of how it looks in i
 - Community media rule: clips shared are the first 30 seconds, 720p, compressed to roughly 4 MB, always prepared; the full local clip never uploads. Screenshots upload as light images in the same share.
 
 
-## Avatar (Discord identity, 2026-12-26)
+## Avatar (Discord identity)
 
 Square with the cut notch, monogram slab fallback when the Discord
 CDN URL dies. Circles are allowed for avatars by the corner rule,
@@ -345,23 +350,20 @@ but square+notch is the Savepoint signature, so identity surfaces
 refreshes at sign-in/share; a stale URL degrades to the monogram,
 never to a broken-image icon.
 
-## Soft delete + media-first feed (2026-12-26)
+## Soft delete + media-first feed
 
 - **Deleting a shared post is a soft delete.** It leaves Community/Friends immediately, stays restorable for **7 days** in Profile → Recently deleted (days left in mono, Restore, Delete forever), and an Undo toast covers the first seconds. The confirm and the toast both say the local diary entry stays — server deletion never touches the diary. After 7 days the row and its clip/print objects are purged (Storage API first, row second; Edge Function `purge-deleted-entries` on a schedule, plus opportunistic purge of your own expired trash when the app opens/shares). Re-sharing a deleted entry restores the same row, never duplicates.
 - **Feed cards show the media up front** per the Feed post structure above. Friends uses the identical card; only the header mass and the audience differ.
 
 
-## Quick-log popup (2026-12-28)
+## Quick-log popup
 
-Normative reference: Dan approved Claude's prototype ("nailed")
-and chose the **medium animation weight**. The file is kept at
-`docs/prototypes/popup-quick-log-9-positions.html` and the app
-popup is identical to it in all 9 grid positions
-(left/center/right x top/middle/bottom): geometry, silhouette,
+The popup is specified here in full: all 9 grid positions
+(left/center/right x top/middle/bottom), geometry, silhouette,
 tab, diagonals, rails, sizes, spacing, type, colours, states
-and animation. Do not reinterpret or "improve" it; divergence
-only where the real app imposes a technical limit, named in
-the checklist.
+and animation, at the **medium animation weight**. Do not
+reinterpret or "improve" it; divergence only where the real
+app imposes a technical limit, named below.
 
 "Peso" is animation weight, not stroke. Medium: card in 380ms /
 out 190ms, rails in 1100ms / out 400ms, closing card delayed
@@ -370,7 +372,7 @@ in and cubic-bezier(.85,0,.3,1) out with reversed frames.
 Center fades expanding from a central point. Reduced motion:
 120ms fade only.
 
-Silhouette (prototype constants): one continuous accent contour,
+Silhouette: one continuous accent contour,
 stroke 3, rail offset 8 from the wall, 24px diagonal run, 32px
 chamfer, filled tab 160 long protruding 24 on the far edge near
 the end opposite the cut. Side-wall cards 392x536 with a 208px
@@ -392,12 +394,10 @@ accent mass with a 16px top-right cut and a quiet Full log.
 Hero takes the whole top full-bleed: real banner art (simulated
 shapes only with no art), square dissolve overlay, ghost initial
 inverting, quiet outlined YOU FINISHED, name protagonist.
-Settings position picker is the prototype 3x3 grid; legacy
+Settings position picker is the 3x3 grid; legacy
 `bottom-right` migrates to `right-bottom`.
 
-Approved deviations from the prototype (Dan, 2026-12-28, after
-validating the popup over a game — "perfeito, mas temos alguns
-ajustes"): hero banner fills the whole hero dark, fading banner
+Popup details: hero banner fills the whole hero dark, fading banner
 -> black with the wall/rail side darkest, no light flat shape
 when art exists and a dark fallback without art; OPTIONS is an
 in-flow row (hero compacts) with an explicit CLOSE, Esc/card
@@ -407,7 +407,7 @@ right end of the equaliser bar; the score is one boxed unit
 (number + bigger triangles, focus selects the number) with the
 bar in its own slab; an unidentified game shows an accent
 "CLICK TO PICK THE GAME" indicator in the hero (discreet
-"CHANGE GAME" when identified). Second round (Dan, 2026-12-28): the silhouette
+"CHANGE GAME" when identified). The silhouette
 the lines draw is filled solid mass -- wall strip, diagonal
 wedges and card backing in the card surface tone, tab and
 contour in accent on top -- so no desktop leaks inside the
@@ -415,8 +415,7 @@ lines, while the stage outside the silhouette stays fully
 transparent and click-outside still closes. Pending endings on
 the Diary collapse into one counted slab (big Anton number +
 PENDING ENDINGS) that opens the finish/discard queue on click;
-never stacked rows over the grid. Third round (Dan,
-2026-12-28): PREVIEW expands the card horizontally and the clip
+never stacked rows over the grid. PREVIEW expands the card horizontally and the clip
 plays in a 16:9 pane beside the form (side walls +600px toward
 the room, wide cards +500px symmetric; 380ms out / 190ms back,
 silhouette redrawn from the real rect each frame); TRIM opens
@@ -427,4 +426,31 @@ strip between the wall and the rail line is solid black in the
 popup tone the whole length of the wall, mirroring by position;
 transparency lives only outside the lines, and click-outside
 still closes (the strip is decoration, never clickable).
-Everything else stays identical to the prototype.
+
+
+## Behaviour rules (not visual, still binding)
+
+- **Show / on demand / never:** cover, name, score and date show;
+  review, clip, edit and delete are on demand (detail, hover);
+  store ids, internal status and repeated titles never show.
+- **States:** every list has loading, empty (says what to do next),
+  error (says what happened, offers retry) and filled. Disabled
+  keeps its place at 45% opacity. Colour is never the sole carrier
+  of meaning: recording, status and errors always have words.
+- **Score:** 0–10 with one decimal, then 11. Nothing between 10
+  and 11; 10 and 11 have no decimal. One score breakout moment
+  per screen.
+- **Voice:** short, direct. A button says what it does and the
+  confirmation uses the same verb. Metadata may shout in mono
+  uppercase; sentences don't.
+- **Keyboard:** everything works without a mouse, visible focus
+  ring. Ctrl/Cmd+K palette (arrows + Enter), N new log, / search,
+  1–7 views, arrows between covers, Esc closes the top layer and
+  returns focus, ? lists shortcuts. The right panel keeps focus
+  inside, gives it back on close, and never blocks or dims the
+  page beside it. Overlay: hotkey again moves focus to it, Enter
+  saves from the score, Ctrl+Enter from anywhere, Esc dismisses.
+- **Perceived speed:** press feedback immediate, optimistic
+  wishlist/settings with rollback, save closes the panel and
+  processes the clip in background. Density with hierarchy, empty
+  states that teach, feedback without modal interruption.

@@ -1,4 +1,4 @@
-/* Identity: component rules. See docs/DESIGN.md */
+/* Identity: component rules. See docs/DESIGN-SYSTEM.md */
 body { background: var(--night); letter-spacing: -.006em; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, .toast-game, .hero h3 { font-family: var(--font-display); font-weight: 400; letter-spacing: .01em; }
 .brand h1, .toast-brand { font-family: var(--font-display); font-weight: 400; letter-spacing: .02em; }

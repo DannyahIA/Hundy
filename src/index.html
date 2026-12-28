@@ -141,11 +141,30 @@
               Installed Steam games detected on this PC.
             </p>
           </div>
-          <label class="search-field">
-            <span class="sr-only">Search installed games</span>
-            <input id="librarySearch" type="search" placeholder="Search installed games…"
+        </div>
+        <div class="family-controls family-tool-bar">
+          <label class="search-field family-search">
+            <span class="family-search-label">Search your library</span>
+            <input id="librarySearch" type="search" placeholder="Game title…"
                    autocomplete="off">
           </label>
+          <div class="family-sort" id="librarySort" role="group" aria-label="Sort library">
+            <span class="family-sort-label">Sort</span>
+            <button class="word-action is-active" type="button" data-library-sort="name" aria-pressed="true">A–Z</button>
+            <button class="word-action" type="button" data-library-sort="name-desc" aria-pressed="false">Z–A</button>
+            <button class="word-action" type="button" data-library-sort="score" aria-pressed="false">Score</button>
+          </div>
+        </div>
+        <!-- Filters hang below the tool-bar rule, right-aligned
+             and glued to it, like Months/Years/All under the
+             Diary white rule (Dan, 2026-12-28). -->
+        <div class="family-filter-hang">
+          <div id="libraryFilters" class="segmented" role="group" aria-label="Filter library">
+            <button class="segmented-btn is-active" type="button" data-library-filter="all" aria-pressed="true">All</button>
+            <button class="segmented-btn" type="button" data-library-filter="not-logged" aria-pressed="false">Not logged</button>
+            <button class="segmented-btn" type="button" data-library-filter="in-diary" aria-pressed="false">Logged</button>
+            <button class="segmented-btn" type="button" data-library-filter="on-shelf" aria-pressed="false">On shelf</button>
+          </div>
         </div>
 
         <div id="libraryLoading" class="loading-state" role="status">
@@ -166,21 +185,30 @@
         </div>
       </section>
       <section id="discoverView" aria-labelledby="discoverHeading" hidden>
-        <div class="section-head">
-          <div>
-            <p class="eyebrow">Steam catalog</p>
-            <h2 id="discoverHeading" class="sr-only">Discover</h2>
-            <p id="discoverSubtitle" class="section-subtitle">
-              Popular now on Steam — click a cover to log it, or search
-              for any game.
-            </p>
+        <!-- One poster (Dan, 2026-12-28): the featured hero bleeds
+             behind the whole page head -- Steam catalog eyebrow and
+             search included -- like the Diary hero englobes its
+             header. app.js puts the art mass and the stretched hit
+             button in here, under the head; the search stays above
+             both, and clicking it never opens the log. -->
+        <div id="discoverPoster" class="discover-poster">
+          <div class="section-head discover-head">
+            <div>
+              <p class="eyebrow">Steam catalog</p>
+              <h2 id="discoverHeading" class="sr-only">Discover</h2>
+            </div>
+            <div class="search-field discover-search family-search">
+              <label class="family-search-label" for="discoverSearch">Search a game</label>
+              <input id="discoverSearch" type="search"
+                     placeholder="Game title…"
+                     autocomplete="off" spellcheck="false"
+                     role="combobox" aria-expanded="false"
+                     aria-controls="discoverSuggest" aria-autocomplete="list">
+              <div id="discoverSuggest" class="discover-suggest"
+                   role="listbox" aria-label="Search suggestions" hidden></div>
+            </div>
           </div>
-          <label class="search-field discover-search">
-            <span class="sr-only">Search the Steam catalog</span>
-            <input id="discoverSearch" type="search"
-                   placeholder="Search games on Steam…"
-                   autocomplete="off" spellcheck="false">
-          </label>
+          <div id="discoverFeatured" class="discover-featured" hidden></div>
         </div>
 
         <div id="discoverHint" class="empty-state">
@@ -223,11 +251,16 @@
           </div>
         </div>
 
+        <div class="family-controls family-tool-bar family-tool-bar-rule" aria-hidden="true"></div>
+        <!-- Filters hang below the rule, right-aligned and glued
+             to it, like the Diary grouping switch. -->
+        <div class="family-filter-hang">
         <div id="shelfFilters" class="segmented" role="tablist" aria-label="Shelf status">
-          <button class="segmented-btn is-active" type="button" data-shelf="all" role="tab" aria-selected="true">All</button>
-          <button class="segmented-btn" type="button" data-shelf="want" role="tab" aria-selected="false">Want</button>
-          <button class="segmented-btn" type="button" data-shelf="playing" role="tab" aria-selected="false">Playing</button>
-          <button class="segmented-btn" type="button" data-shelf="abandoned" role="tab" aria-selected="false">Abandoned</button>
+          <button class="segmented-btn is-active" type="button" data-shelf="all" role="tab" aria-selected="true">All <span class="shelf-count" data-shelf-count="all"></span></button>
+          <button class="segmented-btn" type="button" data-shelf="want" role="tab" aria-selected="false">Want <span class="shelf-count" data-shelf-count="want"></span></button>
+          <button class="segmented-btn" type="button" data-shelf="playing" role="tab" aria-selected="false">Playing <span class="shelf-count" data-shelf-count="playing"></span></button>
+          <button class="segmented-btn" type="button" data-shelf="abandoned" role="tab" aria-selected="false">Abandoned <span class="shelf-count" data-shelf-count="abandoned"></span></button>
+        </div>
         </div>
 
         <div id="wishlistLoading" class="loading-state" role="status" hidden>
@@ -608,6 +641,15 @@
         Local-first: your diary and clips stay on this PC.
       </span>
     </footer>
+
+    <button id="sidebarUser" class="sidebar-user" type="button"
+            aria-label="Open your profile">
+      <span id="sidebarUserAvatar" class="sidebar-user-avatar" aria-hidden="true">P</span>
+      <span class="sidebar-user-copy">
+        <strong id="sidebarUserName">Player</strong>
+        <span id="sidebarUserMeta">Not signed in</span>
+      </span>
+    </button>
   </div>
 
   <!-- Entry detail: right-hand side panel, page stays navigable -->

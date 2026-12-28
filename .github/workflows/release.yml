@@ -4,6 +4,11 @@ on:
     tags: ['v*']
 permissions:
   contents: write
+env:
+  # Incremental artifacts are useless in a one-shot CI build and
+  # rust-cache deletes them before saving anyway; don't produce
+  # them. (rust-cache also exports this, belt and suspenders.)
+  CARGO_INCREMENTAL: '0'
 jobs:
   windows:
     runs-on: windows-latest
@@ -15,7 +20,7 @@ jobs:
       # reading the diff, instead of inheriting whatever a moving
       # ref points at on release day. Resolved 2026-12-27; these
       # are the same releases the old @v4/@stable/@v0 refs named,
-      # not major upgrades.
+      # not major upgrades. Cache actions resolved 2026-12-28.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # dtolnay/rust-toolchain has no version tags: @stable is a
       # branch whose only job is defaulting the toolchain input,
@@ -26,6 +31,34 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
+      # Dependency cache: ~/.cargo registry/git + target/ with
+      # dependency artifacts only (workspace crates are cleaned
+      # out before save, along with anything that is not a
+      # dependency, so bundle output and signatures never enter
+      # the cache; the signing key only exists in the tauri step
+      # env below, after restore).
+      #
+      # Cache scoping is the catch: a cache saved by a tag run is
+      # only visible to that same tag, never to the next release.
+      # The cache this step restores is seeded on main by
+      # cache-warm.yml (same shared-key), because default-branch
+      # caches are the ones tag runs can read. Without that seed
+      # this step would restore nothing on every release.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release-windows
+          cache-bin: false
+      # Bundled ffmpeg, keyed by the SHA-256 pinned in
+      # scripts/fetch-ffmpeg.ps1: on a hit the folder is already
+      # there and the script exits immediately; on a miss it
+      # downloads, checksum-verifies and extracts as before, and
+      # the verified folder is what gets cached. Same tag-scope
+      # rule as above: the entry that matters is seeded on main
+      # by cache-warm.yml with the identical key.
+      - uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: src-tauri/binaries/ffmpeg
+          key: ffmpeg-win64-ee25bbe9f737686b2184ff119cada3f3db3371e73d9a5839c63feaee84537d4e
       - run: ./scripts/fetch-ffmpeg.ps1
         shell: pwsh
       - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
