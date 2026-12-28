@@ -1,4 +1,4 @@
-/* Feature round: Top 4, insights/year card,
+/* Feature round: Top 10, insights/year card,
    list filters, shelf statuses, kudos. Tokens only; one-sun shadows. */
 
 .feature-head {
@@ -8,7 +8,7 @@
 .feature-head h3 { font-size: var(--text-lg); font-weight: 700; letter-spacing: -0.02em; }
 .feature-head p { color: var(--muted); font-size: var(--text-sm); }
 
-/* Top 4 favorites: identity in four covers */
+/* Top 10 favorites: identity in pinned covers */
 .top-four-grid {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3); max-width: 640px;

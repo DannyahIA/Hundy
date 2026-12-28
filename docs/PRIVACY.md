@@ -72,7 +72,7 @@ pessoa, se você não quer essa mescla.
 | Conta e comunidade | ID, nome de usuário e avatar do Discord (escopo `identify`, sem e-mail), código de amigo | Login, perfil, amizades | Execução de contrato (art. 7º, V) |
 | Sincronização privada da conta | Metadados do diário e da shelf descritos acima (sem arquivos nem caminhos de clipe/print) | Seu diário/shelf acompanharem sua conta entre dispositivos | Execução de contrato (art. 7º, V): é o serviço que o login ativa |
 | Entradas compartilhadas | Jogo, nota, review, spoiler, visibilidade, plataforma, capa, link externo, clipe preparado (30s) e/ou print que você compartilhou | Feed de amigos/comunidade que você escolheu | Consentimento (art. 7º, I), revogável apagando a entrada/conta |
-| Favoritos (Top 4), kudos, amizades, bloqueios e denúncias | Jogo/nota dos favoritos, quem deu kudo, relações de amizade, bloqueios, denúncias enviadas | Perfil inspecionável, interação social e segurança | Execução de contrato / consentimento ao usar o recurso; legítimo interesse (art. 7º, IX) para bloqueios/denúncias |
+| Favoritos (Top 10), kudos, amizades, bloqueios e denúncias | Jogo/nota dos favoritos, quem deu kudo, relações de amizade, bloqueios, denúncias enviadas | Perfil inspecionável, interação social e segurança | Execução de contrato / consentimento ao usar o recurso; legítimo interesse (art. 7º, IX) para bloqueios/denúncias |
 | Bot do Discord (opcional) | Servidor/canal vinculados (IDs e nomes), código de vínculo de uso único (15 min), e o conteúdo da entrada compartilhada que o bot posta | Anunciar seus compartilhamentos no canal que você vinculou | Consentimento (art. 7º, I), revogável desvinculando o canal ou desligando o anúncio |
 | Página do jogo (agregados) | Notas/reviews de posts **públicos** e marcações públicas want/playing que você fez pelo botão da página | Média, distribuição e contagens da comunidade por jogo | Consentimento (art. 7º, I) ao postar publicamente / ao marcar |
 | Catálogo IGDB (opcional) | Termos de busca que você digita; suas credenciais Twitch/IGDB ficam só neste PC | Encontrar qualquer jogo, de qualquer plataforma | Execução do que você pediu ao buscar, com suas próprias credenciais |
@@ -236,7 +236,7 @@ the window regains focus, and every 5 minutes:
 - **Uploaded** (and downloaded, merged with what is already on
   the PC, most recent change wins): your private diary metadata —
   game, game IDs (Steam/IGDB), cover URL, rating, full review,
-  finished date, replay flag, favorite, hours played, lists,
+  finished date, replay flag, favorite and its Top 10 rank, hours played, lists,
   hand-marked platform and any external media link you pasted —
   and your shelf metadata (game, IDs, cover, want/playing/
   abandoned status, platform, dates).
@@ -280,7 +280,7 @@ your diary/shelf follow your account across devices: contract
 performance — it is the service signing in activates. Entries you
 share (game, rating, review, spoiler flag, visibility, platform,
 cover, external link, prepared 30 s clip and/or screenshot):
-consent, revocable by deleting the entry or account. Top 4
+consent, revocable by deleting the entry or account. Top 10
 favorites, kudos, friendships, blocks and reports: contract/
 consent when using the feature, legitimate interest for blocks/
 reports. Optional Discord bot (linked guild/channel ids and

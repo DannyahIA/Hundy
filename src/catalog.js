@@ -237,7 +237,7 @@
     return wrap;
   }
   function monogram(game) {
-    const span = el('span', (game.name || '?').trim().charAt(0).toUpperCase() || '?', 'cover-monogram');
+    const span = el('span', ((game.name || '').match(/\p{L}/u)?.[0] || '?').toUpperCase(), 'cover-monogram');
     return span;
   }
 

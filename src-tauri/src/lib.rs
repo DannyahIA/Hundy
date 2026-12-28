@@ -942,6 +942,7 @@ fn add_entry(app: tauri::AppHandle, state: State<'_, AppState>, entry: NewEntry)
         status_message: None,
         replay: entry.replay,
         favorite: false,
+        favorite_position: None,
         hours_played: entry.hours_played,
         lists: entry.lists.clone(),
         updated_at: String::new(),
@@ -1389,8 +1390,8 @@ fn remove_from_wishlist(
     Ok(removed)
 }
 
-/// Pin/unpin a diary entry in the Top 4 favorites. The core
-/// refuses a fifth pin; the UI surfaces that message.
+/// Pin/unpin a diary entry in the Top 10 favorites. The core
+/// refuses an eleventh pin; the UI surfaces that message.
 #[tauri::command]
 fn set_favorite(
     app: tauri::AppHandle,
@@ -1403,6 +1404,23 @@ fn set_favorite(
         diary
             .set_favorite(&id, favorite)?
             .ok_or_else(|| "diary entry not found".to_string())?
+    };
+    let _ = app.emit("savepoint://diary-changed", ());
+    Ok(saved)
+}
+
+/// Reorder the Top 10 shelf. Contract:
+/// `invoke('reorder_favorites', { ids })` with every pinned
+/// entry id exactly once, in the new order.
+#[tauri::command]
+fn reorder_favorites(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    ids: Vec<String>,
+) -> Result<Vec<DiaryEntry>, String> {
+    let saved = {
+        let mut diary = state.diary.lock().map_err(|_| "diary lock poisoned")?;
+        diary.reorder_favorites(&ids)?
     };
     let _ = app.emit("savepoint://diary-changed", ());
     Ok(saved)
@@ -2101,6 +2119,7 @@ fn save_entry_background(
         status_message: None,
         replay: job.entry.replay,
         favorite: false,
+        favorite_position: None,
         hours_played: job.entry.hours_played,
         lists: job.entry.lists.clone(),
         updated_at: String::new(),
@@ -3318,6 +3337,7 @@ pub fn run() {
             add_to_wishlist,
             remove_from_wishlist,
             set_favorite,
+            reorder_favorites,
             set_wishlist_status,
             start_capture,
             stop_capture,

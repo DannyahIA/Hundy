@@ -1,5 +1,5 @@
 -- Run once, after 004_kudos.sql. Inspectable profiles (Dan, 2026-12-26):
--- the Top 4 favorites move from the Diary to a profile other people
+-- the Top 10 favorites move from the Diary to a profile other people
 -- can open from the feed, so they sync here. Cover/rating are
 -- denormalized on purpose: a favorite can point at a diary entry
 -- that was never shared, and the profile must still render.
@@ -16,7 +16,7 @@ grant update (username, avatar_url) on public.profiles to authenticated;
 create table public.profile_favorites (
   owner uuid not null default auth.uid() references public.profiles on delete cascade,
   entry_id text not null check (char_length(entry_id) <= 64),
-  position int not null check (position between 0 and 3),
+  position int not null check (position between 0 and 9),
   game_name text not null check (char_length(game_name) <= 200),
   appid bigint,
   cover_url text check (cover_url is null or char_length(cover_url) <= 1024),

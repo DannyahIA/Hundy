@@ -56,7 +56,7 @@ by design, `service_role` never ships in the app):
 | `friendships` | requester, addressee, status | The two people involved |
 | `kudos` | entry owner/id, giver, timestamp | Whoever can see the entry |
 | `profile_favorites` | owner, entry id, position, game name, appid, cover URL, rating | Self, friends, public posters' profiles |
-| `diary_entries` / `shelf_items` (sync, 011+012) | Diary/shelf metadata incl. hand-marked platform and external clip link; never clip files/paths | Owner only |
+| `diary_entries` / `shelf_items` (sync, 011+012) | Diary/shelf metadata incl. hand-marked platform, external clip link and Top 10 rank (`favorite_position`, 016); never clip files/paths | Owner only |
 | `entries` extra fields (012) | platform, external_media_url/kind (YouTube/Streamable/Vimeo link the user pasted) | Same visibility as the shared entry; embed loads from the provider |
 | `discord_links` / `discord_link_codes` (012) | Linked guild/channel ids+names; one-use 15-min link codes | Owner only; bot token is a server secret, never in the app. Only explicitly shared endings are announced (docs/DISCORD-BOT.md) |
 | `entries.igdb_id` / `cover_url` (013) | Catalog game id + allowlisted cover URL on shared posts | Same visibility as the shared entry; feeds the game page aggregates (public posts only) |

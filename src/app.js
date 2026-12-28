@@ -174,7 +174,11 @@
     accentOptions: $('accentOptions'),
     profileView: $('profileView'),
     profileHead: $('profileHead'),
+    profileStats: $('profileStats'),
+    profileYearEmpty: $('profileYearEmpty'),
     profileRecent: $('profileRecent'),
+    profileDiaryGrid: $('profileDiaryGrid'),
+    profileDiaryEmpty: $('profileDiaryEmpty'),
     profileEmpty: $('profileEmpty'),
     shareAudienceInputs: Array.from(
       document.querySelectorAll('input[name="shareAudience"]')
@@ -218,6 +222,7 @@
       } catch { return 'all'; }
     })(),
     insightsYear: null,
+    profileTab: 'overview',
     loadingEntries: false,
     loadingGames: false,
     capture: { running: false, message: '' },
@@ -789,7 +794,7 @@
     fallback.setAttribute('aria-hidden', 'true');
     const monogram = document.createElement('span');
     monogram.className = 'cover-monogram';
-    const initial = label.match(/[A-Za-z0-9]/);
+    const initial = label.match(/\p{L}/u);
     monogram.textContent = initial ? initial[0].toUpperCase() : '?';
     const fallbackTitle = document.createElement('span');
     fallbackTitle.className = 'cover-fallback-title';
@@ -896,7 +901,7 @@
     return (Number.isInteger(h) ? String(h) : h.toFixed(1)) + 'h';
   }
 
-  function createEntryCard(entry) {
+  function createEntryCard(entry, options) {
     const name = entry.game_name || 'Untitled game';
     const status = entryStatus(entry);
     const card = document.createElement('button');
@@ -933,10 +938,13 @@
       wrap.appendChild(chip);
     }
 
-    if (entry.favorite) {
+    if (entry.favorite && !(options && options.hideFavoriteChip)) {
       const chip = document.createElement('span');
       chip.className = 'favorite-chip';
-      chip.textContent = 'Top 4';
+      const rank = favoriteEntries().findIndex((e) => e.id === entry.id);
+      chip.textContent = rank >= 0 ? '#' + (rank + 1) : 'Top 10';
+      chip.setAttribute('aria-label', rank >= 0
+        ? 'Top 10 position ' + (rank + 1) : 'Pinned to Top 10');
       wrap.appendChild(chip);
     }
     if (entry.replay) {
@@ -1008,7 +1016,8 @@
     });
     const ratings = entries.map((e) => clampRating(e.rating)).filter((r) => r !== null);
     const months = Array(12).fill(0);
-    entries.forEach((e) => { months[parseDate(e.finished_at).getMonth()] += 1; });
+    const monthEntries = Array.from({ length: 12 }, () => []);
+    entries.forEach((e) => { const m = parseDate(e.finished_at).getMonth(); months[m] += 1; monthEntries[m].push(e); });
     const busiest = months.indexOf(Math.max(...months));
     const distribution = Array(12).fill(0); // buckets 0..10 + 11
     ratings.forEach((r) => { distribution[r >= 11 ? 11 : Math.floor(r)] += 1; });
@@ -1026,6 +1035,7 @@
       busiestCount: entries.length ? months[busiest] : 0,
       distribution,
       months,
+      monthEntries,
       top,
     };
   }
@@ -1050,119 +1060,66 @@
     const st = yearStats(state.insightsYear);
     els.profileInsights.hidden = false;
     els.insightsBody.textContent = '';
+    const title = $('insightsTitle');
+    if (title) title.textContent = st.year + ' in endings';
 
-    const grid = document.createElement('div');
-    grid.className = 'insights-grid';
-    const stat = (value, label) => {
-      const box = document.createElement('div');
-      box.className = 'insight-stat';
-      const b = document.createElement('b'); b.textContent = value;
-      const span = document.createElement('span'); span.textContent = label;
-      box.append(b, span); grid.appendChild(box);
-    };
-    stat(String(st.count), st.count === 1 ? 'game finished' : 'games finished');
-    stat(st.average === null ? '—' : st.average.toFixed(1), 'average score');
-    stat(String(st.clips), st.clips === 1 ? 'ending clip kept' : 'ending clips kept');
-    stat(String(st.replays), st.replays === 1 ? 'replay' : 'replays');
-    if (st.hoursKnown) {
-      stat(formatHours(Math.round(st.hours * 10) / 10),
-        'hours logged (' + st.hoursKnown + ' of ' + st.count + ' entries)');
-    }
-    if (st.busiestMonth !== null) {
-      stat(MONTHS[st.busiestMonth],
-        'busiest month · ' + st.busiestCount + (st.busiestCount === 1 ? ' ending' : ' endings'));
-    }
-    els.insightsBody.appendChild(grid);
-
-    /* Endings per month as stacked squares (Dan, 2026-12-28:
-       prototype something better, and it lives on Profile now,
-       not Diary). One square per ending, stacked in its month
-       column -- the same square language as the hero dissolve,
-       honest with few data (his year: 4 endings, months of 1,
-       where the old thin line was mostly empty axis) and still
-       readable with many: tiles shrink as the peak grows, and
-       past a dozen the column becomes a segmented slab. Peak
-       month in accent, other months bone, empty months a faint
-       baseline tick. No y-axis, no gridlines: the count sits
-       on top of each column that has one. */
+    /* Endings per month as stacked squares, faithful to the
+       approved prototype: one square per finished game, bone
+       for a finish, accent for a 9-or-better, surface tick for
+       an empty month. Legend under the columns, count and
+       average at the right. No y-axis, no gridlines. */
     const months = st.months;
     const peak = Math.max(...months, 0);
     const chart = document.createElement('div');
     chart.className = 'insight-chart';
     chart.setAttribute('role', 'img');
-    chart.setAttribute('aria-label', 'Endings per month in ' + st.year + ': ' +
-      months.map((n, i) => MONTHS[i] + ' ' + n).join(', '));
-    const chartHead = document.createElement('div');
-    chartHead.className = 'chart-head';
-    const chartTitle = document.createElement('p');
-    chartTitle.className = 'chart-title';
-    chartTitle.textContent = 'Endings per month';
-    const chartPeak = document.createElement('p');
-    chartPeak.className = 'chart-peak';
-    chartPeak.textContent = peak
-      ? 'Peak · ' + MONTHS[st.busiestMonth] + ' · ' + peak
-      : 'No endings this year';
-    chartHead.append(chartTitle, chartPeak);
-    chart.appendChild(chartHead);
-
+    chart.setAttribute('aria-label', st.count + ' endings in ' + st.year +
+      (peak ? ', peak of ' + peak + ' in ' + MONTHS[st.busiestMonth] : ''));
     const cols = document.createElement('div');
     cols.className = 'chart-cols';
-    /* Tile height by peak: few endings get poster squares,
-       many get smaller tiles, a huge month gets a slab whose
-       height is proportional (segmented by CSS). */
-    const tile = peak <= 4 ? 32 : peak <= 8 ? 24 : peak <= 14 ? 16 : 0;
     months.forEach((n, i) => {
       const col = document.createElement('div');
-      col.className = 'chart-col' + (n === peak && n > 0 ? ' is-peak' : '') +
-        (n === 0 ? ' is-empty' : '');
-      const value = document.createElement('span');
-      value.className = 'chart-value';
-      value.textContent = n ? String(n) : '';
+      col.className = 'chart-col' + (n === 0 ? ' is-empty' : '');
       const stack = document.createElement('div');
       stack.className = 'chart-stack';
-      if (n && tile) {
-        for (let k = 0; k < n; k += 1) {
-          const sq = document.createElement('span');
-          sq.className = 'chart-square';
-          sq.style.height = tile + 'px';
-          stack.appendChild(sq);
-        }
-      } else if (n) {
-        const slab = document.createElement('span');
-        slab.className = 'chart-slab';
-        slab.style.height = Math.max(16, Math.round((n / peak) * 192)) + 'px';
-        stack.appendChild(slab);
+      if (n) {
+        [...st.monthEntries[i]]
+          .sort((a, b) => Number(a.rating || 0) - Number(b.rating || 0))
+          .forEach((e) => {
+            const sq = document.createElement('span');
+            sq.className = 'chart-square' +
+              (Number(e.rating) >= 9 ? ' is-nine' : '');
+            stack.appendChild(sq);
+          });
       } else {
         const tick = document.createElement('span');
-        tick.className = 'chart-tick';
+        tick.className = 'chart-square is-empty';
         stack.appendChild(tick);
       }
       const label = document.createElement('span');
       label.className = 'chart-month';
-      label.textContent = MONTHS[i];
-      col.append(value, stack, label);
+      label.textContent = MONTHS[i].slice(0, 3);
+      col.append(stack, label);
       cols.appendChild(col);
     });
     chart.appendChild(cols);
-
-    const dist = st.distribution
-      .map((n, b) => n ? (b === 11 ? '11' : b + 's') + ' ×' + n : '')
-      .filter(Boolean).join(' · ');
-    if (dist) {
-      const distEl = document.createElement('p');
-      distEl.className = 'chart-distribution';
-      distEl.textContent = 'Scores: ' + dist;
-      chart.appendChild(distEl);
-    }
+    const legend = document.createElement('div');
+    legend.className = 'chart-legend';
+    const legendItem = (cls, text) => {
+      const item = document.createElement('span');
+      const sw = document.createElement('span');
+      sw.className = 'chart-swatch ' + cls;
+      item.append(sw, document.createTextNode(text));
+      return item;
+    };
+    const legendMeta = document.createElement('span');
+    legendMeta.className = 'chart-legend-meta';
+    legendMeta.textContent = st.count + (st.count === 1 ? ' ending' : ' endings') +
+      ' · average ' + (st.average === null ? '—' : st.average.toFixed(1));
+    legend.append(legendItem('', 'Finished'),
+      legendItem('is-nine', 'Score 9 or more'), legendMeta);
+    chart.appendChild(legend);
     els.insightsBody.appendChild(chart);
-
-    if (st.top) {
-      const note = document.createElement('p');
-      note.className = 'insights-note';
-      note.textContent = 'Highest rated: ' + (st.top.game_name || 'Untitled game') +
-        ' · ' + formatRating(st.top.rating) + '/10';
-      els.insightsBody.appendChild(note);
-    }
   }
 
   /* Shareable year card (Wrapped-style): drawn on a local canvas,
@@ -1244,10 +1201,78 @@
     }, 'image/png');
   }
 
-  /* Profile (Dan, 2026-12-26): Top 4 lives here, inspectable by
-     others from the feed — not as a strip inside the Diary. */
+  /* Profile (Dan, 2026-12-26; bleed hero 2026-12-28): Top 10
+     lives here, inspectable by others from the feed -- not as a
+     strip inside the Diary. The hero is the shared Diary/
+     Discover recipe: the #1 favorite's (or latest ending's)
+     wide banner dissolves into breathing squares behind the
+     player's name, cut initial inverting over the art, avatar
+     with the Shelf summary beside it, average where the Diary
+     score sits, counters above the white rule, tabs hanging
+     below it. Favorites capacity is 10 (Dan, 2026-12-28):
+     five slots show while there are five or fewer, expanding
+     to ten slots once a sixth is pinned. */
+  /* Pinned favorites in rank order (Dan, 2026-12-28): the user
+     reorganizes the Top 10 and every card shows its position,
+     never a repeated generic badge. Rank persists in the core
+     (favorite_position) and syncs via profile_favorites.position
+     plus the private diary sync (migration 016). */
+  function favoriteEntries() {
+    return state.entries.filter((e) => e.favorite)
+      .sort((a, b) =>
+        (a.favorite_position ?? Number.MAX_SAFE_INTEGER) -
+        (b.favorite_position ?? Number.MAX_SAFE_INTEGER))
+      .slice(0, 10);
+  }
+
+  function announceFavorites() {
+    document.dispatchEvent(new CustomEvent('savepoint:favorites-changed', {
+      detail: favoriteEntries(),
+    }));
+  }
+
+  async function reorderFavorites(ids) {
+    const previous = favoriteEntries();
+    const byId = new Map(state.entries.map((e) => [e.id, e]));
+    ids.forEach((id, rank) => {
+      const entry = byId.get(id);
+      if (entry) entry.favorite_position = rank;
+    });
+    renderTopFour();
+    renderProfileHangMeta();
+    try {
+      if (isTauri) {
+        const saved = await invoke('reorder_favorites', { ids });
+        if (Array.isArray(saved)) {
+          saved.forEach((row) => {
+            const entry = byId.get(row.id);
+            if (entry) Object.assign(entry, row);
+          });
+        }
+      }
+      announceFavorites();
+      renderTopFour();
+    } catch (err) {
+      previous.forEach((entry, rank) => { entry.favorite_position = rank; });
+      renderTopFour();
+      showToast('Could not save the new Top 10 order.', 'warning');
+      console.error('[savepoint] reorder favorites', err);
+    }
+  }
+
+  function renderProfileHangMeta() {
+    const meta = $('profileHangMeta');
+    if (!meta) return;
+    let session = null;
+    try { session = JSON.parse(localStorage.getItem('savepoint.session')); } catch { /* offline */ }
+    const pinned = favoriteEntries().length;
+    meta.textContent = (session?.username ? '@' + session.username + ' · ' : '') +
+      'Top 10 · ' + pinned + ' pinned';
+  }
+
   function renderProfile() {
     if (!els.profileHead) return;
+    if (state.profileTab === 'shelf') state.profileTab = 'overview';
     let session = null;
     try { session = JSON.parse(localStorage.getItem('savepoint.session')); } catch { /* offline */ }
     const count = state.entries.length;
@@ -1255,47 +1280,463 @@
     const average = rated.length
       ? (rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(1) : '—';
     const clips = state.entries.filter((e) => e.clip_path).length;
-    els.profileHead.textContent = '';
+    const name = session?.name || 'Player';
+    const username = session?.username || null;
+    const initial = (name.match(/\p{L}/u)?.[0] || 'P').toUpperCase();
+    const shelfCount = state.wishlist.length;
+    const playing = state.wishlist.filter((x) => x.shelf_status === 'playing').length;
+
+    /* Bleed hero, same shared recipe as Diary/Discover (Dan,
+       2026-12-28): banner from the #1 favorite, or the latest
+       ending when nothing is pinned, dissolving into breathing
+       squares behind the name; cut initial (first letter --
+       ".dannyah" ghosts a D) inverting over the art; average
+       where the Diary score sits. buildHeroMass owns the art
+       chains, so portrait-only art stays contained on the mass
+       and no art falls back to solid accent + initial. The
+       player, not the game, is the protagonist: avatar and
+       Shelf summary ride the head strip, name and counters
+       own the body. */
+    const host = els.profileHead;
+    host.textContent = '';
+    host.className = 'profile-hero profile-bleed-hero';
+    const heroEntry = favoriteEntries()[0] || state.entries[0] || null;
+    const mass = heroEntry
+      ? buildHeroMass(name, heroArtChain(heroEntry), heroPortraitChain(heroEntry))
+      : buildHeroMass(name, [], []);
+
+    const head = document.createElement('div');
+    head.className = 'hero-head profile-hero-head';
+    const headCopy = document.createElement('div');
+    headCopy.className = 'profile-head-copy';
+    const kicker = document.createElement('p');
+    kicker.className = 'hero-eyebrow';
+    kicker.textContent = session ? 'Profile · public identity' : 'Profile · this PC';
+    const subtitle = document.createElement('p');
+    subtitle.className = 'hero-subtitle';
+    subtitle.textContent = 'Every ending, kept.';
+    headCopy.append(kicker, subtitle);
+
+    /* Shelf lives in the hero beside the avatar (Dan,
+       2026-12-28), replacing the Shelf tab: summary counts as
+       one quiet button into the full Shelf screen. */
+    const identity = document.createElement('div');
+    identity.className = 'profile-identity-cluster';
+    const want = state.wishlist.filter((x) =>
+      !['playing', 'abandoned'].includes(x.shelf_status)).length;
+    const abandoned = state.wishlist.filter((x) =>
+      x.shelf_status === 'abandoned').length;
+    const shelfBtn = document.createElement('button');
+    shelfBtn.type = 'button';
+    shelfBtn.className = 'profile-shelf-hero';
+    shelfBtn.setAttribute('aria-label',
+      'Open your Shelf: ' + shelfCount + ' games, ' + playing +
+      ' playing, ' + want + ' want, ' + abandoned + ' abandoned');
+    const shelfWord = document.createElement('span');
+    shelfWord.className = 'profile-shelf-word';
+    shelfWord.textContent = 'Shelf';
+    const shelfTotal = document.createElement('span');
+    shelfTotal.className = 'profile-shelf-total';
+    shelfTotal.textContent = String(shelfCount);
+    const shelfMeta = document.createElement('span');
+    shelfMeta.className = 'profile-shelf-meta';
+    shelfMeta.textContent = playing + ' playing · ' + want + ' want · ' +
+      abandoned + ' abandoned';
+    shelfBtn.append(shelfWord, shelfTotal, shelfMeta);
+    shelfBtn.addEventListener('click', () => switchView('wishlist'));
+    const avatarWrap = document.createElement('span');
+    avatarWrap.className = 'ph-avatar profile-hero-avatar';
+    avatarWrap.textContent = initial;
     const avatarUrl = session?.avatar
-      ? okRemoteImage(session.avatar, ['cdn.discordapp.com']) : null;
+      ? okRemoteImage(session.avatar, ['cdn.discordapp.com', 'media.discordapp.net']) : null;
     if (avatarUrl) {
       const img = document.createElement('img');
-      img.className = 'profile-avatar'; img.src = avatarUrl; img.alt = '';
-      img.referrerPolicy = 'no-referrer';
-      img.onerror = () => img.remove();
-      els.profileHead.appendChild(img);
+      img.src = avatarUrl; img.alt = ''; img.referrerPolicy = 'no-referrer';
+      img.draggable = false;
+      img.onerror = () => { img.remove(); avatarWrap.textContent = initial; };
+      avatarWrap.textContent = '';
+      avatarWrap.appendChild(img);
     }
-    const copy = document.createElement('div');
-    const name = document.createElement('h3');
-    name.className = 'profile-name';
-    name.textContent = session?.name || 'Player';
+    identity.append(shelfBtn, avatarWrap);
+    head.append(headCopy, identity);
+
+    const body = document.createElement('div');
+    body.className = 'hero-body profile-hero-body';
     const meta = document.createElement('p');
-    meta.className = 'profile-meta';
-    meta.textContent = (session ? 'Signed in with Discord' : 'Not signed in — profile stays on this PC') +
-      ' · ' + count + (count === 1 ? ' ending' : ' endings') +
-      ' · ' + average + ' average · ' + clips + (clips === 1 ? ' clip' : ' clips');
-    copy.append(name, meta);
-    els.profileHead.appendChild(copy);
+    meta.className = 'hero-meta';
+    meta.textContent = username ? '@' + username + ' · signed in with Discord'
+      : 'Your endings on this PC';
+    const outlined = document.createElement('p');
+    outlined.className = 'hero-finished profile-hero-outlined';
+    outlined.textContent = 'Profile';
+    outlined.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('h3');
+    title.className = 'hero-title profile-hero-name';
+    title.textContent = name;
+    const bio = document.createElement('p');
+    bio.className = 'hero-review profile-hero-bio';
+    const topEntry = [...state.entries]
+      .sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0))[0];
+    const bioLead = document.createElement('strong');
+    bioLead.textContent = count + (count === 1 ? ' ending kept' : ' endings kept');
+    bio.append(bioLead, document.createTextNode(
+      ' — ' + clips + (clips === 1 ? ' ending clip' : ' ending clips') + ' saved.' +
+      (topEntry && Number(topEntry.rating) >= 11
+        ? ' ' + (topEntry.game_name || 'One game') + ' is the 11.' : '')));
+    const counters = document.createElement('div');
+    counters.className = 'ph-counters profile-hero-counters';
+    const counter = (value, label, id) => {
+      const box = document.createElement('div');
+      box.className = 'ph-counter';
+      const b = document.createElement('b');
+      b.textContent = value;
+      if (id) b.id = id;
+      const span = document.createElement('span');
+      span.textContent = label;
+      box.append(b, span);
+      return box;
+    };
+    counters.append(
+      counter(String(count), 'Finished'),
+      counter(String(shelfCount), 'On shelf'),
+      counter(session ? '—' : String(clips), session ? 'Kudos' : 'Ending clips',
+        session ? 'profileKudosCount' : null),
+      counter(session ? '—' : String(playing), session ? 'Friends' : 'Playing now',
+        session ? 'profileFriendsCount' : null));
+    body.append(meta, outlined, title, bio, counters);
+    if (!session) {
+      const actions = document.createElement('div');
+      actions.className = 'hero-actions';
+      const signIn = document.createElement('button');
+      signIn.type = 'button';
+      signIn.className = 'btn btn-primary';
+      signIn.textContent = 'Sign in with Discord';
+      signIn.addEventListener('click', () => switchView('settings'));
+      actions.appendChild(signIn);
+      body.insertBefore(actions, counters);
+    }
+
+    const scoreBox = document.createElement('div');
+    scoreBox.className = 'hero-scorebox profile-average-box';
+    const avgWord = document.createElement('p');
+    avgWord.className = 'hero-yourscore';
+    avgWord.textContent = 'Average score';
+    const elevens = rated.filter((r) => r >= 11).length;
+    const avgSub = document.createElement('p');
+    avgSub.className = 'hero-rec';
+    avgSub.textContent = rated.length + (rated.length === 1 ? ' score' : ' scores') +
+      (elevens ? ' · ' + elevens + (elevens === 1 ? ' eleven' : ' elevens') : '');
+    const avg = document.createElement('p');
+    avg.className = 'hero-score profile-average';
+    avg.textContent = average;
+    avg.setAttribute('aria-label', 'Average score ' + average + ' of 10');
+    scoreBox.append(avgWord, avgSub, avg);
+
+    const hang = document.createElement('div');
+    hang.className = 'ph-hang';
+    const hangMeta = document.createElement('p');
+    hangMeta.className = 'ph-hang-meta';
+    hangMeta.id = 'profileHangMeta';
+    const tabs = document.createElement('div');
+    tabs.className = 'ph-tabs';
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Profile sections');
+    [['overview', 'Overview'], ['diary', 'Diary'],
+     ['deleted', 'Deleted']].forEach(([key, label]) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'ph-tab' + (key === state.profileTab ? ' is-active' : '');
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(key === state.profileTab));
+      tab.dataset.profileTab = key;
+      tab.textContent = label;
+      tabs.appendChild(tab);
+    });
+    hang.append(hangMeta, tabs);
+    host.append(mass, head, body, scoreBox, hang);
+    host.querySelectorAll('[data-profile-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        /* No visual jump on tab switch (Dan, 2026-12-28): the
+           panels differ wildly in height, so the swap used to
+           clamp/anchor the scroll and the hero hopped. Pin the
+           content scroll across the swap; the panel min-height
+           in editorial.css guarantees the position stays
+           reachable in every tab. */
+        const scroller = document.querySelector('.app-shell > main');
+        const scrollTop = scroller ? scroller.scrollTop : 0;
+        state.profileTab = tab.dataset.profileTab;
+        host.querySelectorAll('[data-profile-tab]').forEach((t) => {
+          const active = t === tab;
+          t.classList.toggle('is-active', active);
+          t.setAttribute('aria-selected', String(active));
+        });
+        const panels = {
+          overview: $('profileOverviewPanel'),
+          diary: $('profileDiaryPanel'),
+          deleted: $('profileDeletedPanel'),
+        };
+        Object.entries(panels).forEach(([key, panel]) => {
+          if (panel) panel.hidden = key !== tab.dataset.profileTab;
+        });
+        if (scroller && scroller.scrollTop !== scrollTop) {
+          scroller.scrollTop = scrollTop;
+        }
+      });
+    });
+    ['overview', 'diary', 'deleted'].forEach((key) => {
+      const panel = $('profile' + key[0].toUpperCase() + key.slice(1) + 'Panel');
+      if (panel) panel.hidden = key !== state.profileTab;
+    });
+    renderProfileHangMeta();
+    if (session && window.SPProfileCounts) {
+      window.SPProfileCounts().then((counts) => {
+        const k = $('profileKudosCount');
+        const f = $('profileFriendsCount');
+        if (k && counts && counts.kudos !== null) k.textContent = String(counts.kudos);
+        if (f && counts && counts.friends !== null) f.textContent = String(counts.friends);
+      }).catch(() => { /* counters stay honest dashes */ });
+    }
+
+    /* Stats faixa under the 4px rule, prototype values from
+       real data only: hours logged, ending clips, playing now,
+       year with the most endings. */
+    if (els.profileStats) {
+      els.profileStats.textContent = '';
+      const hoursKnown = state.entries.filter((e) => Number(e.hours_played) > 0);
+      const hours = hoursKnown.reduce((sum, e) => sum + Number(e.hours_played), 0);
+      const byYear = new Map();
+      state.entries.forEach((e) => {
+        const d = parseDate(e.finished_at);
+        if (d) byYear.set(d.getFullYear(), (byYear.get(d.getFullYear()) || 0) + 1);
+      });
+      const bestYear = [...byYear.entries()].sort((a, b) => b[1] - a[1])[0];
+      const stats = [
+        [hoursKnown.length ? formatHours(Math.round(hours * 10) / 10) : '—',
+          'hours in finished games'],
+        [String(clips), clips === 1 ? 'ending clip' : 'ending clips'],
+        [String(playing), playing === 1 ? 'game in progress' : 'games in progress'],
+        [bestYear ? String(bestYear[0]) : '—', 'year with the most endings'],
+      ];
+      stats.forEach(([value, label]) => {
+        const box = document.createElement('div');
+        box.className = 'profile-stat';
+        const b = document.createElement('b'); b.textContent = value;
+        const span = document.createElement('span'); span.textContent = label;
+        box.append(b, span);
+        els.profileStats.appendChild(box);
+      });
+      els.profileStats.hidden = count === 0;
+    }
     renderTopFour();
     try { renderInsights(); } catch (err) { console.error('[savepoint] insights', err); }
+    if (els.profileYearEmpty) {
+      els.profileYearEmpty.hidden = !(els.profileInsights?.hidden);
+    }
+    /* Recent endings as prototype rows, not a cover grid. */
     els.profileRecent.textContent = '';
-    state.entries.slice(0, 8).forEach((entry) =>
-      els.profileRecent.appendChild(createEntryCard(entry)));
+    state.entries.slice(0, 4).forEach((entry) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'profile-recent-row';
+      const thumb = createCover(entry.cover_url || entry.screenshot_path,
+        entry.game_name || 'Untitled game', 'cover profile-recent-thumb', entry.appid);
+      const copy = document.createElement('span');
+      copy.className = 'profile-recent-copy';
+      const rowName = document.createElement('span');
+      rowName.className = 'profile-recent-name';
+      rowName.textContent = entry.game_name || 'Untitled game';
+      const rowMeta = document.createElement('span');
+      rowMeta.className = 'profile-recent-meta';
+      rowMeta.textContent = 'Finished · ' + formatDate(entry.finished_at) +
+        (entry.clip_path ? ' · clip saved' : entry.screenshot_path ? ' · print saved' : '');
+      copy.append(rowName, rowMeta);
+      const score = document.createElement('span');
+      score.className = 'profile-recent-score' +
+        (Number(entry.rating) >= 11 ? ' is-eleven' : '');
+      score.textContent = formatRating(entry.rating);
+      row.append(thumb, copy, score);
+      row.addEventListener('click', () => openDetail(entry));
+      els.profileRecent.appendChild(row);
+    });
     els.profileEmpty.hidden = count > 0;
     els.profileRecent.hidden = count === 0;
+    /* Diary and Shelf tabs: the approved grids, summarized. */
+    if (els.profileDiaryGrid) {
+      els.profileDiaryGrid.textContent = '';
+      state.entries.forEach((entry) =>
+        els.profileDiaryGrid.appendChild(
+          createEntryCard(entry, { hideFavoriteChip: true })));
+      els.profileDiaryGrid.hidden = count === 0;
+      if (els.profileDiaryEmpty) els.profileDiaryEmpty.hidden = count > 0;
+    }
   }
 
+  /* Top 10 reorder is drag-only (Dan, 2026-12-28: no arrows).
+     Pointer Events, not HTML5 drag-and-drop: Tauri/WebView2
+     intercepts native drags for file drops, which is why the
+     old draggable cards never moved on his machine. A press
+     that travels past a small threshold becomes a drag -- a
+     floating ghost follows the pointer, the origin cell stays
+     as the placeholder, and an insertion bar marks where the
+     card will land. A press that does not travel is a click
+     and opens the entry, exactly as before. */
   function renderTopFour() {
     if (!els.topFour) return;
-    const favorites = state.entries.filter((e) => e.favorite).slice(0, 4);
+    const favorites = favoriteEntries();
+    const slots = favorites.length > 5 ? 10 : 5;
     els.topFour.hidden = false;
-    els.topFourGrid.textContent = '';
-    favorites.forEach((entry) => els.topFourGrid.appendChild(createEntryCard(entry)));
-    for (let i = favorites.length; i < 4; i += 1) {
+    const grid = els.topFourGrid;
+    grid.textContent = '';
+    grid.classList.toggle('is-expanded', slots === 10);
+    let suppressClickUntil = 0;
+
+    const startDrag = (event, entry, cell, coverBtn) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      if (favorites.length < 2) return;
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const pointerId = event.pointerId;
+      let dragging = false;
+      let ghost = null;
+      let insertAt = favorites.findIndex((e) => e.id === entry.id);
+      const wrapRect = coverBtn.getBoundingClientRect();
+
+      const cells = () => Array.from(grid.querySelectorAll('.top10-cell'));
+      const clearMarks = () => cells().forEach((c) =>
+        c.classList.remove('is-drop-before', 'is-drop-after'));
+      const markTarget = (clientX, clientY) => {
+        clearMarks();
+        const others = cells().filter((c) => c !== cell);
+        let best = null;
+        let bestDist = Infinity;
+        others.forEach((c) => {
+          const r = c.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          const dist = (clientX - cx) ** 2 + (clientY - cy) ** 2;
+          if (dist < bestDist) { bestDist = dist; best = { cell: c, rect: r }; }
+        });
+        if (!best) { insertAt = favorites.length - 1; return; }
+        const targetIndex = Number(best.cell.dataset.rank);
+        const after = clientY > best.rect.top + best.rect.height * 0.72
+          ? true
+          : clientY < best.rect.top + best.rect.height * 0.28
+            ? false
+            : clientX > best.rect.left + best.rect.width / 2;
+        best.cell.classList.add(after ? 'is-drop-after' : 'is-drop-before');
+        insertAt = targetIndex + (after ? 1 : 0);
+      };
+      const onMove = (moveEvent) => {
+        if (moveEvent.pointerId !== pointerId) return;
+        const dx = moveEvent.clientX - startX;
+        const dy = moveEvent.clientY - startY;
+        if (!dragging) {
+          if (Math.hypot(dx, dy) < 7) return;
+          dragging = true;
+          cell.classList.add('is-dragging');
+          grid.classList.add('is-reordering');
+          ghost = coverBtn.cloneNode(true);
+          ghost.classList.add('top10-drag-ghost');
+          ghost.removeAttribute('id');
+          ghost.setAttribute('aria-hidden', 'true');
+          ghost.tabIndex = -1;
+          ghost.style.width = wrapRect.width + 'px';
+          ghost.style.height = wrapRect.height + 'px';
+          document.body.appendChild(ghost);
+        }
+        moveEvent.preventDefault();
+        ghost.style.transform = 'translate(' +
+          (wrapRect.left + dx) + 'px,' + (wrapRect.top + dy) + 'px) rotate(-2deg)';
+        markTarget(moveEvent.clientX, moveEvent.clientY);
+      };
+      const finish = (upEvent, commit) => {
+        coverBtn.removeEventListener('pointermove', onMove);
+        coverBtn.removeEventListener('pointerup', onUp);
+        coverBtn.removeEventListener('pointercancel', onCancel);
+        try { coverBtn.releasePointerCapture(pointerId); } catch { /* already released */ }
+        if (!dragging) return;
+        suppressClickUntil = Date.now() + 350;
+        ghost?.remove();
+        cell.classList.remove('is-dragging');
+        grid.classList.remove('is-reordering');
+        clearMarks();
+        if (!commit) return;
+        const ids = favorites.map((e) => e.id);
+        const from = ids.indexOf(entry.id);
+        let to = Math.max(0, Math.min(ids.length, insertAt));
+        if (from < 0 || to === from || to === from + 1) return;
+        ids.splice(from, 1);
+        if (to > from) to -= 1;
+        ids.splice(to, 0, entry.id);
+        reorderFavorites(ids);
+      };
+      const onUp = (upEvent) => {
+        if (upEvent.pointerId === pointerId) finish(upEvent, true);
+      };
+      const onCancel = (cancelEvent) => {
+        if (cancelEvent.pointerId === pointerId) finish(cancelEvent, false);
+      };
+      try { coverBtn.setPointerCapture(pointerId); } catch { /* mouse still works */ }
+      coverBtn.addEventListener('pointermove', onMove);
+      coverBtn.addEventListener('pointerup', onUp);
+      coverBtn.addEventListener('pointercancel', onCancel);
+    };
+
+    favorites.forEach((entry, rank) => {
+      const name = entry.game_name || 'Untitled game';
+      const cell = document.createElement('article');
+      cell.className = 'top10-cell';
+      cell.dataset.entryId = entry.id;
+      cell.dataset.rank = String(rank);
+      const coverBtn = document.createElement('button');
+      coverBtn.type = 'button';
+      coverBtn.className = 'top10-cover-btn';
+      coverBtn.setAttribute('aria-label',
+        'Position ' + (rank + 1) + ': ' + name + ', rated ' +
+        formatRating(entry.rating) + ' of 10. Drag to reorder.');
+      const wrap = document.createElement('span');
+      wrap.className = 'cover-wrap top10-wrap';
+      wrap.appendChild(createCover(entry.cover_url || entry.screenshot_path,
+        name, undefined, entry.appid));
+      wrap.querySelectorAll('img').forEach((img) => { img.draggable = false; });
+      const rankTag = document.createElement('span');
+      rankTag.className = 'top10-rank';
+      rankTag.textContent = '#' + (rank + 1);
+      const badge = document.createElement('span');
+      badge.className = 'rating-badge ' + ratingTierClass(entry.rating) +
+        (Number(entry.rating) >= 11 ? ' is-eleven' : '');
+      badge.textContent = formatRating(entry.rating);
+      const overlay = document.createElement('span');
+      overlay.className = 'card-overlay';
+      overlay.setAttribute('aria-hidden', 'true');
+      wrap.append(rankTag, badge, overlay);
+      coverBtn.appendChild(wrap);
+      coverBtn.addEventListener('click', (event) => {
+        if (Date.now() < suppressClickUntil) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        openDetail(entry);
+      });
+      coverBtn.addEventListener('pointerdown', (event) =>
+        startDrag(event, entry, cell, coverBtn));
+      coverBtn.addEventListener('dragstart', (event) => event.preventDefault());
+      const label = document.createElement('span');
+      label.className = 'top10-name';
+      label.textContent = name;
+      const meta = document.createElement('span');
+      meta.className = 'top10-meta';
+      meta.textContent = [entry.platform, formatDate(entry.finished_at),
+        entry.clip_path ? 'clip saved' : ''].filter(Boolean).join(' · ');
+      cell.append(coverBtn, label, meta);
+      grid.appendChild(cell);
+    });
+    for (let i = favorites.length; i < slots; i += 1) {
       const slot = document.createElement('div');
       slot.className = 'top-four-slot';
       slot.textContent = 'Pin a favorite';
-      els.topFourGrid.appendChild(slot);
+      grid.appendChild(slot);
     }
   }
 
@@ -1418,7 +1859,7 @@
     mass.setAttribute('aria-hidden', 'true');
     const initial = document.createElement('span');
     initial.className = 'hero-initial';
-    initial.textContent = (name.trim()[0] || 'S').toUpperCase();
+    initial.textContent = (name.match(/\p{L}/u)?.[0] || 'S').toUpperCase();
 
     const showContained = () => {
       if (!portraitChain || !portraitChain.length) return;
@@ -1483,6 +1924,10 @@
     mass.appendChild(initial);
     return mass;
   }
+
+  /* Shared poster construction for community.js (other-user
+     profile): same mass, same art chains, one recipe. */
+  window.SPPoster = { buildHeroMass, heroArtChain, heroPortraitChain };
 
   function renderDiaryHero() {
     const host = els.diaryHero;
@@ -3028,10 +3473,26 @@
       ? '@' + (session.username || name) : 'Sign in with Discord';
     els.sidebarUser.setAttribute('aria-label', session
       ? 'Open your profile, ' + name : 'Sign in with Discord in Settings');
+    els.sidebarUser.title = session
+      ? 'Open your profile' : 'Sign in with Discord in Settings';
+    /* Profile has no sidebar item (Dan, 2026-12-28): the user
+       card is the only door, so it carries the active state
+       while the Profile screen is up. */
+    /* Visible truth, not stale state: Community/Friends navigate
+       outside switchView, so state.view can still say 'profile'
+       while the feed is up; the focus re-render must not revive
+       the card's active state next to the feed tab. */
+    const communityView = document.getElementById('communityView');
+    const onProfile = state.view === 'profile' &&
+      !(els.profileView && els.profileView.hidden) &&
+      !(communityView && !communityView.hidden);
+    els.sidebarUser.classList.toggle('is-active', onProfile);
+    if (onProfile) els.sidebarUser.setAttribute('aria-current', 'page');
+    else els.sidebarUser.removeAttribute('aria-current');
     const AVATAR_HOSTS = ['cdn.discordapp.com', 'media.discordapp.net'];
     const avatarUrl = session?.avatar
       ? okRemoteImage(session.avatar, AVATAR_HOSTS) : null;
-    const initial = (name.match(/[A-Za-z0-9]/)?.[0] || 'P').toUpperCase();
+    const initial = (name.match(/\p{L}/u)?.[0] || 'P').toUpperCase();
     els.sidebarUserAvatar.textContent = '';
     if (avatarUrl) {
       const img = document.createElement('img');
@@ -3057,8 +3518,13 @@
     /* Only the content column scrolls now; the sidebar is
        structure apart from the pages (Dan, 2026-12-28). */
     document.querySelector('.app-shell > main')?.scrollTo(0, 0);
-    renderSidebarUser();
-    els.tabButtons.forEach((button) => {
+    /* Live query, never the boot snapshot: Community/Friends tabs
+       are inserted by community.js after app.js loads, and routes
+       that call switchView directly (user card -> Profile/Settings,
+       Shelf summary, sign-in CTA) bypass the tabs click listener.
+       Class and aria-selected move together on every tab, so
+       exactly one item can read as selected (Dan, 2026-12-28). */
+    document.querySelectorAll('.tab-button').forEach((button) => {
       const active = button.dataset.view === view;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-selected', String(active));
@@ -3069,6 +3535,12 @@
     els.wishlistView.hidden = view !== 'wishlist';
     if (els.profileView) els.profileView.hidden = view !== 'profile';
     els.settingsView.hidden = view !== 'settings';
+    /* Community/Friends live in their own section (community.js);
+       direct switchView routes must hide it too, or the feed stays
+       stacked under the new screen with its tab still marked. */
+    const communityView = document.getElementById('communityView');
+    if (communityView) communityView.hidden = true;
+    renderSidebarUser();
     if (view === 'wishlist') renderWishlist();
     if (view === 'profile') renderProfile();
     if (view === 'discover') {
@@ -3132,7 +3604,7 @@
     if (entryLists(entry).length) facts.push('Lists: ' + entryLists(entry).join(', '));
     if (els.detailFacts) els.detailFacts.textContent = facts.join(' · ');
     if (els.favoriteEntry) {
-      els.favoriteEntry.textContent = entry.favorite ? 'Unpin from Top 4' : 'Pin to Top 4';
+      els.favoriteEntry.textContent = entry.favorite ? 'Unpin from Top 10' : 'Pin to Top 10';
       els.favoriteEntry.setAttribute('aria-pressed', String(Boolean(entry.favorite)));
     }
 
@@ -3580,14 +4052,14 @@
       renderDiary();
       renderProfile();
       document.dispatchEvent(new CustomEvent('savepoint:favorites-changed', {
-        detail: state.entries.filter((e) => e.favorite).slice(0, 4),
+        detail: favoriteEntries(),
       }));
       renderDetail(updated);
       showToast(updated.favorite
-        ? '“' + (updated.game_name || 'Game') + '” pinned to your Top 4.'
-        : 'Removed from your Top 4.');
+        ? '“' + (updated.game_name || 'Game') + '” pinned to your Top 10.'
+        : 'Removed from your Top 10.');
     } catch (err) {
-      // Core refuses a fifth pin with a clear message.
+      // Core refuses an eleventh pin with a clear message.
       showToast(errorMessage(err), 'warning');
     } finally {
       els.favoriteEntry.disabled = false;

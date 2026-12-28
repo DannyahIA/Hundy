@@ -57,7 +57,7 @@ honest sample beats a bigger one people feel tricked into.
 | `command_palette_used` | `command` (id) | Which commands earn keyboard use |
 | `analytics_opted_in` | — | Opt-in rate denominator sanity |
 | `shelf_status_changed` | `status` want/playing/abandoned | Do shelf statuses get used, or is Want enough? |
-| `favorite_pinned` | — | Top 4 adoption (never which game) |
+| `favorite_pinned` | — | Top 10 adoption (never which game) |
 | `year_card_downloaded` | — | Year-in-review share intent |
 | `kudos_given` | — | Lightweight social engagement rate |
 | `account_signin_started` | `provider` discord | How many try to sign in? (Only after the confirm + terms gates; cancelling either is not an attempt) |

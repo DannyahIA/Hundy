@@ -478,6 +478,7 @@
             status_message: None,
             replay: false,
             favorite: false,
+        favorite_position: None,
             hours_played: None,
             lists: Vec::new(),
             updated_at: String::new(),
@@ -721,26 +722,59 @@
     }
 
     #[test]
-    fn diary_top_four_favorites_cap() {
+    fn diary_top_ten_favorites_cap() {
         let tmp = TempDir::new("diary-fav");
         let path = tmp.path().join("diary.json");
         let mut store = DiaryStore::open(&path).expect("open");
         let mut ids = Vec::new();
-        for i in 0..5 {
+        for i in 0..11 {
             ids.push(store.add(entry(&format!("Game {i}"), 9.0, "2026-01-01"))
                 .expect("add").id);
         }
-        for id in &ids[..4] {
+        for id in &ids[..10] {
             assert!(store.set_favorite(id, true).expect("pin").expect("exists").favorite);
         }
-        // Fifth distinct pin refused; re-pin is fine; unpin frees a slot.
-        assert!(store.set_favorite(&ids[4], true).is_err());
+        // Eleventh distinct pin refused; re-pin is fine; unpin frees a slot.
+        assert!(store.set_favorite(&ids[10], true).is_err());
         assert!(store.set_favorite(&ids[0], true).expect("re-pin").is_some());
         assert!(store.set_favorite("nope", true).expect("missing").is_none());
         store.set_favorite(&ids[0], false).expect("unpin");
-        assert!(store.set_favorite(&ids[4], true).expect("pin after unpin").is_some());
+        assert!(store.set_favorite(&ids[10], true).expect("pin after unpin").is_some());
         assert_eq!(DiaryStore::open(&path).expect("reopen")
-            .entries().iter().filter(|e| e.favorite).count(), 4);
+            .entries().iter().filter(|e| e.favorite).count(), 10);
+    }
+
+    #[test]
+    fn diary_favorites_reorder_persists_rank() {
+        let tmp = TempDir::new("diary-fav-order");
+        let path = tmp.path().join("diary.json");
+        let mut store = DiaryStore::open(&path).expect("open");
+        let mut ids = Vec::new();
+        for i in 0..3 {
+            ids.push(store.add(entry(&format!("Game {i}"), 9.0, "2026-01-01"))
+                .expect("add").id);
+        }
+        for id in &ids {
+            store.set_favorite(id, true).expect("pin");
+        }
+        let order = vec![ids[2].clone(), ids[0].clone(), ids[1].clone()];
+        let ranked = store.reorder_favorites(&order).expect("reorder");
+        assert_eq!(ranked.iter().map(|e| e.favorite_position).collect::<Vec<_>>(),
+            vec![Some(0), Some(1), Some(2)]);
+        // Partial or duplicated orders are refused whole.
+        assert!(store.reorder_favorites(&ids[..2]).is_err());
+        assert!(store.reorder_favorites(
+            &[ids[0].clone(), ids[0].clone(), ids[1].clone()]).is_err());
+        let reopened = DiaryStore::open(&path).expect("reopen");
+        let mut favorites: Vec<_> = reopened.entries().into_iter()
+            .filter(|e| e.favorite).collect();
+        favorites.sort_by_key(|e| e.favorite_position);
+        assert_eq!(favorites.iter().map(|e| e.id.clone()).collect::<Vec<_>>(), order);
+        // Unpinning closes the gap; a new pin appends at the end.
+        store.set_favorite(&ids[2], false).expect("unpin");
+        let extra = store.add(entry("Extra", 9.0, "2026-01-02")).expect("add").id;
+        let pinned = store.set_favorite(&extra, true).expect("pin").expect("exists");
+        assert_eq!(pinned.favorite_position, Some(2));
     }
 
     #[test]

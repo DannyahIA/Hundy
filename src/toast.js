@@ -594,7 +594,7 @@
   function renderCover() {
     const game = effectiveGame();
     const name = game.name || 'Unknown game';
-    const initial = name.match(/[A-Za-z0-9]/);
+    const initial = name.match(/\p{L}/u);
     els.monogram.textContent = initial ? initial[0].toUpperCase() : '?';
 
     const url = okCover(game.cover_url);
@@ -641,7 +641,7 @@
      the solid layer is clipped to the right half and never moves. */
   function renderPoster(game, name) {
     if (!els.poster) return;
-    const initial = name.match(/[A-Za-z0-9]/);
+    const initial = name.match(/\p{L}/u);
     els.ghost.textContent = initial ? initial[0].toUpperCase() : '?';
     const chain = [];
     const push = (u) => { const ok = okCover(u); if (ok && !chain.includes(ok)) chain.push(ok); };

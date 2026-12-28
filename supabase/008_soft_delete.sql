@@ -15,7 +15,7 @@
 --      sign a URL for any object in the owner's folder, including
 --      media of a soft-deleted (or never-shared) entry. They now
 --      require a live entry that points at that exact object.
---   2. Top 4 favorites hide a game whose shared entry is in the
+--   2. Top 10 favorites hide a game whose shared entry is in the
 --      trash (a favorite that was never shared still shows).
 --   3. An index for the purge scan, and a service-role-only
 --      function listing expired trash for the purge Edge Function
@@ -65,7 +65,7 @@ create policy screenshots_public on storage.objects for select to authenticated
     where e.screenshot_path = storage.objects.name
       and e.visibility = 'public' and e.deleted_at is null));
 
--- Top 4: readable exactly when the profile is, except a favorite
+-- Top 10: readable exactly when the profile is, except a favorite
 -- whose shared entry sits in the trash stays hidden until restore
 -- (or forever, once purged). Never-shared favorites are unaffected.
 drop policy if exists favorites_read on public.profile_favorites;

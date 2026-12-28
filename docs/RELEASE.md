@@ -1,5 +1,29 @@
 # Publicar uma versão
 
+## v0.3.3 — Rebranding Profile, Community and Friends
+
+Terceira frente de telas fechada e validada pelo mantenedor em
+2026-12-28, fiéis ao protótipo aprovado. Profile virou pôster de
+identidade com o mesmo bleed do Diary/Discover (banner do favorito
+nº 1 dissolvendo em quadrados atrás do nome, inicial vazada
+invertendo, média onde fica a nota, contadores acima da linha
+branca, abas penduradas abaixo dela), Top 10 reordenável por drag
+com posição em cada card (5 slots até cinco pinados, 10 ao pinar o
+sexto), resumo da Shelf no hero ao lado do avatar e saída da
+sidebar: a única porta é o card do usuário no rodapé. Community é
+feed público mídia-primeiro sem caixa, filtros pendurados na regra
+branca, nota branca no canto da mídia 16:9, kudos, spoiler e soft
+delete com desfazer. Friends traz o ticket de friend code com
+barcode contido, busca única por username ou código, convites e
+strip do círculo antes do feed. Correção junto: dois itens da
+sidebar podiam ficar marcados como selecionados ao mesmo tempo
+(seleção pintava de classe e de `aria-selected` dessincronizados
+entre os dois sistemas de navegação); agora exatamente um item
+ativo por vez em qualquer rota. Migrações novas do Top 10:
+`supabase/015_top_ten_favorites.sql` (capacidade pública 10) e
+`supabase/016_favorite_position.sql` (ordem no sync privado); sem
+elas o app degrada sem perder favoritos.
+
 ## v0.3.2 — Library, Discover e Shelf
 
 Família de grades fechada e validada pelo mantenedor em 2026-12-28:

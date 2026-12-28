@@ -1269,11 +1269,17 @@ pub struct DiaryEntry {
     /// earlier finish is never overwritten. Old entries: `false`.
     #[serde(default)]
     pub replay: bool,
-    /// Pinned in the Top 4 favorites shelf (max
+    /// Pinned in the Top 10 favorites shelf (max
     /// [`MAX_FAVORITES`], enforced by
     /// [`DiaryStore::set_favorite`]). Old entries: `false`.
     #[serde(default)]
     pub favorite: bool,
+    /// Rank inside the Top 10 (0-based), set by pin/reorder.
+    /// `None` when not pinned, and on entries pinned before
+    /// ordering existed (they keep diary order until the next
+    /// pin/reorder normalizes the shelf).
+    #[serde(default)]
+    pub favorite_position: Option<usize>,
     /// Hours played, typed by the user (never estimated or
     /// imported). `None` when not recorded. Old entries: `None`.
     #[serde(default)]
@@ -1313,9 +1319,11 @@ pub struct DiaryEntry {
     pub igdb_id: Option<u64>,
 }
 
-/// Most entries that can be pinned as favorites (Letterboxd's
-/// four). A fifth pin is refused, never silently evicting one.
-pub const MAX_FAVORITES: usize = 4;
+/// Most entries that can be pinned as favorites (Dan,
+/// 2026-12-28: Top 10, five slots shown until a sixth is
+/// pinned). An eleventh pin is refused, never silently
+/// evicting one.
+pub const MAX_FAVORITES: usize = 10;
 
 /// Validate a user-typed hours-played value: finite, positive,
 /// sane upper bound, one decimal place. `None` stays `None`.
@@ -1574,6 +1582,12 @@ impl DiaryStore {
                         if row.banner_url.is_none() {
                             row.banner_url = local.banner_url;
                         }
+                        if row.favorite && row.favorite_position.is_none() {
+                            row.favorite_position = local.favorite_position;
+                        }
+                        if !row.favorite {
+                            row.favorite_position = None;
+                        }
                         row.status = local.status;
                         row.status_message = local.status_message;
                         self.entries[index] = row;
@@ -1719,7 +1733,7 @@ impl DiaryStore {
         Ok(Some(self.entries[index].clone()))
     }
 
-    /// Pin/unpin an entry in the Top 4 favorites. Pinning a fifth
+    /// Pin/unpin an entry in the Top 10 favorites. Pinning an eleventh
     /// distinct entry is an error (the UI says to unpin one first);
     /// re-pinning an already pinned entry is a no-op success.
     /// Returns the entry as stored, or `None` when no such entry.
@@ -1739,14 +1753,71 @@ impl DiaryStore {
                 "Top {MAX_FAVORITES} is full — unpin a favorite first."
             ));
         }
-        let previous = self.entries[index].clone();
+        let previous = self.entries.clone();
+        if favorite && !self.entries[index].favorite {
+            self.entries[index].favorite_position = None;
+        }
         self.entries[index].favorite = favorite;
+        if !favorite {
+            self.entries[index].favorite_position = None;
+        }
+        self.normalize_favorite_positions();
         self.entries[index].updated_at = now_iso8601();
         if let Err(e) = self.save() {
-            self.entries[index] = previous;
+            self.entries = previous;
             return Err(e);
         }
         Ok(Some(self.entries[index].clone()))
+    }
+
+    /// Assign dense 0-based ranks to pinned entries, keeping the
+    /// current rank order (unranked pins go last, in diary
+    /// order) and clearing ranks on unpinned entries.
+    fn normalize_favorite_positions(&mut self) {
+        let mut pinned: Vec<usize> = self.entries.iter().enumerate()
+            .filter(|(_, e)| e.favorite).map(|(i, _)| i).collect();
+        pinned.sort_by_key(|&i| self.entries[i].favorite_position.unwrap_or(usize::MAX));
+        for (rank, i) in pinned.into_iter().enumerate() {
+            self.entries[i].favorite_position = Some(rank);
+        }
+        for entry in self.entries.iter_mut().filter(|e| !e.favorite) {
+            entry.favorite_position = None;
+        }
+    }
+
+    /// Reorder the Top 10 shelf. `ids` must name exactly the
+    /// currently pinned entries, each once; anything else is
+    /// refused whole, never partially applied. Returns the
+    /// pinned entries in their new order.
+    pub fn reorder_favorites(
+        &mut self,
+        ids: &[String],
+    ) -> Result<Vec<DiaryEntry>, String> {
+        let pinned: Vec<String> = self.entries.iter()
+            .filter(|e| e.favorite).map(|e| e.id.clone()).collect();
+        let mut seen = std::collections::HashSet::new();
+        if ids.len() != pinned.len()
+            || ids.iter().any(|id| !seen.insert(id) || !pinned.contains(id))
+        {
+            return Err("reorder must name every pinned favorite exactly once".to_owned());
+        }
+        let previous = self.entries.clone();
+        let now = now_iso8601();
+        for (rank, id) in ids.iter().enumerate() {
+            if let Some(entry) = self.entries.iter_mut().find(|e| &e.id == id) {
+                if entry.favorite_position != Some(rank) {
+                    entry.favorite_position = Some(rank);
+                    entry.updated_at = now.clone();
+                }
+            }
+        }
+        if let Err(e) = self.save() {
+            self.entries = previous;
+            return Err(e);
+        }
+        Ok(ids.iter()
+            .filter_map(|id| self.entries.iter().find(|e| &e.id == id).cloned())
+            .collect())
     }
 
     /// Recover entries left in [`EntryStatus::Processing`] by a

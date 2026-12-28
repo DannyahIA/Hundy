@@ -1,6 +1,6 @@
 /* Account sync (Dan, 2026-12-27): diary metadata + shelf follow
    the signed-in account across devices. Before this, only shared
-   posts, profile and Top 4 reached Supabase — everything added on
+   posts, profile and Top 10 reached Supabase — everything added on
    the notebook was invisible on the desktop.
 
    Model: local-first, last-write-wins on updated_at, tombstones
@@ -146,7 +146,7 @@
       return {
         owner, id: e.id, appid: null, game_name: '', cover_url: null,
         rating: 0, review: '', finished_at: '', replay: false,
-        favorite: false, hours_played: null, lists: [], platform: null,
+        favorite: false, favorite_position: null, hours_played: null, lists: [], platform: null,
         igdb_id: null, external_media_url: null,
         updated_at: updated || deleted, deleted_at: deleted,
       };
@@ -160,6 +160,9 @@
       rating, review: typeof e.review === 'string' ? e.review.slice(0, 4000) : '',
       finished_at: typeof e.finished_at === 'string' ? e.finished_at.slice(0, 40) : '',
       replay: Boolean(e.replay), favorite: Boolean(e.favorite),
+      favorite_position: Boolean(e.favorite) && Number.isInteger(e.favorite_position)
+        && e.favorite_position >= 0 && e.favorite_position < 10
+        ? e.favorite_position : null,
       hours_played: hoursOrNull(e.hours_played),
       lists: listsOrEmpty(e.lists),
       platform: textOrNull(e.platform, 60),
@@ -227,6 +230,9 @@
       finished_at: typeof r.finished_at === 'string' ? r.finished_at : '',
       status: 'ready', status_message: null,
       replay: Boolean(r.replay), favorite: Boolean(r.favorite),
+      favorite_position: Boolean(r.favorite) && Number.isInteger(r.favorite_position)
+        && r.favorite_position >= 0 && r.favorite_position < 10
+        ? r.favorite_position : null,
       hours_played: hoursOrNull(r.hours_played),
       lists: listsOrEmpty(r.lists),
       platform: textOrNull(r.platform, 60),
@@ -418,7 +424,7 @@
       const upsert = async (table, body) => {
         if (!body.length) return 0;
         const strip = (list) => list.map(
-          ({ platform, external_media_url, igdb_id, ...rest }) => rest);
+          ({ platform, external_media_url, igdb_id, favorite_position, ...rest }) => rest);
         const send = (list) => call(s, '/rest/v1/' + table + '?on_conflict=owner,id', {
           method: 'POST',
           headers: { Prefer: 'resolution=merge-duplicates' }, body: list,
@@ -430,12 +436,12 @@
             await send(stripped ? strip(list) : list);
             return list.length;
           } catch (e) {
-            /* 012/013 not run yet: newer columns missing. Sync must
+            /* 012/013/016 not run yet: newer columns missing. Sync must
                not break — retry without them (igdb_id returns on
                the next run after 013, rows are newer than the
                server). */
             if (!stripped && (e?.code === 'PGRST204' || e?.code === '42703' ||
-                /platform|external_media|igdb_id/.test(String(e?.serverMessage || '')))) {
+                /platform|external_media|igdb_id|favorite_position/.test(String(e?.serverMessage || '')))) {
               stripped = true;
               return sendChunk(list);
             }

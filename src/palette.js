@@ -14,10 +14,15 @@
     { id: 'go_library', label: 'Go to Library', hint: '2', run: clickTab('library') },
     { id: 'go_discover', label: 'Go to Discover', hint: '3', run: clickTab('discover') },
     { id: 'go_wishlist', label: 'Go to Shelf', hint: '4', run: clickTab('shelf') },
-    { id: 'go_profile', label: 'Go to Profile', hint: '5', run: clickTab('profile') },
-    { id: 'go_community', label: 'Go to Community feed', hint: '6', run: clickTab('community') },
-    { id: 'go_friends', label: 'Go to Friends', hint: '7', run: clickTab('friends') },
-    { id: 'go_settings', label: 'Go to Settings', hint: '8', run: clickTab('settings') },
+    { id: 'go_community', label: 'Go to Community feed', hint: '5', run: clickTab('community') },
+    { id: 'go_friends', label: 'Go to Friends', hint: '6', run: clickTab('friends') },
+    { id: 'go_settings', label: 'Go to Settings', hint: '7', run: clickTab('settings') },
+    /* Profile has no sidebar item (Dan, 2026-12-28): the palette
+       goes through the same door as the mouse -- the user card
+       at the foot of the sidebar (signed out it lands in
+       Settings, where sign-in lives). No number hint: the
+       digits follow the sidebar order. */
+    { id: 'go_profile', label: 'Go to Profile', hint: '', run: () => $('sidebarUser')?.click() },
     { id: 'search_discover', label: 'Search games in Discover', hint: '/', run: () => { clickTab('discover')(); $('discoverSearch')?.focus(); } },
     { id: 'search_library', label: 'Search installed games', hint: '', run: () => { clickTab('library')(); $('librarySearch')?.focus(); } },
     { id: 'toggle_capture', label: 'Start or stop recording', hint: '', run: () => $('captureToggle')?.click() },

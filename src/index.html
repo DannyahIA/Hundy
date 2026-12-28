@@ -84,9 +84,6 @@
       <button class="tab-button" type="button" data-view="wishlist" aria-selected="false">
         Shelf <span id="wishlistCount" class="tab-count">0</span>
       </button>
-      <button class="tab-button" type="button" data-view="profile" aria-selected="false">
-        Profile
-      </button>
       <button class="tab-button" type="button" data-view="settings" aria-selected="false">
         Settings
       </button>
@@ -284,45 +281,60 @@
       </section>
 
       <section id="profileView" aria-labelledby="profileHeading" hidden>
-        <div class="section-head">
-          <div>
-            <p class="eyebrow">Your profile</p>
-            <h2 id="profileHeading" class="sr-only">Profile</h2>
-            <p id="profileSubtitle" class="section-subtitle">
-              What other players see when they open you from the feed.
-            </p>
-          </div>
-        </div>
-        <div id="profileHead" class="profile-head"></div>
-        <div id="topFour" class="top-four" hidden>
-          <div class="feature-head">
-            <h3>Top 4 favorites</h3>
-            <p>Pin up to four endings from their detail panel. They live here, on your profile — not in the diary.</p>
-          </div>
-          <div id="topFourGrid" class="top-four-grid"></div>
-        </div>
-        <div id="profileInsights" class="insights" hidden>
-          <div class="feature-head">
-            <h3>Your year in endings</h3>
-            <div class="insights-controls">
-              <label class="sr-only" for="insightsYear">Year</label>
-              <select id="insightsYear" class="insights-year"></select>
-              <button id="downloadYearCard" class="btn btn-ghost btn-small" type="button">
-                Download year card (PNG)
-              </button>
+        <h2 id="profileHeading" class="sr-only">Profile</h2>
+        <!-- Bleed hero, Diary/Discover recipe (Dan, 2026-12-28):
+             #1 favorite banner dissolving into breathing squares
+             behind the giant name, avatar with the Shelf summary
+             beside it in the head strip, average where the Diary
+             score sits, counters above the white rule, tabs
+             hanging below it. -->
+        <div id="profileHead" class="profile-hero"></div>
+        <div id="profileOverviewPanel" class="profile-panel">
+          <div id="topFour" class="top-four" hidden>
+            <div class="profile-sec-head">
+              <h3>Top 10</h3>
+              <p>Drag a cover to reorder</p>
             </div>
+            <div id="topFourGrid" class="top-four-grid"></div>
           </div>
-          <div id="insightsBody"></div>
+          <div id="profileStats" class="profile-stats"></div>
+          <div id="profileInsights" class="insights" hidden>
+            <div class="profile-sec-head">
+              <h3 id="insightsTitle">Your year in endings</h3>
+              <p>One square per finished game</p>
+              <div class="insights-controls">
+                <label class="sr-only" for="insightsYear">Year</label>
+                <select id="insightsYear" class="insights-year"></select>
+                <button id="downloadYearCard" class="btn btn-ghost btn-small" type="button">
+                  Download year card (PNG)
+                </button>
+              </div>
+            </div>
+            <div id="insightsBody"></div>
+          </div>
+          <div id="profileYearEmpty" class="empty-state" hidden>
+            <h3>No year yet</h3>
+            <p>Log a finished game and your year in endings appears here.</p>
+          </div>
+          <div class="profile-sec-head">
+            <h3>Recent endings</h3>
+            <p>Straight from the Diary</p>
+          </div>
+          <div id="profileRecent" class="profile-recent"></div>
+          <div id="profileEmpty" class="empty-state" hidden>
+            <div class="empty-mark" aria-hidden="true"></div>
+            <h3>Nothing here yet</h3>
+            <p>Finish a game and log it — your profile fills itself.</p>
+          </div>
         </div>
-        <div class="feature-head">
-          <h3>Recent endings</h3>
+        <div id="profileDiaryPanel" class="profile-panel" hidden>
+          <div id="profileDiaryGrid" class="cover-grid"></div>
+          <div id="profileDiaryEmpty" class="empty-state" hidden>
+            <h3>No endings yet</h3>
+            <p>Finish a game and log it — it lands here.</p>
+          </div>
         </div>
-        <div id="profileRecent" class="cover-grid"></div>
-        <div id="profileEmpty" class="empty-state" hidden>
-          <div class="empty-mark" aria-hidden="true"></div>
-          <h3>Nothing here yet</h3>
-          <p>Finish a game and log it — your profile fills itself.</p>
-        </div>
+        <div id="profileDeletedPanel" class="profile-panel" hidden></div>
       </section>
 
       <section id="settingsView" aria-labelledby="settingsHeading" hidden>
@@ -649,6 +661,7 @@
         <strong id="sidebarUserName">Player</strong>
         <span id="sidebarUserMeta">Not signed in</span>
       </span>
+      <span class="sidebar-user-chevron" aria-hidden="true">›</span>
     </button>
   </div>
 
@@ -689,7 +702,7 @@
 
           <div class="detail-actions">
             <button id="favoriteEntry" class="btn btn-ghost" type="button" aria-pressed="false">
-              Pin to Top 4
+              Pin to Top 10
             </button>
             <button id="editEntry" class="btn btn-ghost" type="button">
               Edit entry

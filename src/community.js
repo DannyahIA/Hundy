@@ -434,7 +434,7 @@
   function avatarEl(profile, cls) {
     const wrap = el('span', '', 'avatar ' + (cls || ''));
     const label = String(profile?.display_name || profile?.username || 'player');
-    const mono = el('span', (label.trim()[0] || 'P').toUpperCase(), 'avatar-mono');
+    const mono = el('span', (label.match(/\p{L}/u)?.[0] || 'P').toUpperCase(), 'avatar-mono');
     wrap.append(mono);
     const avatarUrl = okImage(profile?.avatar_url, AVATAR_HOSTS);
     if (avatarUrl) {
@@ -778,9 +778,9 @@
     }).catch(() => {});
   }
 
-  /* Top 4 sync (005): app.js announces favorite changes; we mirror
+  /* Top 10 sync (005): app.js announces favorite changes; we mirror
      them so other people can inspect the profile. No migration or
-     no session = silent no-op, local Top 4 keeps working. */
+     no session = silent no-op, local Top 10 keeps working. */
   async function syncFavorites(favorites) {
     if (!configured() || !load()) return;
     try {
@@ -788,22 +788,36 @@
       await ensureProfile(s);
       await call('/rest/v1/profile_favorites?owner=eq.' + encodeURIComponent(s.id), { method: 'DELETE' });
       if (favorites.length) {
-        const favRows = favorites.slice(0, 4).map((e, i) => ({
+        const favRows = favorites.slice(0, 10).map((e, i) => ({
           owner: s.id, entry_id: e.id, position: i,
           game_name: e.game_name, appid: e.appid ?? null,
           cover_url: okImage(e.cover_url, COVER_HOSTS), rating: e.rating,
           igdb_id: igdbId(e.igdb_id),
           updated_at: new Date().toISOString(),
         }));
+        const postRows = async (rowsToPost) => {
+          try {
+            await call('/rest/v1/profile_favorites',
+              { method: 'POST', body: rowsToPost });
+          } catch (e) {
+            if (!missingColumn(e, 'igdb_id')) throw e;
+            await call('/rest/v1/profile_favorites', {
+              method: 'POST',
+              body: rowsToPost.map(({ igdb_id, ...rest }) => rest),
+            });
+          }
+        };
         try {
-          await call('/rest/v1/profile_favorites',
-            { method: 'POST', body: favRows });
+          await postRows(favRows);
         } catch (e) {
-          if (!missingColumn(e, 'igdb_id')) throw e;
-          await call('/rest/v1/profile_favorites', {
-            method: 'POST',
-            body: favRows.map(({ igdb_id, ...rest }) => rest),
-          });
+          /* 015_top_ten_favorites.sql not run yet: the position
+             check still caps at 4. The delete above already
+             cleared the synced set, so re-post the first four
+             instead of losing the synced favorites; pins 5-10
+             stay local until the migration runs. */
+          if (favRows.length <= 4) throw e;
+          console.warn('[community] Top 10 sync needs supabase/015_top_ten_favorites.sql; synced first 4', e);
+          await postRows(favRows.slice(0, 4));
         }
       }
     } catch (e) { console.warn('[community] favorites sync skipped (005 migration?)', e); }
@@ -811,6 +825,30 @@
   document.addEventListener('savepoint:favorites-changed', (e) => {
     syncFavorites(Array.isArray(e.detail) ? e.detail : []);
   });
+
+  /* Own-profile counters (prototype: Finished / On shelf / Kudos /
+     Friends). Kudos received and accepted friends come from the
+     server; any failure degrades that counter to an honest dash
+     in app.js instead of inventing a number. Terms are never
+     prompted from the Profile render -- unaccepted means nulls. */
+  window.SPProfileCounts = async () => {
+    if (!configured() || !load() || (window.SPTerms && !window.SPTerms.accepted())) {
+      return { kudos: null, friends: null };
+    }
+    const me = (await session()).id;
+    const [links, kudos] = await Promise.allSettled([
+      call('/rest/v1/friendships?select=requester,addressee,status&status=eq.accepted')
+        .then(rows),
+      call('/rest/v1/kudos?select=entry_id&entry_owner=eq.' +
+        encodeURIComponent(me) + '&limit=1000').then(rows),
+    ]);
+    return {
+      friends: links.status === 'fulfilled'
+        ? links.value.filter((l) => l.requester === me || l.addressee === me).length
+        : null,
+      kudos: kudos.status === 'fulfilled' ? kudos.value.length : null,
+    };
+  };
 
   /* Two surfaces (Dan, 2026-12-26): Community = public feed from
      everyone who chose to post publicly; Friends = accepted friends
@@ -824,13 +862,35 @@
   let mode = 'community'; // 'community' | 'friends'
   const tabCommunity = el('button', 'Community', 'tab-button');
   const tabFriends = el('button', 'Friends', 'tab-button');
-  [tabCommunity, tabFriends].forEach((t) => { t.type = 'button'; tabs.insertBefore(t, tabs.lastElementChild); });
+  tabCommunity.dataset.view = 'community';
+  tabFriends.dataset.view = 'friends';
+  [tabCommunity, tabFriends].forEach((t) => {
+    t.type = 'button';
+    t.setAttribute('aria-selected', 'false');
+    tabs.insertBefore(t, tabs.lastElementChild);
+  });
+  /* One selected sidebar item, ever: class and aria-selected are
+     set together on every tab. Painting selection from a stale
+     aria-selected was the double-highlight bug (Dan, 2026-12-28:
+     Community + Settings both marked). */
+  const markTab = (current) => {
+    tabs.querySelectorAll('.tab-button').forEach((t) => {
+      const active = t === current;
+      t.classList.toggle('is-active', active);
+      t.setAttribute('aria-selected', String(active));
+    });
+  };
   const open = (which) => {
     mode = which;
+    /* Leaving Profile for the feed clears the user card's
+       active state (Profile has no sidebar item; the card is
+       its door and its indicator). */
+    const userCard = document.getElementById('sidebarUser');
+    userCard?.classList.remove('is-active');
+    userCard?.removeAttribute('aria-current');
     window.SPAnalytics?.track('community_feed_viewed', { feed: which, configured: configured() });
     [...main.children].forEach((sec) => (sec.hidden = sec !== view));
-    tabs.querySelectorAll('.tab-button').forEach((t) =>
-      t.classList.toggle('is-active', t === (which === 'friends' ? tabFriends : tabCommunity)));
+    markTab(which === 'friends' ? tabFriends : tabCommunity);
     show().catch((e) => console.warn('[community]', e));
   };
   tabCommunity.onclick = () => open('community');
@@ -839,8 +899,7 @@
     const picked = e.target.closest('.tab-button');
     if (picked && picked !== tabCommunity && picked !== tabFriends) {
       view.hidden = true;
-      tabCommunity.classList.remove('is-active');
-      tabFriends.classList.remove('is-active');
+      markTab(picked);
     }
   });
 
@@ -913,30 +972,60 @@
     const author = entry.profiles || {};
     const authorName = author.display_name || author.username || 'player';
 
-    const head = el('div', '', 'post-head');
-    const authorRow = el('div', '', 'post-author');
+    card.dataset.kind = entry.clip_path || entry.external_media_url ? 'clips' : 'reviews';
+    card.dataset.review = entry.review ? '1' : '';
+    card.dataset.eleven = Number(entry.rating) >= 11 ? '1' : '';
+    const head = el('div', '', 'post-head feed-who');
     const who = btn(authorName, () => show(entry.owner), 'post-who');
-    const meta = el('span', [author.username ? '@' + author.username : '',
-      relativeTime(entry.updated_at)].filter(Boolean).join(' · '), 'post-meta');
-    authorRow.append(avatarEl(author), who, meta);
-    const audience = el('span',
-      entry.owner === ctx?.me ? 'Your post'
-        : entry.visibility === 'public' ? 'Community' : 'Friends only',
-      'post-audience');
-    head.append(authorRow, audience);
-    card.append(head, el('h3', entry.game_name || 'Untitled game', 'post-game'));
+    const nameBlock = el('span', '', 'feed-name-block');
+    nameBlock.append(who, el('span',
+      (author.username ? '@' + author.username + ' · ' : '') +
+      (entry.owner === ctx?.me ? 'you · finished' : 'finished'), 'feed-sub'));
+    const when = el('span', '', 'feed-when');
+    if (Number(entry.rating) >= 11) when.append(el('span', '11', 'feed-eleven'));
+    when.append(el('span', relativeTime(entry.updated_at)));
+    head.append(avatarEl(author), nameBlock, when);
+    card.append(head);
 
     const media = el('div', '', 'post-media');
-    const score = el('div', '', 'post-score');
+    const score = el('div', '', 'post-score' + (Number(entry.rating) === 11 ? ' is-eleven' : ''));
     const value = Number(entry.rating);
-    score.append(document.createTextNode(Number.isFinite(value) ? String(value) : '–'),
-      el('small', '/10'));
+    score.textContent = Number.isFinite(value) ? String(value) : '–';
     score.setAttribute('aria-label', 'Score ' + (Number.isFinite(value) ? value : 'unknown') + ' of 10');
     const mediaKind = entry.clip_path && entry.screenshot_path ? 'Clip + print'
       : entry.clip_path ? 'Ending clip'
       : entry.external_media_url ? 'Clip link'
       : entry.screenshot_path ? 'Print' : 'No media';
     const kind = el('span', mediaKind, 'post-media-kind');
+    kind.hidden = true;
+    /* Prototype card: art host under a fixed overlay -- ghost
+       initial, scrim, 'You finished' + Anton title over the art,
+       white score slab bottom-right, play chip top-left. */
+    const art = el('div', '', 'post-media-art');
+    art.append(el('div', '', 'post-media-slab'));
+    const ghost = el('span',
+      ((entry.game_name || '').match(/\p{L}/u)?.[0] || 'S').toUpperCase(),
+      'post-media-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    const copy = el('div', '', 'post-media-copy');
+    copy.append(el('span', 'You finished', 'post-media-kicker'),
+      el('h3', entry.game_name || 'Untitled game', 'post-game'));
+    let chip = null;
+    let pendingPlay = false;
+    if (entry.clip_path) {
+      chip = el('button', '', 'post-play-chip');
+      chip.type = 'button';
+      chip.append(el('span', '', 'post-play-tri'),
+        el('span', 'Watch ending', 'post-play-label'));
+      chip.onclick = () => {
+        const video = art.querySelector('video');
+        if (!video || !video.src) { pendingPlay = true; loadMedia(); return; }
+        if (video.paused) { video.muted = false; video.loop = false; video.play(); }
+        else video.pause();
+      };
+    }
+    media.append(art, ghost, copy, score);
+    if (chip) media.append(chip);
     let revealed = !entry.spoiler;
 
     const loadMedia = () => {
@@ -945,9 +1034,8 @@
       media.classList.add('is-loading');
       const fail = () => {
         media.classList.remove('is-loading');
-        media.replaceChildren(el('p', 'Media could not load.', 'post-media-note'),
-          btn('Retry', () => { delete media.dataset.loaded; loadMedia(); }, 'post-action'),
-          score, kind);
+        art.replaceChildren(el('p', 'Media could not load.', 'post-media-note'),
+          btn('Retry', () => { delete media.dataset.loaded; loadMedia(); }, 'post-action'));
       };
       if (entry.clip_path) {
         const video = el('video');
@@ -956,7 +1044,7 @@
         video.playsInline = true;
         video.loop = true;
         video.setAttribute('aria-label', 'Ending clip of ' + (entry.game_name || 'this game'));
-        media.replaceChildren(video, score, kind);
+        art.replaceChildren(video);
         Promise.all([
           signedMedia('clips', entry.clip_path),
           entry.screenshot_path
@@ -965,6 +1053,15 @@
         ]).then(([clipUrl, shotUrl]) => {
           if (shotUrl) video.poster = shotUrl;
           video.src = clipUrl;
+          video.addEventListener('loadedmetadata', () => {
+            const label = chip?.querySelector('.post-play-label');
+            if (label && Number.isFinite(video.duration)) {
+              const m = Math.floor(video.duration / 60);
+              const sec = String(Math.floor(video.duration % 60)).padStart(2, '0');
+              label.textContent = 'Watch ending · ' + m + ':' + sec;
+            }
+            if (pendingPlay) { pendingPlay = false; video.muted = false; video.play(); }
+          });
           media.classList.remove('is-loading');
           const box = window.SPPlayer?.enhance(video, { scoreEl: score, source: 'community' }) || media;
           /* Muted hover preview; click is the sound-on play. While
@@ -1008,24 +1105,31 @@
         media.classList.remove('is-loading');
         const box = el('div', '', 'post-external-media');
         window.SPMedia.renderEmbed(box, entry.external_media_url);
-        media.replaceChildren(box, score, kind);
+        art.replaceChildren(box);
       } else if (entry.screenshot_path) {
         const img = el('img', '', 'post-screenshot');
         img.alt = 'Screenshot of the ending of ' + (entry.game_name || 'this game');
         img.loading = 'lazy';
         img.onload = () => media.classList.remove('is-loading');
         img.onerror = fail;
-        media.replaceChildren(img, score, kind);
+        art.replaceChildren(img);
         signedMedia('screenshots', entry.screenshot_path)
           .then((url) => { img.src = url; })
           .catch(fail);
       } else {
         media.classList.remove('is-loading');
-        const slab = el('div', '', 'post-media-empty');
-        slab.append(el('span', (entry.game_name || 'S').trim()[0]?.toUpperCase() || 'S',
-          'post-media-monogram'),
-          el('span', 'Shared without clip or print', 'post-media-note'));
-        media.replaceChildren(slab, score, kind);
+        /* No clip/print: same 16:9, cover art fills it when the
+           entry carries one, flat mass + ghost otherwise. */
+        const cover = okImage(entry.cover_url, COVER_HOSTS);
+        if (cover) {
+          const img = el('img', '', 'post-screenshot');
+          img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+          img.onerror = () => img.remove();
+          img.src = cover;
+          art.replaceChildren(img);
+        } else {
+          art.replaceChildren(el('div', '', 'post-media-empty'));
+        }
       }
     };
 
@@ -1041,14 +1145,20 @@
           b.remove();
           loadMedia();
         }, 'post-action post-reveal'));
-      media.append(el('div', '', 'post-media-slab'), veil, score, kind);
+      media.append(veil);
     } else {
-      media.append(el('div', '', 'post-media-slab'), score, kind);
       whenNearViewport(media, loadMedia);
     }
     card.append(media);
 
-    const review = entry.review ? el('p', entry.review, 'post-review') : null;
+    const review = entry.review ? el('p', '', 'post-review') : null;
+    if (review) {
+      const cut = entry.review.search(/\.\s/);
+      if (cut > 0) {
+        review.append(el('strong', entry.review.slice(0, cut + 1)),
+          document.createTextNode(entry.review.slice(cut + 1)));
+      } else review.textContent = entry.review;
+    }
     if (review) {
       if (entry.spoiler) review.classList.add('spoiler-blur');
       card.append(review);
@@ -1058,7 +1168,6 @@
     if (igdbId(entry.igdb_id)) {
       actions.append(btn('Game page', () => openGamePage(entry), 'post-action'));
     }
-    actions.append(btn('View profile', () => show(entry.owner), 'post-action'));
 
     // Kudos (Strava): one tap, no comment obligation. Hidden on
     // your own posts and when the 004 migration has not run yet.
@@ -1086,47 +1195,40 @@
       const render = () => {
         const given = ctx.given.has(key);
         const n = ctx.counts.get(key) || 0;
-        kudosBtn.textContent = given ? 'Kudos given' : 'Give kudos';
+        kudosBtn.textContent = 'Kudos · ' + n;
         kudosBtn.classList.toggle('is-given', given);
         kudosBtn.setAttribute('aria-pressed', String(given));
-        count.textContent = n ? n + (n === 1 ? ' kudo' : ' kudos') : '';
+        count.textContent = '';
       };
       render();
       actions.append(kudosBtn, count);
     } else if (ctx?.available) {
       const n = ctx.counts.get(entry.owner + '/' + entry.id) || 0;
-      if (n) actions.append(el('span', n + (n === 1 ? ' kudo' : ' kudos'), 'kudos-count'));
+      actions.append(el('span', 'Kudos · ' + n, 'kudos-count feed-kudos-own'));
     }
 
-    /* Delete your own shared post: soft delete with inline
-       confirm. The diary entry on this PC is explicitly not
-       part of this. */
-    if (entry.owner === ctx?.me) {
-      const confirm = el('div', '', 'post-delete-confirm');
-      confirm.hidden = true;
-      confirm.append(el('span',
-        'Remove from Community/Friends? Restorable for 7 days in Profile. ' +
-        'Your local diary entry stays.'));
-      confirm.append(btn('Delete shared post', async () => {
+    /* Delete your own shared post (Community): soft delete,
+       tombstone in place with Undo, no confirm -- the prototype
+       gesture. The diary entry is never part of this. */
+    if (entry.owner === ctx?.me && mode === 'community') {
+      const spacer = el('span', '', 'feed-actions-spacer');
+      actions.append(spacer, btn('Delete post', async () => {
         await setEntryDeleted(entry, new Date().toISOString());
-        const parent = card.parentNode;
-        const next = card.nextSibling;
-        card.remove();
-        undoToast(entry, () => {
-          if (parent) parent.insertBefore(card, next);
-          confirm.hidden = true;
-        });
+        const tomb = el('div', '', 'tombstone');
+        tomb.append(el('span', 'Post removed', 'tombstone-kicker'),
+          el('span', 'Soft delete: out of the feed, still in your Diary. You can undo.', 'tombstone-text'),
+          btn('Undo', async () => {
+            await setEntryDeleted(entry, null);
+            tomb.replaceWith(card);
+            renderRecentlyDeleted().catch(() => {});
+          }, 'post-action tombstone-undo'));
+        card.replaceWith(tomb);
         renderRecentlyDeleted().catch(() => {});
-      }, 'post-action post-delete-yes'),
-      btn('Keep it', () => { confirm.hidden = true; }, 'post-action'));
-      actions.append(btn('Delete shared post', () => {
-        confirm.hidden = false;
-        confirm.scrollIntoView?.({ block: 'nearest' });
       }, 'post-action post-delete'));
-      card.append(actions, confirm);
+      card.append(actions);
     } else {
       card.append(actions);
-      if (ctx?.me) card.append(safety(entry.owner, entry.id, false));
+      if (ctx?.me && entry.owner !== ctx.me) card.append(safety(entry.owner, entry.id, false));
     }
     return card;
   }
@@ -1145,8 +1247,7 @@
     const id = igdbId(game?.igdb_id);
     mode = 'community';
     [...main.children].forEach((sec) => (sec.hidden = sec !== view));
-    tabs.querySelectorAll('.tab-button').forEach((t) =>
-      t.classList.toggle('is-active', t === tabCommunity));
+    markTab(tabCommunity);
     const back = btn('Back to feed', () => show(), 'post-action community-back');
     if (!id) {
       view.replaceChildren(el('p', 'Game page', 'eyebrow'), back,
@@ -1364,7 +1465,9 @@
   const trashSection = el('section', '', 'recently-deleted');
   trashSection.id = 'recentlyDeleted';
   const profileView = document.getElementById('profileView');
-  if (profileView) profileView.append(trashSection);
+  const deletedPanel = document.getElementById('profileDeletedPanel');
+  if (deletedPanel) deletedPanel.append(trashSection);
+  else if (profileView) profileView.append(trashSection);
   let trashRenderToken = 0;
   async function renderRecentlyDeleted() {
     if (!profileView) return;
@@ -1441,47 +1544,179 @@
         btn('Try again', () => renderRecentlyDeleted()));
     }
   }
-  tabs.addEventListener('click', (e) => {
-    if (e.target.closest('.tab-button')?.dataset.view === 'profile') {
-      renderRecentlyDeleted().catch(() => {});
-    }
+  /* Profile's only door is the sidebar user card (Dan,
+     2026-12-28): refresh the trash as it opens. */
+  document.getElementById('sidebarUser')?.addEventListener('click', () => {
+    renderRecentlyDeleted().catch(() => {});
   });
   renderRecentlyDeleted().catch(() => {});
 
-  async function show(owner) {
+  /* Screen head (approved prototype, 2026-12-28): quiet tool
+     moment, text straight on the Night -- mono kicker, Anton
+     36 title, muted subtitle, CTA only on Community. No slab,
+     no outlined title, no long lede. */
+  function screenHead(which, subtitle) {
+    const head = el('div', '', 'community-head scr-head');
+    const copy = el('div', '', 'scr-head-copy');
+    copy.append(
+      el('p', which === 'friends' ? 'Your circle' : 'Public feed', 'eyebrow scr-kicker'),
+      el('h2', which === 'friends' ? 'Friends' : 'Community', 'community-title'),
+      el('p', subtitle || (which === 'friends'
+        ? 'Endings from people you actually know.'
+        : 'Endings from everyone, media first. Score over the clip, review after.'),
+        'community-lede scr-sub'));
+    head.append(copy);
+    if (which === 'community') {
+      const cta = el('button', '+ Log a finished game', 'scr-cta');
+      cta.type = 'button';
+      cta.onclick = () => document.getElementById('logButton')?.click();
+      head.append(cta);
+    }
+    return head;
+  }
+
+  /* Full-screen states (prototype): empty / signed-out replace
+     the whole content, headline outlined, one CTA. */
+  function stateBlock(kind, which, extra) {
+    const box = el('div', '', 'feed-state is-' + kind);
+    const goSettings = () =>
+      document.querySelector('.tab-button[data-view="settings"]')?.click();
+    if (kind === 'empty' && which === 'community') {
+      box.append(el('p', 'Community · empty', 'feed-state-kicker'),
+        el('h2', 'Silence\nin the square', 'feed-state-head is-outlined'),
+        el('p', 'No public endings yet. The first one can be yours: finish a game, keep the clip and share it — the community starts from one ending.', 'feed-state-text'));
+      const cta = el('button', '+ Log a finished game', 'scr-cta');
+      cta.type = 'button';
+      cta.onclick = () => document.getElementById('logButton')?.click();
+      box.append(cta);
+    } else if (kind === 'empty') {
+      box.append(el('p', 'Friends · empty', 'feed-state-kicker'),
+        el('h2', 'Empty\ncircle', 'feed-state-head is-outlined'),
+        el('p', 'No friends yet. Pass your friend code along or search a username — this feed is only people you invited.', 'feed-state-text'));
+      if (extra) {
+        const cta = el('button', 'Copy my friend code', 'scr-cta');
+        cta.type = 'button';
+        cta.onclick = async () => {
+          await navigator.clipboard.writeText(extra);
+          cta.textContent = 'Copied \u2713';
+          setTimeout(() => { cta.textContent = 'Copy my friend code'; }, 1800);
+        };
+        box.append(cta);
+      }
+    } else if (which === 'community') {
+      const head = el('h2', '', 'feed-state-head');
+      head.append(el('span', 'Watch the', 'is-outlined-line'),
+        el('span', 'endings', 'is-solid-line'));
+      box.append(el('p', 'Community · signed out', 'feed-state-kicker'), head,
+        el('p', 'Kudos and sharing your own endings need an account. Sign in and your local diary comes with you.', 'feed-state-text'));
+      const row = el('div', '', 'feed-state-actions');
+      const signIn = el('button', 'Sign in', 'scr-cta');
+      signIn.type = 'button'; signIn.onclick = goSettings;
+      row.append(signIn);
+      box.append(row);
+    } else {
+      const head = el('h2', '', 'feed-state-head');
+      head.append(el('span', 'Your circle', 'is-outlined-line'),
+        el('span', 'waits', 'is-solid-line'));
+      box.append(el('p', 'Friends · signed out', 'feed-state-kicker'), head,
+        el('p', 'Friends, invites and your friend code live on the account. Sign in to see who finished what — and for your code to work outside this PC.', 'feed-state-text'));
+      const row = el('div', '', 'feed-state-actions');
+      const signIn = el('button', 'Sign in', 'scr-cta');
+      signIn.type = 'button'; signIn.onclick = goSettings;
+      const create = el('button', 'Create account \u2192', 'feed-state-ghost');
+      create.type = 'button'; create.onclick = goSettings;
+      row.append(signIn, create);
+      box.append(row);
+    }
+    return box;
+  }
+
+  /* Hang row: white rule, meta left, filter tabs hanging below
+     it at right, active inverted white (prototype). */
+  function hangRow(which, feed, onCount) {
+    const row = el('div', '', 'hang-row');
+    const meta = el('span', which === 'friends' ? 'From your circle' : '', 'hang-meta');
+    const tabsWrap = el('div', '', 'hang-tabs');
+    const defs = which === 'friends'
+      ? [['all', 'All'], ['clips', 'Clips'], ['11s', '11s']]
+      : [['all', 'All'], ['clips', 'Clips'], ['reviews', 'Reviews'], ['11s', '11s']];
+    const apply = (key) => {
+      let shown = 0;
+      [...feed.children].forEach((card) => {
+        const ok = key === 'all' || (key === 'clips' && card.dataset.kind === 'clips')
+          || (key === 'reviews' && card.dataset.review === '1')
+          || (key === '11s' && card.dataset.eleven === '1');
+        card.hidden = !ok;
+        if (ok) shown += 1;
+      });
+      let empty = feed.querySelector('.feed-filter-empty');
+      if (!shown && feed.children.length) {
+        if (!empty) {
+          empty = el('p', 'No endings in this filter right now.', 'feed-filter-empty');
+          feed.append(empty);
+        }
+        empty.hidden = false;
+      } else if (empty) empty.hidden = true;
+      if (which === 'community') {
+        meta.textContent = shown + (shown === 1 ? ' recent ending' : ' recent endings');
+      }
+      if (onCount) onCount(shown);
+    };
+    defs.forEach(([key, label], i) => {
+      const tab = el('button', label, 'hang-tab' + (i === 0 ? ' is-active' : ''));
+      tab.type = 'button';
+      tab.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+      tab.onclick = () => {
+        tabsWrap.querySelectorAll('.hang-tab').forEach((t) => {
+          t.classList.toggle('is-active', t === tab);
+          t.setAttribute('aria-pressed', t === tab ? 'true' : 'false');
+        });
+        apply(key);
+      };
+      tabsWrap.append(tab);
+    });
+    row.append(meta, tabsWrap);
+    row._apply = () => apply('all');
+    return row;
+  }
+
+  async function show(owner, limit) {
+    limit = limit || 30;
     const title = mode === 'friends' ? 'Friends' : 'Community';
     const skeleton = el('div', '', 'feed-skeleton');
     skeleton.setAttribute('aria-busy', 'true');
     skeleton.setAttribute('aria-label', 'Loading feed');
-    for (let i = 0; i < 3; i += 1) {
+    if (!owner) {
+      skeleton.append(el('div', '', 'skeleton-head'));
+      if (mode === 'friends') {
+        const top = el('div', '', 'skeleton-friends-top');
+        top.append(el('div', '', 'skeleton-block'), el('div', '', 'skeleton-block'));
+        skeleton.append(top);
+      }
+    }
+    for (let i = 0; i < 2; i += 1) {
       const ghost = el('article', '', 'post post-skeleton');
       ghost.setAttribute('aria-hidden', 'true');
       ghost.append(el('div', '', 'skeleton-line skeleton-author'),
-        el('div', '', 'skeleton-line skeleton-title'),
         el('div', '', 'skeleton-media'),
         el('div', '', 'skeleton-line skeleton-review'));
       skeleton.append(ghost);
     }
-    view.replaceChildren(el('p', mode === 'friends' ? 'Endings from your friends' : 'Endings from everyone', 'eyebrow'),
-      skeleton);
-    const nodes = [el('p', mode === 'friends' ? 'Endings from your friends' : 'Endings from everyone', 'eyebrow')];
+    skeleton.append(el('p', mode === 'friends' ? 'Loading circle…' : 'Loading feed…',
+      'skeleton-caption'));
+    view.replaceChildren(skeleton);
+    const nodes = [];
+    let emptyState = null;
+    let ownerCounters = null;
 
     if (!configured()) {
-      nodes.push(
-        el('p', 'Endings shared by other players will live here.', 'community-lede'),
+      view.replaceChildren(
         note('Community is not set up yet.',
           'It needs a Supabase project (supabase/README.md has the steps). Until then nothing is synced and your diary keeps working offline.'));
-      view.replaceChildren(...nodes);
       return;
     }
     if (!load()) {
-      nodes.push(
-        el('p', mode === 'friends'
-          ? 'Endings from people you actually know.'
-          : 'Public endings from the whole community.', 'community-lede'),
-        note('You are not signed in.',
-          'Sign in with Discord in Settings to see this feed and share your own endings. Your diary keeps working offline either way.'));
-      view.replaceChildren(...nodes);
+      view.replaceChildren(stateBlock('signed-out', mode));
       return;
     }
 
@@ -1499,15 +1734,15 @@
          migration has not run, the visibility filter is refused
          and we retry without it instead of breaking the feed. */
       const embed = 'profiles!entries_owner_fkey(username,display_name,avatar_url)';
-      const fetchEntries = () => call('/rest/v1/entries?select=*,' + embed + '&deleted_at=is.null&order=updated_at.desc&limit=30' + feedFilter)
+      const fetchEntries = () => call('/rest/v1/entries?select=*,' + embed + '&deleted_at=is.null&order=updated_at.desc&limit=' + limit + feedFilter)
         .catch((e) => {
           if (missingColumn(e, 'display_name') || missingColumn(e, 'avatar_url') ||
               /display_name|avatar_url/.test(String(e.serverMessage || ''))) {
-            return call('/rest/v1/entries?select=*,profiles!entries_owner_fkey(username)&deleted_at=is.null&order=updated_at.desc&limit=30' + feedFilter);
+            return call('/rest/v1/entries?select=*,profiles!entries_owner_fkey(username)&deleted_at=is.null&order=updated_at.desc&limit=' + limit + feedFilter);
           }
           if (!feedFilter.includes('visibility')) throw e;
           console.warn('[community] public-feed migration missing, retrying unfiltered', e);
-          return call('/rest/v1/entries?select=*,' + embed + '&deleted_at=is.null&order=updated_at.desc&limit=30');
+          return call('/rest/v1/entries?select=*,' + embed + '&deleted_at=is.null&order=updated_at.desc&limit=' + limit);
         });
       const [profiles, links, fetched, myCode] = await Promise.all([
         call('/rest/v1/profiles?select=id,username,display_name,avatar_url').then(rows)
@@ -1534,45 +1769,139 @@
         : fetched;
 
       if (owner) {
-        nodes.push(btn('Back to feed', () => show(), 'post-action community-back'));
-        const profile = el('div', '', 'profile-head');
-        profile.append(el('p', owner === me ? 'Your profile' : 'Player profile', 'eyebrow'));
-        const profileTitle = el('div', '', 'post-author');
-        profileTitle.append(avatarEl(profileOf(owner), 'avatar-lg'),
-          el('h3', name(owner), 'community-owner'));
-        profile.append(profileTitle,
-          el('p', entries.length + (entries.length === 1 ? ' shared ending' : ' shared endings') +
-            (entries.length ? ' · ' + (entries.reduce((a, e) => a + Number(e.rating || 0), 0) / entries.length).toFixed(1) + ' average' : ''),
-            'community-lede'));
-        nodes.push(profile);
-        // Their Top 4 (005). Missing migration = honest note, feed below still works.
+        const who = profileOf(owner);
+        const ownerName = name(owner);
+        const initial = (ownerName.match(/\p{L}/u)?.[0] || 'P').toUpperCase();
+        const rated = entries.map((e) => Number(e.rating))
+          .filter((r) => Number.isFinite(r));
+        const avg = rated.length
+          ? (rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(1)
+          : '—';
+        const elevens = rated.filter((r) => r >= 11).length;
+        const clips = entries.filter((e) => e.clip_path).length;
+        const topEntry = [...entries]
+          .sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0))[0];
+
+        /* Same identity poster as the own Profile, faithful to
+           the approved prototype: dark left column, flat accent
+           mass right with the avatar inside it and the average
+           anchored bottom-right, counters above the white rule,
+           hang meta below it. No game art, no competing header;
+           Back to feed rides quietly in the hang row. Their
+           shelf and friend count are not public data, so those
+           counters name what is actually visible instead. */
+        const poster = el('div', '', 'profile-hero community-profile-hero');
+        const mainCol = el('div', '', 'ph-main');
+        const ghost = el('span', initial, 'ph-ghost');
+        ghost.setAttribute('aria-hidden', 'true');
+        const outlined = el('p', 'Every ending, kept', 'ph-outlined');
+        outlined.setAttribute('aria-hidden', 'true');
+        const bio = el('p', '', 'ph-bio');
+        const bioLead = el('strong',
+          entries.length + (entries.length === 1 ? ' shared ending' : ' shared endings'));
+        bio.append(bioLead, document.createTextNode(
+          ' — ' + clips + (clips === 1 ? ' ending clip' : ' ending clips') + ' shared.' +
+          (topEntry && Number(topEntry.rating) >= 11
+            ? ' ' + (topEntry.game_name || 'One game') + ' is the 11.' : '')));
+        const counters = el('div', '', 'ph-counters');
+        const counter = (value, label) => {
+          const box = el('div', '', 'ph-counter');
+          const b = el('b', value);
+          box.append(b, el('span', label));
+          return box;
+        };
+        const kudosCounter = counter('—', 'Kudos');
+        ownerCounters = kudosCounter.querySelector('b');
+        counters.append(
+          counter(String(entries.length), 'Shared'),
+          counter(String(clips), 'Ending clips'),
+          kudosCounter,
+          counter(String(elevens), elevens === 1 ? 'Eleven' : 'Elevens'));
+        const dissolve = el('div', '', 'ph-dissolve');
+        dissolve.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < 56; i += 1) {
+          const sq = el('span');
+          sq.style.opacity = String(Math.max(0, 1 - (i % 28) / 28 - (i >= 28 ? .35 : 0)));
+          dissolve.append(sq);
+        }
+        mainCol.append(ghost,
+          el('p', 'Profile · public identity', 'ph-kicker'),
+          outlined, el('h3', ownerName, 'ph-name'), bio, counters, dissolve);
+
+        const mass = el('div', '', 'ph-mass');
+        const massGhost = el('span', initial, 'ph-mass-ghost');
+        massGhost.setAttribute('aria-hidden', 'true');
+        const avatarWrap = el('span', initial, 'ph-avatar');
+        const avatarUrl = okImage(who.avatar_url,
+          ['cdn.discordapp.com', 'media.discordapp.net']);
+        if (avatarUrl) {
+          const img = el('img');
+          img.src = avatarUrl; img.alt = ''; img.referrerPolicy = 'no-referrer';
+          img.onerror = () => { img.remove(); avatarWrap.textContent = initial; };
+          avatarWrap.textContent = '';
+          avatarWrap.append(img);
+        }
+        const avgLabel = el('div', '', 'ph-average-label');
+        avgLabel.append(el('p', 'Average score'),
+          el('p', rated.length + (rated.length === 1 ? ' score' : ' scores') +
+            (elevens ? ' · ' + elevens + (elevens === 1 ? ' eleven' : ' elevens') : '')));
+        const avgEl = el('p', avg, 'ph-average');
+        avgEl.setAttribute('aria-label', 'Average score ' + avg + ' of 10');
+        mass.append(massGhost, avatarWrap, avgLabel, avgEl);
+
+        const hang = el('div', '', 'ph-hang');
+        hang.append(
+          el('p', (who.username ? '@' + who.username + ' · ' : '') +
+            'Top 10 · shared endings', 'ph-hang-meta'),
+          btn('Back to feed', () => show(), 'btn btn-ghost community-back'));
+        poster.append(mainCol, mass, hang);
+        nodes.push(poster);
+
+        // Their Top 10 in their saved order (005; capacity 10 via
+        // 015, order via profile_favorites.position). Five slots
+        // show until a sixth is pinned, then ten. Every card
+        // shows its position, never a generic badge.
         try {
           const favs = rows(await call('/rest/v1/profile_favorites?select=*&owner=eq.' +
-            encodeURIComponent(owner) + '&order=position.asc'));
-          const top = el('div', '', 'profile-top4');
-          top.append(el('h3', 'Top 4'));
-          if (favs.length) {
-            const grid = el('div', '', 'profile-top4-grid');
-            favs.forEach((f) => {
-              const cell = el('div', '', 'profile-top4-cell');
-              const favCover = okImage(f.cover_url, COVER_HOSTS);
-              if (favCover) {
-                const img = el('img'); img.src = favCover; img.alt = ''; img.loading = 'lazy';
-                img.referrerPolicy = 'no-referrer';
-                img.onerror = () => img.remove();
-                cell.append(img);
-              }
-              cell.append(el('span', f.game_name, 'profile-top4-name'),
-                el('span', String(f.rating) + '/10', 'profile-top4-rating'));
-              if (igdbId(f.igdb_id)) {
-                cell.append(btn('Game page', () => openGamePage(f), 'post-action'));
-              }
-              grid.append(cell);
-            });
-            top.append(grid);
-          } else {
-            top.append(el('p', 'No favorites pinned yet.', 'community-lede'));
+            encodeURIComponent(owner) + '&order=position.asc')).slice(0, 10);
+          const top = el('div', '', 'top-four community-top10');
+          const topHead = el('div', '', 'profile-sec-head');
+          topHead.append(el('h3', 'Top 10'),
+            el('p', 'In ' + ownerName + '’s order'));
+          top.append(topHead);
+          const grid = el('div', '', 'top-four-grid' + (favs.length > 5 ? ' is-expanded' : ''));
+          favs.forEach((f, rank) => {
+            const cell = el('article', '', 'top10-cell');
+            const wrap = el('span', '', 'cover-wrap top10-wrap');
+            const favCover = okImage(f.cover_url, COVER_HOSTS);
+            if (favCover) {
+              const img = el('img'); img.src = favCover; img.alt = ''; img.loading = 'lazy';
+              img.referrerPolicy = 'no-referrer';
+              img.onerror = () => img.remove();
+              wrap.append(img);
+            } else {
+              wrap.append(el('span', ((f.game_name || '').match(/\p{L}/u)?.[0] || 'S').toUpperCase(),
+                'post-media-monogram'));
+            }
+            const overlay = el('span', '', 'card-overlay');
+            overlay.setAttribute('aria-hidden', 'true');
+            wrap.append(el('span', '#' + (rank + 1), 'top10-rank'),
+              el('span', String(f.rating),
+                'rating-badge' + (Number(f.rating) >= 11 ? ' is-eleven' : '')),
+              overlay);
+            cell.append(wrap, el('span', f.game_name, 'top10-name'));
+            if (igdbId(f.igdb_id)) {
+              cell.append(btn('Game page', () => openGamePage(f), 'post-action'));
+            }
+            grid.append(cell);
+          });
+          const slots = favs.length > 5 ? 10 : 5;
+          for (let i = favs.length; i < slots; i += 1) {
+            const slot = el('div', '', 'top-four-slot');
+            slot.textContent = favs.length ? '—' : 'No favorites pinned yet';
+            grid.append(slot);
           }
+          top.append(grid);
           nodes.push(top);
         } catch (e) {
           console.warn('[community] profile favorites unavailable (005 migration?)', e);
@@ -1580,144 +1909,181 @@
             'They need supabase/005_profile_favorites.sql run in the Supabase SQL editor. Shared endings below still work.'));
         }
       } else if (mode === 'friends') {
-        nodes.push(el('p', 'Endings from people you actually know. Sharing defaults to friends; public is always a deliberate choice.', 'community-lede'));
-        const tools = el('div', '', 'friends-tools');
-        tools.append(el('h3', 'Your circle'));
-        if (myCode) {
-          const codeRow = el('div', '', 'friend-code-row friend-ticket');
-          const codeEl = el('span', myCode, 'friend-code');
-          const codeBarcode = barcodeEl(myCode);
-          codeRow.append(el('span', 'Your friend code', 'kudos-count'), codeEl, codeBarcode,
-            btn('Copy', async (b) => {
-              await navigator.clipboard.writeText(codeEl.textContent);
-              b.textContent = 'Copied';
-              setTimeout(() => { b.textContent = 'Copy'; }, 1600);
-            }, 'post-action'),
-            btn('Rotate', async (b) => {
-              const fresh = await call('/rest/v1/rpc/rotate_friend_code',
-                { method: 'POST', body: {} });
-              if (typeof fresh === 'string' && fresh) {
-                codeEl.textContent = fresh;
-                codeBarcode.replaceWith(barcodeEl(fresh));
-                b.textContent = 'Rotated';
-              }
-            }, 'post-action'));
-          tools.append(codeRow);
+        const pending = links.filter((l) => l.status === 'pending' && l.addressee === me);
+        const outgoing = links.filter((l) => l.status === 'pending' && l.requester === me);
+        nodes.push(screenHead('friends',
+          friendIds.size + (friendIds.size === 1 ? ' friend' : ' friends') +
+          ' · ' + pending.length +
+          (pending.length === 1 ? ' invite waiting' : ' invites waiting')));
+        if (!friendIds.size && !pending.length) {
+          emptyState = stateBlock('empty', 'friends', myCode);
         }
-        const input = el('input');
-        input.type = 'text';
-        input.placeholder = 'Friend code';
-        input.setAttribute('aria-label', 'Friend code');
-        const addRow = el('div', '', 'friend-add-row');
-        addRow.append(input, btn('Add friend', async () => {
-          if (!input.value.trim()) throw new Error('Paste a friend code first.');
-          await call('/rest/v1/rpc/request_friend', { method: 'POST', body: { code: input.value.trim() } });
-          window.SPAnalytics?.track('friend_invite_sent');
-          await show();
-        }));
-        tools.append(addRow);
-        /* Search by username (007 RPC, minimum identity only).
-           Discord's own friend list needs the restricted
-           relationships.read scope — not promised; code + search
-           is the path (see TODO). */
-        const searchInput = el('input');
-        searchInput.type = 'text';
-        searchInput.placeholder = 'Search username';
-        searchInput.setAttribute('aria-label', 'Search username');
-        const searchResults = el('div', '', 'friend-search-results');
-        const searchRow = el('div', '', 'friend-add-row');
-        searchRow.append(searchInput, btn('Search', async () => {
-          const q = searchInput.value.trim();
-          if (q.length < 2) throw new Error('Type at least 2 characters.');
+        /* Circle before feed (prototype): ticket + find box in
+           full content width, invites, presence strip, feed. */
+        const top = el('div', '', 'friends-top');
+        const ticket = el('div', '', 'code-ticket');
+        if (myCode) {
+          const codeEl = el('p', myCode, 'friend-code');
+          let codeBarcode = barcodeEl(myCode);
+          const copyBtn = btn('Copy code', async (b) => {
+            await navigator.clipboard.writeText(codeEl.textContent);
+            b.textContent = 'Copied \u2713';
+            setTimeout(() => { b.textContent = 'Copy code'; }, 1800);
+          }, 'invite-btn');
+          const rotateBtn = btn('Rotate', async (b) => {
+            const fresh = await call('/rest/v1/rpc/rotate_friend_code',
+              { method: 'POST', body: {} });
+            if (typeof fresh === 'string' && fresh) {
+              codeEl.textContent = fresh;
+              const next = barcodeEl(fresh);
+              codeBarcode.replaceWith(next);
+              codeBarcode = next;
+              b.textContent = 'Rotated';
+              setTimeout(() => { b.textContent = 'Rotate'; }, 1800);
+            }
+          }, 'post-action ticket-rotate');
+          const ticketActions = el('div', '', 'ticket-actions');
+          ticketActions.append(copyBtn, rotateBtn);
+          ticket.append(el('p', 'Your friend code', 'ticket-caption'), codeEl, codeBarcode,
+            el('p', 'Pass the code to whoever you want in your circle. The barcode lives only here, inside the ticket — small, contained, never across the screen.', 'ticket-text'),
+            ticketActions);
+        } else {
+          ticket.append(el('p', 'Your friend code', 'ticket-caption'),
+            el('p', 'Your code could not be loaded. Reopen Friends in a moment.', 'ticket-text'));
+        }
+        /* One find box for username or code (prototype). A code
+           shape sends the request; anything else searches
+           usernames as you type (007 RPC, minimum identity). */
+        const findBox = el('div', '', 'find-box');
+        const findInput = el('input');
+        findInput.type = 'text';
+        findInput.placeholder = '@username or SP-0000-X';
+        findInput.setAttribute('aria-label', 'Find by username or code');
+        const findResults = el('div', '', 'friend-search-results');
+        let findTimer = 0;
+        const personRow = (pr, sub, action) => {
+          const row = el('div', '', 'person-row');
+          const block = el('span', '', 'feed-name-block');
+          block.append(el('span', pr.display_name || pr.username, 'person-name'),
+            el('span', sub, 'feed-sub'));
+          row.append(avatarEl(pr), block, action);
+          return row;
+        };
+        const runFind = async () => {
+          const q = findInput.value.trim().replace(/^@/, '');
+          findResults.replaceChildren();
+          if (q.length < 2) return;
+          if (/^SP-[A-Za-z0-9-]+$/i.test(q)) {
+            const invite = btn('Invite', async (b) => {
+              await call('/rest/v1/rpc/request_friend', { method: 'POST', body: { code: q } });
+              window.SPAnalytics?.track('friend_invite_sent');
+              b.textContent = 'Invite sent \u2713';
+              b.classList.add('is-sent');
+            }, 'invite-btn');
+            findResults.append(personRow({ username: q }, 'friend code', invite));
+            return;
+          }
           let found;
           try {
             found = rows(await call('/rest/v1/rpc/search_profiles', { method: 'POST', body: { query: q } }));
           } catch (e) {
-            throw new Error('Username search needs supabase/007_identity_privacy.sql run first. Friend codes still work.');
+            findResults.append(el('p',
+              'Username search needs supabase/007_identity_privacy.sql run first. Friend codes still work.',
+              'find-empty'));
+            return;
           }
-          searchResults.replaceChildren();
           if (!found.length) {
-            searchResults.append(el('p', 'Nobody found with that username. Try their friend code instead.', 'community-lede'));
+            findResults.append(el('p',
+              'Nobody with that username. Check the spelling or ask for their friend code.',
+              'find-empty'));
             return;
           }
           found.forEach((pr) => {
-            const row = el('div', '', 'friend-invite');
-            const who = el('span', '', 'post-author');
-            who.append(avatarEl(pr), el('span',
-              (pr.display_name || pr.username) + ' @' + pr.username));
-            row.append(who, btn('Add', async (b) => {
-              await call('/rest/v1/rpc/request_friend_by_id', { method: 'POST', body: { target: pr.id } });
-              window.SPAnalytics?.track('friend_invite_sent');
-              b.textContent = 'Requested';
-            }, 'post-action'));
-            searchResults.append(row);
+            findResults.append(personRow(pr, '@' + pr.username,
+              btn('Invite', async (b) => {
+                await call('/rest/v1/rpc/request_friend_by_id', { method: 'POST', body: { target: pr.id } });
+                window.SPAnalytics?.track('friend_invite_sent');
+                b.textContent = 'Invite sent \u2713';
+                b.classList.add('is-sent');
+              }, 'invite-btn')));
           });
-        }));
-        tools.append(searchRow, searchResults);
-        const pending = links.filter((l) => l.status === 'pending' && l.addressee === me);
+        };
+        findInput.addEventListener('input', () => {
+          clearTimeout(findTimer);
+          findTimer = setTimeout(() => runFind().catch(() => {}), 400);
+        });
+        findBox.append(el('label', 'Find by username or code', 'find-label'),
+          findInput, findResults);
+        top.append(ticket, findBox);
+        nodes.push(top);
+
+        const invitesHead = el('div', '', 'scr-sec');
+        invitesHead.append(el('h3', 'Invites'),
+          el('span', pending.length
+            ? pending.length + (pending.length === 1
+              ? ' waiting for your answer' : ' waiting for your answer')
+            : 'none waiting', 'scr-sec-sub'));
+        nodes.push(invitesHead);
         if (pending.length) {
-          const invites = el('div', '', 'friend-invites');
-          invites.append(el('h3', 'Invites'));
+          const list = el('div', '', 'invites-list');
           pending.forEach((l) => {
-            const row = el('div', '', 'friend-invite');
-            const who = el('span', '', 'post-author');
-            who.append(avatarEl(profileOf(l.requester)),
-              el('span', name(l.requester) + ' wants to be friends'));
-            row.append(who,
+            const pr = profileOf(l.requester);
+            const actions = el('span', '', 'person-actions');
+            actions.append(
               btn('Accept', async () => {
                 await call('/rest/v1/friendships?requester=eq.' + encodeURIComponent(l.requester) + '&addressee=eq.' + me,
                   { method: 'PATCH', body: { status: 'accepted' } });
                 window.SPAnalytics?.track('friend_accepted');
                 await show();
-              }, 'post-action'),
+              }, 'invite-btn'),
               btn('Decline', async () => {
                 await call('/rest/v1/friendships?requester=eq.' + encodeURIComponent(l.requester) + '&addressee=eq.' + me,
                   { method: 'DELETE' });
                 await show();
-              }, 'post-action'));
-            invites.append(row);
-          });
-          tools.append(invites);
-        }
-        const outgoing = links.filter((l) => l.status === 'pending' && l.requester === me);
-        if (outgoing.length) {
-          tools.append(el('p', 'Waiting on: ' + outgoing.map((l) => name(l.addressee)).join(', '),
-            'community-lede'));
-        }
-        nodes.push(tools);
-        if (friendIds.size) {
-          const list = el('div', '', 'friends-list');
-          list.append(el('h3', friendIds.size + (friendIds.size === 1 ? ' friend' : ' friends')));
-          [...friendIds].forEach((id) => {
-            const recent = fetched.find((e) => e.owner === id);
-            const row = el('div', '', 'friend-invite');
-            const who = btn('', () => show(id), 'post-author friend-link');
-            who.append(avatarEl(profileOf(id)), el('span', name(id)));
-            row.append(who, el('span', recent
-              ? 'finished ' + recent.game_name + ' · ' + recent.rating + '/10 · ' + relativeTime(recent.updated_at)
-              : 'no shared endings yet', 'post-meta'));
-            row.append(safety(id, '', true));
-            list.append(row);
+              }, 'post-action decline-action'));
+            list.append(personRow(pr,
+              '@' + (pr.username || name(l.requester)) + ' · wants into your circle',
+              actions));
           });
           nodes.push(list);
+        } else {
+          nodes.push(el('p',
+            'No invites waiting. Your code is up there whenever you want to call someone in.',
+            'invites-empty'));
+        }
+        if (outgoing.length) {
+          nodes.push(el('p', 'Waiting on: ' + outgoing.map((l) => name(l.addressee)).join(', '),
+            'invites-empty'));
+        }
+        if (friendIds.size) {
+          const strip = el('div', '', 'friends-strip');
+          [...friendIds].forEach((id) => {
+            const chip = btn('', () => show(id), 'friend-chip');
+            chip.append(avatarEl(profileOf(id), 'avatar-sm'),
+              el('span', name(id), 'friend-chip-name'),
+              el('span', '', 'presence-dot'));
+            strip.append(chip);
+          });
+          nodes.push(strip);
         }
         // Missing before migration 010: then there is simply no list.
         const blocked = await call('/rest/v1/rpc/my_blocks', { method: 'POST', body: {} }).catch(() => null);
         if (Array.isArray(blocked) && blocked.length) {
           const list = el('div', '', 'friends-list');
           list.append(el('h3', 'Blocked'));
-          blocked.forEach((p) => {
-            const row = el('div', '', 'friend-invite');
-            row.append(el('span', p.username), btn('Unblock', async () => {
-              await call('/rest/v1/blocks?blocked=eq.' + encodeURIComponent(p.id), { method: 'DELETE' });
+          blocked.forEach((pr) => {
+            const row = el('div', '', 'person-row');
+            row.append(el('span', pr.username), btn('Unblock', async () => {
+              await call('/rest/v1/blocks?blocked=eq.' + encodeURIComponent(pr.id), { method: 'DELETE' });
               await show();
             }, 'post-action'));
             list.append(row);
           });
           nodes.push(list);
         }
-      } else {
-        nodes.push(el('p', 'Public endings from the whole community. Yours only appear here if you share an entry as Community (public); friends-only shares stay in Friends.', 'community-lede'));
+      } else if (!owner) {
+        nodes.push(screenHead('community'));
+        if (!entries.length) emptyState = stateBlock('empty', 'community');
       }
 
       // Kudos are optional until 004_kudos.sql runs: a failed
@@ -1733,19 +2099,46 @@
         });
       } catch (e) { console.warn('[community] kudos unavailable (004 migration?)', e); }
 
-      if (owner && kudosCtx.available) {
+      if (owner && kudosCtx.available && ownerCounters) {
         const received = [...kudosCtx.counts.entries()]
           .filter(([key]) => key.startsWith(owner + '/'))
           .reduce((a, [, n]) => a + n, 0);
-        if (received) nodes.push(el('p', received + (received === 1 ? ' kudo' : ' kudos') + ' received', 'kudos-count'));
+        ownerCounters.textContent = String(received);
       }
-      if (entries.length) nodes.push(...entries.map((e) => post(e, kudosCtx)));
-      else nodes.push(note(mode === 'friends'
-        ? 'Nothing from friends yet.'
-        : 'Nothing public yet.',
-        mode === 'friends'
-          ? 'Add a friend with their code above, or share an entry from your diary.'
-          : 'Share an entry as Community (public) from your diary to start the feed.'));
+      if (emptyState && !owner) {
+        /* Prototype empty state replaces the whole content. */
+        nodes.length = 0;
+        nodes.push(emptyState);
+      } else {
+        const feed = el('div', '', 'feed');
+        entries.forEach((e, i) => {
+          const card = post(e, kudosCtx);
+          card.style.animationDelay = Math.min(i, 8) * 40 + 'ms';
+          feed.append(card);
+        });
+        if (owner) {
+          nodes.push(el('h3', 'Shared endings', 'feed-heading'), feed);
+        } else {
+          const hang = hangRow(mode, feed);
+          nodes.push(hang, feed);
+          hang._apply();
+          if (mode === 'community') {
+            const foot = el('div', '', 'grid-foot');
+            foot.append(el('span', 'Public feed · ordered by recency', 'grid-foot-meta'));
+            const more = el('button',
+              entries.length >= limit ? 'Load more' : 'You reached the end of the feed',
+              'grid-foot-btn');
+            more.type = 'button';
+            more.disabled = entries.length < limit;
+            more.onclick = () => show(null, limit + 30);
+            foot.append(more);
+            nodes.push(foot);
+          }
+        }
+        if (!entries.length && owner) {
+          nodes.push(note('Nothing shared yet.', 'Shared endings will land here.'));
+        }
+      }
     } catch (e) {
       console.warn('[community]', e);
       nodes.push(note(friendly(e), 'Nothing was changed in your diary.'),
