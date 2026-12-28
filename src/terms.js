@@ -49,5 +49,27 @@
       d.showModal();
     }));
   }
-  window.SPTerms = { ask, accepted };
+  /* Read-only view for Settings > About: same text as the consent
+     gate, no acceptance state touched. */
+  function show() {
+    const d = document.createElement('dialog');
+    d.className = 'legal';
+    const h = document.createElement('h2');
+    h.textContent = 'Terms of Use';
+    d.append(h);
+    TEXT.forEach(([title, body]) => {
+      const p = document.createElement('p'), b = document.createElement('strong');
+      b.textContent = title + '. ';
+      p.append(b, body);
+      d.append(p);
+    });
+    const row = document.createElement('form');
+    row.method = 'dialog';
+    row.innerHTML = '<button class="btn btn-ghost" value="close">Close</button>';
+    d.append(row);
+    d.onclose = () => d.remove();
+    document.body.append(d);
+    d.showModal();
+  }
+  window.SPTerms = { ask, accepted, show };
 })();

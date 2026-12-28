@@ -1868,6 +1868,19 @@ Encoders:
         assert_eq!(huge.ring_keep_secs(), 1860);
         assert_eq!(buffer_clip_secs(5), 300);
         assert_eq!(buffer_ring_keep_secs(5), 360);
+
+        // Hotkey canonicalizes; invalid combinations fall back.
+        assert_eq!(settings.hotkey, "ctrl+alt+f9");
+        assert_eq!(canonical_hotkey("Shift + Ctrl + K").as_deref(), Some("ctrl+shift+k"));
+        assert_eq!(canonical_hotkey("f8").as_deref(), Some("f8"));
+        assert_eq!(canonical_hotkey("shift+f8").as_deref(), Some("shift+f8"));
+        assert_eq!(canonical_hotkey("k"), None);
+        assert_eq!(canonical_hotkey("shift+k"), None);
+        assert_eq!(canonical_hotkey("ctrl+escape"), None);
+        assert_eq!(canonical_hotkey("ctrl+ctrl+k"), None);
+        assert_eq!(canonical_hotkey("ctrl+k+j"), None);
+        let bad = Settings { hotkey: "banana".to_owned(), ..Settings::default() }.sanitized();
+        assert_eq!(bad.hotkey, "ctrl+alt+f9");
     }
 
     #[test]
@@ -2214,37 +2227,7 @@ Encoders:
         assert_eq!(buffer_ring_keep_secs(DEFAULT_BUFFER_MINUTES), RING_KEEP_SECS);
     }
 
-    // -- watermark card -----------------------------------------------------------
-
-    #[test]
-    fn wrap_card_review_two_lines_44_chars() {
-        assert_eq!(wrap_card_review(""), "");
-        assert_eq!(wrap_card_review("  \n\t "), "");
-        assert_eq!(wrap_card_review("Great game."), "Great game.");
-
-        let wrapped = wrap_card_review(
-            "An absolutely incredible ending that made the whole journey worth it, \
-             easily one of the best finales I have ever played through, and I will keep thinking about it for years.",
-        );
-        let lines: Vec<&str> = wrapped.lines().collect();
-        assert_eq!(lines.len(), 3, "{wrapped:?}");
-        for line in &lines {
-            assert!(line.chars().count() <= 44, "{line:?}");
-        }
-        assert!(wrapped.ends_with('…'), "truncation marked: {wrapped:?}");
-
-        // Text that exactly fills three lines is not marked truncated.
-        let exact = format!("{} {} {}", "a".repeat(44), "b".repeat(44), "c".repeat(44));
-        assert_eq!(wrap_card_review(&exact), format!("{}\n{}\n{}", "a".repeat(44), "b".repeat(44), "c".repeat(44)));
-
-        // One very long word hard-splits, still capped at 3 lines.
-        let long_word = wrap_card_review(&"x".repeat(200));
-        assert_eq!(long_word.lines().count(), 3);
-        assert!(long_word.ends_with('…'));
-        for line in long_word.lines() {
-            assert!(line.chars().count() <= 44, "{line:?}");
-        }
-    }
+    // -- card burn seal -----------------------------------------------------------
 
     #[test]
     fn escape_filter_path_escapes_backslash_colon_quote() {
@@ -2263,67 +2246,82 @@ Encoders:
     }
 
     #[test]
-    fn card_masks_match_arc_geometry() {
-        let mask = card_mask_pgm();
-        let header = format!("P5\n{CARD_WIDTH} {CARD_HEIGHT}\n255\n");
-        assert!(mask.starts_with(header.as_bytes()));
-        let px = &mask[header.len()..];
-        assert_eq!(px.len(), (CARD_WIDTH * CARD_HEIGHT) as usize);
-        let at = |x: u32, y: u32| px[(y * CARD_WIDTH + x) as usize];
-        // Tall left end: inside near the top-left corner.
-        assert_eq!(at(10, 100), 255);
-        // Flat middle: above the 170px contour is outside, below inside.
-        assert_eq!(at(960, 100), 0);
-        assert_eq!(at(960, 200), 255);
-        // Tall right end again.
-        assert_eq!(at(1910, 100), 255);
-        // Bottom row fully inside.
-        assert_eq!(at(960, 339), 255);
-        // Edge mask lights up on the flat contour, dark away from it.
-        let edge = card_edge_mask_pgm();
-        let epx = &edge[header.len()..];
-        let eat = |x: u32, y: u32| epx[(y * CARD_WIDTH + x) as usize];
-        assert_eq!(eat(960, 170), 255);
-        assert_eq!(eat(960, 260), 0);
-        assert!(eat(270, 115) > 0, "left diagonal edge");
+    fn seal_texts_match_prototype() {
+        assert_eq!(seal_score_text(11.0), "11");
+        assert_eq!(seal_score_text(10.0), "10");
+        assert_eq!(seal_score_text(9.0), "9.0");
+        assert_eq!(seal_score_text(6.5), "6.5");
+        assert_eq!(seal_display_title("  Outer   Wilds "), "OUTER WILDS");
+        assert_eq!(seal_display_title(""), "UNTITLED GAME");
+        let long = seal_display_title(&"A".repeat(60));
+        assert_eq!(long.chars().count(), 36);
+        assert!(long.ends_with('…'));
+        // Prototype meta, uppercased for drawtext; @ added once.
+        assert_eq!(
+            seal_meta("2026-12-27", ".dannyah").as_deref(),
+            Some("DEC 27, 2026 · @.DANNYAH")
+        );
+        assert_eq!(
+            seal_meta("2026-12-27T10:00:00Z", "@.dannyah").as_deref(),
+            Some("DEC 27, 2026 · @.DANNYAH")
+        );
+        assert_eq!(
+            seal_meta("2024-02-29", "  ").as_deref(),
+            Some("FEB 29, 2024")
+        );
+        // Impossible or unparseable dates never print.
+        assert_eq!(seal_meta("2026-02-29", "Dan"), None);
+        assert_eq!(seal_meta("2026-13-01", "Dan"), None);
+        assert_eq!(seal_meta("27/12/2026", "Dan"), None);
+        assert_eq!(seal_meta("", "Dan"), None);
     }
 
     #[test]
-    fn typewriter_plan_types_lines_sequentially() {
-        let plan = typewriter_plan(&[20, 13], 5);
-        assert_eq!(plan.len(), 2);
-        assert!((plan[0].start_secs - 0.55).abs() < 1e-9);
-        // 33 chars fit comfortably: relaxed 16 chars/s.
-        assert!((plan[0].duration_secs - 20.0 / 16.0).abs() < 1e-9);
-        assert!((plan[1].start_secs - (0.55 + 20.0 / 16.0)).abs() < 1e-9);
-        assert_eq!(plan[0].width_px, 392);
-        assert_eq!(plan[0].visible_chars(0.5), 0);
-        assert_eq!(plan[0].visible_chars(0.55 + 10.0 / 16.0), 10);
-        assert_eq!(plan[0].visible_chars(99.0), 20);
-        // Long review in a short card speeds up to finish in time.
-        let fast = typewriter_plan(&[44, 44], 5);
-        let finish = fast[1].start_secs + fast[1].duration_secs;
-        assert!(finish <= 5.0 - 0.8, "finish {finish}");
-        assert!(typewriter_plan(&[], 5).is_empty());
-        assert!(typewriter_plan(&[0], 5).is_empty());
+    fn seal_barcode_is_deterministic_and_contained() {
+        let bars = seal_barcode_bars("Outer Wilds|11|2026-12-27");
+        assert_eq!(bars, seal_barcode_bars("Outer Wilds|11|2026-12-27"));
+        // Prototype generator's fixed opening bars.
+        assert_eq!(&bars[..2], &[(0, 3), (5, 1)]);
+        assert!(bars.iter().all(|(x, w)| x + w <= 128 && *w >= 1));
+        assert!(bars.len() > 15, "irregular bars, not a texture: {bars:?}");
+        // A different record burns a different code.
+        assert_ne!(bars, seal_barcode_bars("Outer Wilds|9.0|2026-12-27"));
+        assert_ne!(bars, seal_barcode_bars("Hades|11|2026-12-27"));
+        assert!(!seal_barcode_bars("").is_empty());
     }
 
     #[test]
-    fn watermark_args_acrylic_arc_flat_cover_typewriter() {
-        let review_lines = vec![
-            (PathBuf::from("tmp/line1.txt"), 20),
-            (PathBuf::from("tmp/line2.txt"), 13),
-        ];
+    fn seal_geometry_follows_prototype_masses() {
+        let eleven = seal_geometry("11", "OUTER WILDS", "DEC 27, 2026 · @.DANNYAH");
+        assert_eq!(eleven.score_width, 176);
+        assert_eq!(eleven.height, SEAL_HEIGHT);
+        assert_eq!(eleven.width, eleven.score_width + eleven.card_width);
+        // "9.0" is wider than the 88px-minimum mass at prototype
+        // scale, so its mass grows; the slab never shrinks below
+        // barcode + padding.
+        let nine = seal_geometry("9.0", "OUTER WILDS", "DEC 27, 2026 · @.DANNYAH");
+        assert!(nine.score_width > 176, "{nine:?}");
+        assert!(eleven.card_width >= SEAL_BARCODE_WIDTH + 96);
+        // Long titles widen the slab but stay inside the cap.
+        let long = seal_geometry("11", &"W".repeat(36), "DEC 27, 2026 · @PLAYER");
+        assert!(long.width <= SEAL_MAX_WIDTH, "{long:?}");
+        assert!(long.card_width > eleven.card_width);
+    }
+
+    #[test]
+    fn watermark_args_burn_the_seal() {
         let card = WatermarkCard {
-            cover: Some(Path::new("tmp/cover.jpg")),
+            title: "OUTER WILDS",
             title_file: Path::new("tmp/title.txt"),
+            score: "11",
             score_file: Path::new("tmp/score.txt"),
-            review_lines: &review_lines,
-            author_file: Some(Path::new("tmp/author.txt")),
-            mask_file: Path::new("tmp/mask.pgm"),
-            edge_mask_file: Path::new("tmp/edge.pgm"),
-            fontfile: Some(Path::new(r"C:\Windows\Fonts\segoeui.ttf")),
-            duration_secs: 5,
+            is_eleven: true,
+            meta: "DEC 27, 2026 · @.DANNYAH",
+            meta_file: Path::new("tmp/meta.txt"),
+            barcode_code: "Outer Wilds|11|2026-12-27",
+            display_fontfile: Some(Path::new(r"C:\Windows\Fonts\impact.ttf")),
+            mono_fontfile: Some(Path::new(r"C:\Windows\Fonts\consola.ttf")),
+            duration_secs: 8,
             accent: AccentColor::Ultraviolet,
             encoder: VideoEncoder::Nvenc,
             audio_titles: &["Game".to_owned(), "Microphone".to_owned()],
@@ -2334,46 +2332,51 @@ Encoders:
             Path::new("clips/clip-2-card.mp4"),
         );
         let joined = args.join(" ");
-        // Inputs: clip, cover looped at 60fps, both masks.
-        assert!(joined.contains("-i clips/clip-1.mp4 -loop 1 -framerate 30 -t 5 -i tmp/cover.jpg"), "{joined}");
-        assert!(joined.contains("-i tmp/mask.pgm"), "{joined}");
-        assert!(joined.contains("-i tmp/edge.pgm"), "{joined}");
-        // Acrylic band masked to the arc, accent edge, ink tint.
-        assert!(joined.contains("boxblur=8:2"), "{joined}");
-        assert!(joined.contains("alphamerge"), "{joined}");
-        assert!(joined.contains("color=c=0xb84bf0:s=1920x340"), "{joined}");
-        // Layout: name small above review, author, score large right.
-        assert!(joined.contains("fontsize=32"), "{joined}");
-        assert!(joined.contains(r"textfile='tmp/author.txt'"), "{joined}");
+        // One input only: no cover, no masks — the seal is drawn.
+        assert!(joined.contains("-i clips/clip-1.mp4 -filter_complex"), "{joined}");
+        assert!(!joined.contains("cover.jpg"), "{joined}");
+        assert!(!joined.contains("boxblur"), "{joined}");
+        // Score mass in the accent for an 11; Night slab, bone
+        // hairline, kicker in accent-bright, title bone, meta muted.
+        assert!(joined.contains("color=0xb84bf0:t=224:replace=1"), "{joined}");
+        assert!(joined.contains("color=0x050807:t=224:replace=1"), "{joined}");
+        assert!(joined.contains("color=0xf4f2ec@0.28:t=2"), "{joined}");
+        assert!(joined.contains("text='FINISHED · SAVEPOINT'"), "{joined}");
         assert!(joined.contains("fontsize=96"), "{joined}");
-        // Typewriter: one wipe per line plus cursor.
-        assert_eq!(joined.matches("geq=r=").count(), 2, "{joined}");
-        assert!(joined.contains("(T-0.550)"), "{joined}");
-        assert!(joined.contains("color=c=0xb84bf0:s=4x30"), "{joined}");
-        // Flat 2D cover: hairline border, no perspective sway, no spine.
-        assert!(joined.contains("drawbox=x=0:y=0:w=168:h=252:color=white@0.35:t=2"), "{joined}");
-        assert!(!joined.contains("perspective="), "{joined}");
-        assert!(!joined.contains("w=14:h=252"), "{joined}");
-        // Entrance/exit and mapping.
-        assert!(joined.contains("scale2ref=w=iw:h=iw*340/1920"), "{joined}");
-        assert!(joined.contains("fade=t=out:st=4.55:d=0.45:alpha=1"), "{joined}");
+        assert!(joined.contains("fontsize=48:fontcolor=0xf4f2ec"), "{joined}");
+        assert!(joined.contains("fontsize=24:fontcolor=0xa8b0a9"), "{joined}");
+        assert!(joined.contains(r"fontfile='C\:\\Windows\\Fonts\\impact.ttf'"), "{joined}");
+        assert!(joined.contains(r"fontfile='C\:\\Windows\\Fonts\\consola.ttf'"), "{joined}");
+        // Barcode bars are drawboxes at 2x inside the slab.
+        assert!(joined.matches("h=28:color=0xb84bf0:t=28:replace=1").count() > 15, "{joined}");
+        // Prototype timing at duration 8: stamp 0.4..0.64 at scale
+        // 1.5 -> 1, leaves 7.2..8.0, bottom-left margin 32/1920.
+        assert!(joined.contains("fade=t=in:st=0.4:d=0.24:alpha=1"), "{joined}");
+        assert!(joined.contains("fade=t=out:st=7.20:d=0.8:alpha=1"), "{joined}");
+        assert!(joined.contains("enable='between(t,0.4,8)'"), "{joined}");
+        assert!(joined.contains("32/1920*main_w"), "{joined}");
+        assert!(joined.contains("eval=frame"), "{joined}");
+        // Mapping/encode unchanged: full re-encode, audio copied.
         assert!(joined.contains("-map [vout] -map 0:a?"), "{joined}");
         assert!(joined.contains("-c:v h264_nvenc"), "{joined}");
+        assert!(joined.contains("-c:a copy"), "{joined}");
         assert!(joined.ends_with("clips/clip-2-card.mp4"), "{joined}");
     }
 
     #[test]
-    fn watermark_args_without_cover_or_review() {
+    fn watermark_args_bone_mass_and_short_duration() {
         let card = WatermarkCard {
-            cover: None,
+            title: "HADES",
             title_file: Path::new("tmp/title.txt"),
+            score: "9.0",
             score_file: Path::new("tmp/score.txt"),
-            review_lines: &[],
-            author_file: None,
-            mask_file: Path::new("tmp/mask.pgm"),
-            edge_mask_file: Path::new("tmp/edge.pgm"),
-            fontfile: None,
-            duration_secs: 3,
+            is_eleven: false,
+            meta: "DEC 27, 2026 · @PLAYER",
+            meta_file: Path::new("tmp/meta.txt"),
+            barcode_code: "Hades|9.0|2026-12-27",
+            display_fontfile: None,
+            mono_fontfile: None,
+            duration_secs: 5,
             accent: AccentColor::ImperialRed,
             encoder: VideoEncoder::X264,
             audio_titles: &[],
@@ -2384,15 +2387,16 @@ Encoders:
             Path::new("clips/clip-2-card.mp4"),
         );
         let joined = args.join(" ");
-        assert!(!joined.contains("cover.jpg"), "{joined}");
-        assert!(!joined.contains("perspective="), "{joined}");
-        assert!(!joined.contains("xfade="), "{joined}");
-        assert!(!joined.contains("author.txt"), "{joined}");
-        // No cover: text starts at the band's left padding; masks are
-        // inputs 1 and 2.
-        assert!(joined.contains("x=64"), "{joined}");
-        assert!(joined.contains("[1:v]scale=1920:340"), "{joined}");
-        assert!(joined.contains("[2:v]scale=1920:340"), "{joined}");
+        // Non-11 score mass is bone; the accent still carries the
+        // barcode (and the brightened kicker).
+        assert!(joined.contains("color=0xf4f2ec:t=224:replace=1"), "{joined}");
+        assert!(joined.contains("h=28:color=0xfb3640:t=28:replace=1"), "{joined}");
+        assert!(!joined.contains("fontfile="), "{joined}");
+        // Duration 5: stamp-in keeps 0.4 s, exit keeps its 0.8 s
+        // (4.2..5.0); the hold absorbs the shorter setting.
+        assert!(joined.contains("fade=t=in:st=0.4:d=0.24:alpha=1"), "{joined}");
+        assert!(joined.contains("fade=t=out:st=4.20:d=0.8:alpha=1"), "{joined}");
+        assert!(joined.contains("enable='between(t,0.4,5)'"), "{joined}");
         assert!(joined.contains("-c:v libx264"), "{joined}");
     }
 

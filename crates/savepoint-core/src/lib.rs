@@ -2549,6 +2549,23 @@ impl AccentColor {
     pub fn ffmpeg_color(self) -> String {
         format!("0x{}", &self.hex()[1..])
     }
+
+    /// `--accent-bright`: the accent mixed 28% toward white, the
+    /// same derivation `src/accent.js` applies live. The seal's
+    /// kicker and the login return page wear it.
+    pub fn bright_hex(self) -> String {
+        let hex = self.hex();
+        let channel = |i: usize| {
+            let value = u32::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0);
+            value + ((255 - value) as f64 * 0.28).round() as u32
+        };
+        format!("#{:02x}{:02x}{:02x}", channel(1), channel(3), channel(5))
+    }
+
+    /// `--accent-bright` as an ffmpeg literal.
+    pub fn bright_ffmpeg_color(self) -> String {
+        format!("0x{}", &self.bright_hex()[1..])
+    }
 }
 
 /// Default audience for sharing a finished game (Dan, 2026-12-26).
@@ -2578,13 +2595,14 @@ pub enum ShareAudience {
 pub struct Settings {
     #[serde(default)]
     pub modal_position: ModalPosition,
-    /// Burn the PS5-style card (cover, title, score, review) into saved
-    /// clips. Off by default: it costs a full re-encode (see
-    /// [`build_watermark_args`]).
+    /// Burn the score seal (score mass, title, date/signature,
+    /// barcode) into saved clips. Off by default: it costs a full
+    /// re-encode (see [`build_watermark_args`]).
     #[serde(default)]
     pub watermark_enabled: bool,
-    /// Seconds the card is shown at the start of the clip, clamped to
-    /// `2..=15` by [`Settings::sanitized`].
+    /// Seconds the seal's window runs from the clip start (stamp-in
+    /// at 0.4 s, exit over the last 0.8 s), clamped to `2..=15` by
+    /// [`Settings::sanitized`].
     #[serde(default = "default_watermark_duration_secs")]
     pub watermark_duration_secs: u32,
     /// Folder saved clips are written to, chosen by the user in
@@ -2600,7 +2618,7 @@ pub struct Settings {
     /// Game-layer capture mode (see [`GameAudioMode`]).
     #[serde(default)]
     pub game_audio_mode: GameAudioMode,
-    /// Name signed under the review on the score card ("— Dan").
+    /// Name signed on the seal's meta line, printed as `@name`.
     /// Configurable in Settings; blank sanitizes back to "Player".
     #[serde(default = "default_card_author")]
     pub card_author: String,
@@ -2634,10 +2652,120 @@ pub struct Settings {
     /// auto-posts, whatever `share_audience` holds.
     #[serde(default)]
     pub share_audience_asked: bool,
+    /// Global quick-log hotkey, canonical form ("ctrl+alt+f9").
+    /// Configurable in Settings; invalid values sanitize back to
+    /// the default. See [`canonical_hotkey`].
+    #[serde(default = "default_hotkey")]
+    pub hotkey: String,
     // NOTE: settings files written by older builds may still carry
     // `card_box_style` (the removed 3D-box toggle). Serde ignores
     // unknown fields by default, so those files load cleanly and the
     // field simply stops being written back.
+}
+
+
+/// The factory quick-log hotkey.
+pub fn default_hotkey() -> String {
+    "ctrl+alt+f9".to_owned()
+}
+
+/// Canonicalize a global hotkey ("Ctrl + Alt + F9" -> "ctrl+alt+f9"),
+/// or `None` when the combination cannot be a global shortcut:
+/// unknown or duplicated keys, no main key, more than one main key,
+/// Escape (it cancels recording in Settings), or a combination that
+/// would fire while typing. A main key needs Ctrl, Alt or Meta --
+/// except function keys, which may stand alone or with Shift only.
+pub fn canonical_hotkey(raw: &str) -> Option<String> {
+    let mut ctrl = false;
+    let mut alt = false;
+    let mut shift = false;
+    let mut meta = false;
+    let mut key: Option<String> = None;
+    for part in raw.split('+') {
+        let token = part.trim().to_ascii_lowercase().replace([' ', '_', '-'], "");
+        if token.is_empty() {
+            return None;
+        }
+        let flag = match token.as_str() {
+            "ctrl" | "control" => &mut ctrl,
+            "alt" | "option" => &mut alt,
+            "shift" => &mut shift,
+            "meta" | "win" | "windows" | "cmd" | "command" | "super" => &mut meta,
+            _ => {
+                let named = canonical_hotkey_key(&token)?;
+                if key.is_some() {
+                    return None;
+                }
+                key = Some(named);
+                continue;
+            }
+        };
+        if *flag {
+            return None;
+        }
+        *flag = true;
+    }
+    let key = key?;
+    let function_key = key.len() > 1
+        && key.starts_with('f')
+        && key[1..].parse::<u32>().map(|n| (1..=24).contains(&n)).unwrap_or(false);
+    if !ctrl && !alt && !meta && !function_key {
+        return None;
+    }
+    let mut parts: Vec<&str> = Vec::new();
+    if ctrl { parts.push("ctrl"); }
+    if alt { parts.push("alt"); }
+    if shift { parts.push("shift"); }
+    if meta { parts.push("meta"); }
+    parts.push(&key);
+    Some(parts.join("+"))
+}
+
+fn canonical_hotkey_key(token: &str) -> Option<String> {
+    if token.len() == 1 {
+        let c = token.chars().next()?;
+        if c.is_ascii_alphanumeric() {
+            return Some(token.to_owned());
+        }
+        return None;
+    }
+    if let Some(rest) = token.strip_prefix('f') {
+        if let Ok(n) = rest.parse::<u32>() {
+            if (1..=24).contains(&n) {
+                return Some(format!("f{n}"));
+            }
+        }
+        return None;
+    }
+    let named = match token {
+        "space" => "space",
+        "enter" | "return" => "enter",
+        "tab" => "tab",
+        "backspace" => "backspace",
+        "delete" | "del" => "delete",
+        "insert" | "ins" => "insert",
+        "home" => "home",
+        "end" => "end",
+        "pageup" | "pgup" => "pageup",
+        "pagedown" | "pgdn" => "pagedown",
+        "arrowup" | "up" => "arrowup",
+        "arrowdown" | "down" => "arrowdown",
+        "arrowleft" | "left" => "arrowleft",
+        "arrowright" | "right" => "arrowright",
+        "minus" => "minus",
+        "equal" | "equals" => "equal",
+        "bracketleft" => "bracketleft",
+        "bracketright" => "bracketright",
+        "semicolon" => "semicolon",
+        "quote" => "quote",
+        "comma" => "comma",
+        "period" => "period",
+        "slash" => "slash",
+        "backslash" => "backslash",
+        "backquote" | "grave" => "backquote",
+        _ => return None,
+    };
+    Some(named.to_owned())
 }
 
 impl Default for Settings {
@@ -2654,6 +2782,7 @@ impl Default for Settings {
             accent_color: AccentColor::default(),
             share_audience: ShareAudience::default(),
             share_audience_asked: false,
+            hotkey: default_hotkey(),
         }
     }
 }
@@ -2698,6 +2827,7 @@ impl Settings {
         } else {
             author
         };
+        self.hotkey = canonical_hotkey(&self.hotkey).unwrap_or_else(default_hotkey);
         self
     }
 }
@@ -3934,106 +4064,68 @@ pub fn build_mux_args(
 }
 
 // ---------------------------------------------------------------------------
-// Watermark card (PS5-style overlay; pure logic, the shell runs ffmpeg)
+// Card burn seal (approved prototype, docs/DESIGN-SYSTEM.md "Card
+// burn"; pure logic, the shell runs ffmpeg)
 // ---------------------------------------------------------------------------
+//
+// The seal is the trophy stamp burned into the ending clip, bottom
+// left by default (the only position the app burns; the prototype's
+// other corners are specimen controls, not a setting): score mass
+// (accent for an 11, bone otherwise) with the diagonal notch cut
+// from its bottom-left corner, then a solid Night slab with a bone
+// hairline carrying the mono kicker "FINISHED · SAVEPOINT", the
+// Anton uppercase title, mono date/signature meta and the contained
+// barcode generated from the record. The solid slab is what makes
+// it read on light and dark frames alike.
+//
+// Geometry: the prototype's CSS pixels are composed at 2x on a
+// 1920-wide reference (the specimen frame read at 960 CSS px) and
+// `scale2ref`d to the clip width, so the seal keeps its proportion
+// of the frame at any resolution: 16px margin -> 32 design px,
+// score 48px type in an 88px-minimum mass -> 96 in 176, title
+// 24 -> 48, kicker 10 -> 20, meta 12 -> 24, barcode 128x14 ->
+// 256x28, notch 14 -> 28, seal height 112 -> 224 (~21% of a 1080p
+// frame's height).
+//
+// Timing: the prototype's 8 s clip stamps in at 0.4 s (scale
+// 1.5 -> 1 and fade, done at 0.64 s), holds, then leaves from
+// 7.2 s (fade + 16px drop) so the last frame is only the game.
+// The Card duration setting (2..=15 s, default 5) is the seal's
+// whole window from clip start: the stamp-in and the 0.8 s exit
+// keep their prototype lengths and the hold absorbs the setting,
+// so duration 8 reproduces the prototype exactly, 5 stamps at
+// 0.4 s and leaves 4.2..5.0 s, and 2 still leaves 1.2..2.0 s.
 
-/// Maximum characters per review line on the watermark card.
-const CARD_REVIEW_LINE_CHARS: usize = 44;
-/// Maximum review lines on the card; the rest is cut with an ellipsis.
-const CARD_REVIEW_LINES: usize = 3;
-
-/// Wrap a review for the watermark card: at most 44 characters per
-/// line, at most 3 lines, word-wrapped on whitespace (runs of
-/// whitespace, including newlines, collapse to single spaces). Text
-/// that does not fit ends with `…`. A single word longer than a line
-/// is hard-split. Empty/whitespace-only input yields an empty string
-/// (the shell then omits the review line entirely).
-pub fn wrap_card_review(text: &str) -> String {
-    let mut lines: Vec<String> = Vec::new();
-    let mut current = String::new();
-    let mut truncated = false;
-
-    // Push one word, hard-splitting it across lines when it alone is
-    // longer than a line. Returns false when the card is full and
-    // more text remains.
-    fn push_word(
-        word: &str,
-        lines: &mut Vec<String>,
-        current: &mut String,
-    ) -> bool {
-        let mut rest = word;
-        loop {
-            let current_len = current.chars().count();
-            let separator = usize::from(current_len > 0);
-            let room = CARD_REVIEW_LINE_CHARS.saturating_sub(current_len + separator);
-            if rest.chars().count() <= room {
-                if separator == 1 {
-                    current.push(' ');
-                }
-                current.push_str(rest);
-                return true;
-            }
-            if room == 0 {
-                // Line is full; close it and retry on the next.
-                if lines.len() + 1 >= CARD_REVIEW_LINES {
-                    return false;
-                }
-                lines.push(std::mem::take(current));
-                continue;
-            }
-            // Word does not fit the remaining room: if the line already
-            // has content, wrap the whole word to the next line; only
-            // hard-split a word that cannot fit an empty line either.
-            if current_len > 0 && rest.chars().count() <= CARD_REVIEW_LINE_CHARS {
-                if lines.len() + 1 >= CARD_REVIEW_LINES {
-                    return false;
-                }
-                lines.push(std::mem::take(current));
-                continue;
-            }
-            if separator == 1 {
-                current.push(' ');
-            }
-            let take: String = rest.chars().take(room).collect();
-            current.push_str(&take);
-            rest = &rest[take.len()..];
-            if lines.len() + 1 >= CARD_REVIEW_LINES {
-                return false;
-            }
-            lines.push(std::mem::take(current));
-        }
-    }
-
-    for word in text.split_whitespace() {
-        if !push_word(word, &mut lines, &mut current) {
-            truncated = true;
-            break;
-        }
-    }
-    if !current.is_empty() || lines.is_empty() {
-        lines.push(current);
-    }
-    if truncated {
-        if let Some(last) = lines.last_mut() {
-            // Make room for the ellipsis inside the line budget.
-            while last.chars().count() >= CARD_REVIEW_LINE_CHARS {
-                last.pop();
-            }
-            let trimmed = last.trim_end();
-            *last = format!("{trimmed}…");
-        }
-    }
-    lines.join("\n")
-}
+/// Reference frame width the seal geometry is composed against.
+pub const SEAL_REFERENCE_WIDTH: u32 = 1920;
+/// Seal height in design px (112 prototype px at 2x).
+pub const SEAL_HEIGHT: u32 = 224;
+/// Distance from the frame's left/bottom edges, design px.
+pub const SEAL_MARGIN: u32 = 32;
+/// Diagonal notch cut from the score mass's bottom-left corner.
+pub const SEAL_NOTCH: u32 = 28;
+/// Contained barcode size, design px (128x14 prototype px at 2x).
+pub const SEAL_BARCODE_WIDTH: u32 = 256;
+pub const SEAL_BARCODE_HEIGHT: u32 = 28;
+/// Seconds into the clip when the seal stamps in.
+pub const SEAL_IN_AT_SECS: f64 = 0.4;
+/// Seconds into the clip when the stamp-in settles.
+pub const SEAL_IN_DONE_SECS: f64 = 0.64;
+/// Length of the exit (fade + drop) at the end of the window.
+pub const SEAL_OUT_SECS: f64 = 0.8;
+/// Widest the composed seal may get, design px (~73% of the
+/// reference width; longer titles ellipsize before this bites).
+const SEAL_MAX_WIDTH: u32 = 1408;
 
 /// Escape a filesystem path for use inside a single-quoted ffmpeg
 /// filtergraph option value (e.g. `textfile='…'`, `fontfile='…'`).
 ///
-/// `\` becomes `\\`, `:` becomes `\:` (the drive-letter colon would
-/// otherwise split filter options), and `'` becomes `\\'` — the
-/// sequence ffmpeg's two-level parser (filtergraph, then filter
-/// options) actually round-trips back to a literal apostrophe.
-/// Verified against ffmpeg with paths containing all three.
+/// `\\` becomes `\\\\`, `:` becomes `\\:` (the drive-letter colon
+/// would otherwise split filter options), and `'` becomes `\\\\'`
+/// — the sequence ffmpeg's two-level parser (filtergraph, then
+/// filter options) actually round-trips back to a literal
+/// apostrophe. Verified against ffmpeg with paths containing all
+/// three.
 pub fn escape_filter_path(path: &Path) -> String {
     let mut escaped = String::new();
     for ch in path.to_string_lossy().chars() {
@@ -4047,391 +4139,352 @@ pub fn escape_filter_path(path: &Path) -> String {
     escaped
 }
 
-/// Design canvas of the score card. Everything is composed at
-/// 1920x340 and `scale2ref`d to the clip width, so the layout is
-/// identical at any resolution (~31% of a 1080p frame's height).
-pub const CARD_WIDTH: u32 = 1920;
-pub const CARD_HEIGHT: u32 = 340;
-
-/// The faceted arc outline of the card band, in design px: taller
-/// at both edges, a diagonal descending from the left, a flat run
-/// through the middle, and a diagonal rising back up on the right
-/// — the PlayStation trophy band, straightened into facets. The
-/// game cover (left) and the score (right) sit in the tall ends; the
-/// review types itself across the flat middle.
-pub const CARD_POLYGON: [(f64, f64); 6] = [
-    (0.0, 60.0),
-    (540.0, 170.0),
-    (1380.0, 170.0),
-    (1920.0, 60.0),
-    (1920.0, 340.0),
-    (0.0, 340.0),
-];
-
-fn point_in_card_polygon(x: f64, y: f64) -> bool {
-    let mut inside = false;
-    for i in 0..CARD_POLYGON.len() {
-        let (x1, y1) = CARD_POLYGON[i];
-        let (x2, y2) = CARD_POLYGON[(i + 1) % CARD_POLYGON.len()];
-        if (y1 > y) != (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1 {
-            inside = !inside;
-        }
-    }
-    inside
-}
-
-fn distance_to_segment(px: f64, py: f64, a: (f64, f64), b: (f64, f64)) -> f64 {
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let len_sq = dx * dx + dy * dy;
-    let t = if len_sq == 0.0 {
-        0.0
+/// Score as the seal prints it: whole numbers bare ("11", "10"),
+/// everything else one decimal ("9.0", "6.5") — the prototype's
+/// three specimens.
+pub fn seal_score_text(rating: f32) -> String {
+    if rating >= 10.0 {
+        format!("{rating:.0}")
     } else {
-        ((px - a.0) * dx + (py - a.1) * dy) / len_sq
+        format!("{rating:.1}")
     }
-    .clamp(0.0, 1.0);
-    let (cx, cy) = (a.0 + t * dx, a.1 + t * dy);
-    ((px - cx).powi(2) + (py - cy).powi(2)).sqrt()
 }
 
-fn pgm_bytes(pixels: &[u8]) -> Vec<u8> {
-    let mut out = format!("P5\n{CARD_WIDTH} {CARD_HEIGHT}\n255\n").into_bytes();
-    out.extend_from_slice(pixels);
-    out
+/// Title as the seal prints it: whitespace collapsed, uppercase
+/// (Anton has no lowercase voice here), ellipsized past 36
+/// characters so the slab stays a seal and never becomes a band.
+pub fn seal_display_title(title: &str) -> String {
+    let collapsed = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let collapsed = if collapsed.is_empty() {
+        "Untitled game".to_owned()
+    } else {
+        collapsed
+    };
+    let upper = collapsed.to_uppercase();
+    if upper.chars().count() > 36 {
+        let kept: String = upper.chars().take(35).collect();
+        format!("{}…", kept.trim_end())
+    } else {
+        upper
+    }
 }
 
-/// Alpha mask of the card band as a binary PGM (P5) image, ready
-/// for ffmpeg `alphamerge`. Anti-aliased by 4x4 supersampling so
-/// the diagonals stay smooth when scaled to the clip width. The
-/// shell writes this to a temp file and passes it as an input;
-/// generating it here keeps the geometry pure and testable.
-pub fn card_mask_pgm() -> Vec<u8> {
-    let mut pixels = vec![0u8; (CARD_WIDTH * CARD_HEIGHT) as usize];
-    for y in 0..CARD_HEIGHT {
-        for x in 0..CARD_WIDTH {
-            let mut hits = 0u32;
-            for sub in 0..16 {
-                let sx = x as f64 + (sub % 4) as f64 / 4.0 + 0.125;
-                let sy = y as f64 + (sub / 4) as f64 / 4.0 + 0.125;
-                if point_in_card_polygon(sx, sy) {
-                    hits += 1;
-                }
-            }
-            pixels[(y * CARD_WIDTH + x) as usize] = (hits * 255 / 16) as u8;
+/// Meta line as the seal prints it, uppercase for drawtext (the
+/// prototype uppercases in CSS): `DEC 27, 2026 · @SIGNATURE`. The
+/// date is the entry's finished date (`YYYY-MM-DD`, a trailing
+/// time part is ignored); `None` when it does not parse, so the
+/// caller falls back to today honestly instead of printing a
+/// guessed date. The signature is the Settings "Signed by" name,
+/// `@`-prefixed when it is not already; blank omits the signature
+/// (the sanitized setting never is blank, but the seal does not
+/// invent one).
+pub fn seal_meta(finished_at: &str, signature: &str) -> Option<String> {
+    let date = finished_at.trim().get(..10)?;
+    let bytes = date.as_bytes();
+    if bytes.get(4) != Some(&b'-') || bytes.get(7) != Some(&b'-') {
+        return None;
+    }
+    let year: u32 = date.get(..4)?.parse().ok()?;
+    let month: u32 = date.get(5..7)?.parse().ok()?;
+    let day: u32 = date.get(8..10)?.parse().ok()?;
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
+        "Nov", "Dec",
+    ];
+    let month_name = MONTHS.get(month.checked_sub(1)? as usize)?;
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in_month = match month {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    if day == 0 || day > days_in_month {
+        return None;
+    }
+    let mut meta = format!("{month_name} {day}, {year}");
+    let signature = signature.trim();
+    if !signature.is_empty() {
+        meta.push_str(" · ");
+        if !signature.starts_with('@') {
+            meta.push('@');
         }
+        meta.push_str(signature);
     }
-    pgm_bytes(&pixels)
+    Some(meta.to_uppercase())
 }
 
-/// Alpha mask of the cyan edge line along the band's top contour
-/// (the three arc segments), same PGM shape as [`card_mask_pgm`].
-/// ~4 design px wide with a soft falloff.
-pub fn card_edge_mask_pgm() -> Vec<u8> {
-    let top = &CARD_POLYGON[..4];
-    let mut pixels = vec![0u8; (CARD_WIDTH * CARD_HEIGHT) as usize];
-    for y in 0..CARD_HEIGHT {
-        for x in 0..CARD_WIDTH {
-            let (px, py) = (x as f64 + 0.5, y as f64 + 0.5);
-            let dist = (0..3)
-                .map(|i| distance_to_segment(px, py, top[i], top[i + 1]))
-                .fold(f64::INFINITY, f64::min);
-            pixels[(y * CARD_WIDTH + x) as usize] = if dist <= 2.0 {
-                255
-            } else if dist < 3.5 {
-                (255.0 * (3.5 - dist) / 1.5) as u8
-            } else {
-                0
-            };
+/// Barcode bars for a record code (`title|score|YYYY-MM-DD`, the
+/// prototype's `data-code`), as `(x, width)` in prototype px
+/// inside the 128px-wide contained barcode. This is the
+/// prototype's generator verbatim — FNV-1a over the code's UTF-16
+/// units, xorshift32, irregular bar/gap widths, the character at
+/// each step nudging some bars wider — so the same record always
+/// burns the same code, and the toast preview (same algorithm)
+/// shows the bars the clip will get.
+pub fn seal_barcode_bars(code: &str) -> Vec<(u32, u32)> {
+    let units: Vec<u16> = code.encode_utf16().collect();
+    let units = if units.is_empty() {
+        "SAVEPOINT".encode_utf16().collect()
+    } else {
+        units
+    };
+    let mut hash: u32 = 2_166_136_261;
+    for unit in &units {
+        hash ^= u32::from(*unit);
+        hash = hash.wrapping_mul(16_777_619);
+    }
+    let mut state = hash;
+    let mut rnd = move || {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        f64::from(state) / 4_294_967_296.0
+    };
+    let mut bars: Vec<(u32, u32)> = Vec::new();
+    let mut x: u32 = 0;
+    let bar = |bars: &mut Vec<(u32, u32)>, x: &mut u32, width: u32, gap: u32| {
+        if *x < 128 {
+            bars.push((*x, width.min(128 - *x)));
         }
-    }
-    pgm_bytes(&pixels)
-}
-
-/// One review line's typewriter timing on the card.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TypewriterLine {
-    /// Characters in the line.
-    pub chars: usize,
-    /// Seconds from card start when this line begins typing.
-    pub start_secs: f64,
-    /// Seconds the line takes to type out.
-    pub duration_secs: f64,
-    /// Estimated rendered width in design px; the wipe reveal runs
-    /// across exactly this width so the reveal pace tracks the
-    /// characters instead of the full text column.
-    pub width_px: u32,
-}
-
-impl TypewriterLine {
-    /// Characters visible at `t` seconds into the card.
-    pub fn visible_chars(&self, t: f64) -> usize {
-        if self.chars == 0 || t <= self.start_secs {
-            return 0;
+        *x += width + gap;
+    };
+    bar(&mut bars, &mut x, 3, 2);
+    bar(&mut bars, &mut x, 1, 4);
+    const WIDTHS: [u32; 9] = [1, 1, 2, 2, 3, 3, 4, 5, 7];
+    const GAPS: [u32; 7] = [1, 2, 2, 3, 3, 4, 6];
+    let mut i = 0usize;
+    while x < 128 {
+        let c = units[i % units.len()];
+        let width = WIDTHS[(rnd() * WIDTHS.len() as f64) as usize]
+            + u32::from(c % 3 == 0);
+        let mut gap = GAPS[(rnd() * GAPS.len() as f64) as usize];
+        if rnd() < 0.06 {
+            gap += 9;
         }
-        if self.duration_secs <= 0.0 || t >= self.start_secs + self.duration_secs {
-            return self.chars;
-        }
-        let fraction = (t - self.start_secs) / self.duration_secs;
-        ((self.chars as f64 * fraction).floor() as usize).min(self.chars)
+        bar(&mut bars, &mut x, width, gap);
+        i += 1;
     }
+    bars
 }
 
-/// Typewriter plan for the review lines: typing starts at 0.55 s
-/// (just after the band settles), lines type sequentially at a
-/// pace that finishes with a beat to spare before the fade-out —
-/// short reviews type at a relaxed 16 chars/s, long ones speed up
-/// to fit the card duration. Width estimate: ~18 design px per
-/// character at the card's 32px review font.
-pub fn typewriter_plan(line_chars: &[usize], card_duration_secs: u32) -> Vec<TypewriterLine> {
-    let total: usize = line_chars.iter().sum();
-    if total == 0 {
-        return Vec::new();
-    }
-    let available = (card_duration_secs as f64 - 1.35).max(0.6);
-    let chars_per_sec = (total as f64 / available).max(16.0);
-    let mut start = 0.55;
-    line_chars
-        .iter()
-        .map(|&chars| {
-            let duration = chars as f64 / chars_per_sec;
-            let line = TypewriterLine {
-                chars,
-                start_secs: start,
-                duration_secs: duration,
-                width_px: ((chars as u32 * 18 + 32).clamp(59, 1240)),
-            };
-            start += duration;
-            line
+/// Composed seal size in design px.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SealGeometry {
+    /// Score mass width (176 minimum, wider for "9.0").
+    pub score_width: u32,
+    /// Night slab width (content + 48px padding each side).
+    pub card_width: u32,
+    /// `score_width + card_width`.
+    pub width: u32,
+    /// Always [`SEAL_HEIGHT`].
+    pub height: u32,
+}
+
+/// Estimated advance width of display type (Anton/Impact) at
+/// `fontsize`, design px. Per-character classes, biased wide: an
+/// over-estimate leaves quiet Night at the slab's right edge, an
+/// under-estimate would clip the title.
+fn display_text_width(text: &str, fontsize: f64) -> f64 {
+    let ems: f64 = text
+        .chars()
+        .map(|ch| match ch {
+            'I' | 'J' | '.' | ',' | '\'' | '|' | '!' | ':' | ';' => 0.32,
+            ' ' => 0.30,
+            'M' | 'W' => 0.74,
+            '0'..='9' => 0.50,
+            '…' => 0.60,
+            _ => 0.55,
         })
-        .collect()
+        .sum();
+    ems * fontsize * 1.08
 }
 
-/// Everything the score-card burn needs beyond the clip itself.
-/// Text travels as files (drawtext `textfile=`, `expansion=none`)
-/// so quotes/colons/percent signs in titles and reviews cannot
-/// break the filtergraph. Review lines are separate files with
-/// their character counts, for the typewriter timing.
+/// Seal geometry for the printed texts. The slab is as wide as its
+/// widest line (kicker, title, meta, barcode) plus padding; mono
+/// lines are exact (0.6em per character), the title is estimated
+/// by [`display_text_width`].
+pub fn seal_geometry(score: &str, title: &str, meta: &str) -> SealGeometry {
+    let score_width =
+        (display_text_width(score, 96.0).ceil() as u32 + 64).max(176);
+    // Kicker "FINISHED · SAVEPOINT" at 20px mono.
+    let kicker_width = (19.0 * 0.6 * 20.0) as u32;
+    let title_width = display_text_width(title, 48.0).ceil() as u32;
+    let meta_width = (meta.chars().count() as f64 * 0.6 * 24.0).ceil() as u32;
+    let content = kicker_width
+        .max(title_width)
+        .max(meta_width)
+        .max(SEAL_BARCODE_WIDTH);
+    let card_width = (content + 96).min(SEAL_MAX_WIDTH - score_width);
+    SealGeometry {
+        score_width,
+        card_width,
+        width: score_width + card_width,
+        height: SEAL_HEIGHT,
+    }
+}
+
+/// Everything the card burn needs beyond the clip itself. Text
+/// travels as files (drawtext `textfile=`, `expansion=none`) so
+/// quotes/colons/percent signs in titles cannot break the
+/// filtergraph; the same strings ride along for geometry and the
+/// barcode. `title`/`meta` are display-ready (see
+/// [`seal_display_title`]/[`seal_meta`]).
 pub struct WatermarkCard<'a> {
-    pub cover: Option<&'a Path>,
+    pub title: &'a str,
     pub title_file: &'a Path,
+    pub score: &'a str,
     pub score_file: &'a Path,
-    /// (line text file, character count) per wrapped review line.
-    pub review_lines: &'a [(PathBuf, usize)],
-    /// Signature under the review ("— Dan"); `None` omits it.
-    pub author_file: Option<&'a Path>,
-    /// Band alpha mask from [`card_mask_pgm`], written by the shell.
-    pub mask_file: &'a Path,
-    /// Edge-line alpha mask from [`card_edge_mask_pgm`].
-    pub edge_mask_file: &'a Path,
-    pub fontfile: Option<&'a Path>,
+    /// An 11 fills the score mass with the accent; every other
+    /// score is bone (the prototype's one colour rule).
+    pub is_eleven: bool,
+    pub meta: &'a str,
+    pub meta_file: &'a Path,
+    /// Record code the barcode is generated from:
+    /// `title|score|YYYY-MM-DD` with the title as logged.
+    pub barcode_code: &'a str,
+    /// Display face for score/title (Anton when the PC has it,
+    /// Impact otherwise — the prototype's own fallback stack; the
+    /// bundled Anton is woff2, which ffmpeg cannot read).
+    pub display_fontfile: Option<&'a Path>,
+    /// Mono face for kicker/meta.
+    pub mono_fontfile: Option<&'a Path>,
+    /// Seal window in seconds (the Card duration setting), clamped
+    /// to `2..=15` here as well as in Settings sanitizing.
     pub duration_secs: u32,
-    /// Accent for edge line, eyebrow, score and cursor — the
-    /// user's chosen [`AccentColor`], never hardcoded.
+    /// The owner's chosen accent — score mass for an 11, kicker
+    /// (brightened) and barcode; never hardcoded.
     pub accent: AccentColor,
     pub encoder: VideoEncoder,
     pub audio_titles: &'a [String],
 }
 
-/// ffmpeg arguments to burn the score card into `input`, writing
-/// `out`. The design follows the PlayStation trophy band, in
-/// Savepoint's own language:
+/// ffmpeg arguments to burn the seal into `input`, writing `out`.
 ///
-/// - an acrylic band (the clip's own bottom strip, blurred,
-///   darkened and tinted ink, masked to the faceted arc of
-///   [`CARD_POLYGON`]) with an accent edge line along the contour;
-/// - the game cover flat (2D) at the left, protruding above the
-///   band with a hairline border and a soft shadow;
-/// - the game name small above the review, the review typing
-///   itself out line by line (wipe reveal across the estimated
-///   text width plus a moving cursor block — ffmpeg has no
-///   per-character drawtext, so the reveal is column-wise, which
-///   reads as typing at card size), and the author's signature
-///   under it;
-/// - the score large on the right, "SAVEPOINT" eyebrow above it.
-///
-/// The band rises 28 design px while fading in over 0.45 s and
-/// reverses at the end. Cost, declared honestly: a **full
-/// re-encode of the whole clip** at capture quality, plus the
-/// blur/mask composite only while the card is up. On NVENC a
-/// 5-minute 1080p60 clip re-encodes in well under its own
-/// duration; on libx264 it can take minutes — which is why the
-/// shell runs it in the background after the modal closes. Audio
+/// The seal is composed once at design size (solid masses,
+/// drawtext, barcode drawboxes, the notch cut by an alpha gate),
+/// scaled to the clip width, stamped in (per-frame scale
+/// 1.5 -> 1 around its centre + fade, 0.4..0.64 s), held, and
+/// dropped/faded out over the last 0.8 s of the duration window,
+/// bottom-left at the prototype margin. Cost, declared honestly:
+/// a **full re-encode of the whole clip** at capture quality —
+/// which is why the shell runs it in the background after the
+/// modal closes and keeps the original clip when it fails. Audio
 /// tracks are stream-copied with titles re-applied, so
 /// Game/Discord/Microphone survive untouched.
 pub fn build_watermark_args(input: &Path, card: &WatermarkCard, out: &Path) -> Vec<String> {
-    let duration = card.duration_secs;
+    let duration = card.duration_secs.clamp(2, 15);
     let accent = card.accent.ffmpeg_color();
-    let text_x = if card.cover.is_some() { 260 } else { 64 };
-    let font = card
-        .fontfile
-        .map(|path| format!("fontfile='{}':", escape_filter_path(path)))
-        .unwrap_or_default();
-    let fade_out_start = (duration as f64 - 0.45).max(0.0);
-    let drawtext = |body: String, fontsize: u32, color: &str, x: &str, y: u32| -> String {
-        format!(
-            "drawtext={font}{body}:fontsize={fontsize}:fontcolor={color}:\
-             x={x}:y={y}:shadowcolor=black@0.55:shadowx=1:shadowy=2"
-        )
+    let accent_bright = card.accent.bright_ffmpeg_color();
+    let geometry = seal_geometry(card.score, card.title, card.meta);
+    let (score_w, card_w, width, height) = (
+        geometry.score_width,
+        geometry.card_width,
+        geometry.width,
+        geometry.height,
+    );
+    let font = |file: Option<&Path>| {
+        file.map(|path| format!("fontfile='{}':", escape_filter_path(path)))
+            .unwrap_or_default()
     };
+    let display_font = font(card.display_fontfile);
+    let mono_font = font(card.mono_fontfile);
     let textfile = |file: &Path| {
         format!("textfile='{}':expansion=none", escape_filter_path(file))
     };
+    let drawtext = |font: &str, body: String, fontsize: u32, color: &str, x: String, y: u32| {
+        format!("drawtext={font}{body}:fontsize={fontsize}:fontcolor={color}:x={x}:y={y}")
+    };
 
-    // Input indices: 0 = clip, then cover (if any), mask, edge mask.
-    let mut next_input = 1;
-    let cover_idx = card.cover.map(|_| {
-        let idx = next_input;
-        next_input += 1;
-        idx
-    });
-    let mask_idx = next_input;
-    let edge_idx = next_input + 1;
-
-    let mut chains: Vec<String> = Vec::new();
-    // Acrylic: the clip's bottom strip, blurred + darkened + tinted,
-    // masked to the arc. The mask stream is split for the tint.
-    chains.push("[0:v]split=2[base][blursrc]".into());
-    // Trim the blur source to the card window: the acrylic
-    // composite must not run for the whole five-minute clip.
-    chains.push(format!(
-        "[blursrc]trim=end={duration},setpts=PTS-STARTPTS,         crop=w=iw:h='iw*{CARD_HEIGHT}/{CARD_WIDTH}':x=0:\
-         y='ih-iw*{CARD_HEIGHT}/{CARD_WIDTH}',scale={CARD_WIDTH}:{CARD_HEIGHT},\
-         scale=480:85,boxblur=8:2,scale={CARD_WIDTH}:{CARD_HEIGHT},eq=brightness=-0.42:saturation=0.55,format=rgba,\
-         colorchannelmixer=aa=0.92[acrylic0]"
-    ));
-    chains.push(format!(
-        "[{mask_idx}:v]scale={CARD_WIDTH}:{CARD_HEIGHT},format=gray,split=2[mask][masktint]"
-    ));
-    chains.push("[acrylic0][mask]alphamerge[acrylic]".into());
-    chains.push(format!(
-        "color=c=0x0a101d@0.38:s={CARD_WIDTH}x{CARD_HEIGHT}:r=30:d={duration},format=rgba[tint0]"
-    ));
-    chains.push("[tint0][masktint]alphamerge[tint]".into());
-    chains.push("[acrylic][tint]overlay=x=0:y=0[band0]".into());
-    // Accent edge line along the arc contour.
-    chains.push(format!(
-        "color=c={accent}:s={CARD_WIDTH}x{CARD_HEIGHT}:r=30:d={duration},format=rgba[edge0]"
-    ));
-    chains.push(format!(
-        "[{edge_idx}:v]scale={CARD_WIDTH}:{CARD_HEIGHT},format=gray[edgemask]"
-    ));
-    chains.push("[edge0][edgemask]alphamerge[edge]".into());
-    chains.push("[band0][edge]overlay=x=0:y=0[band1]".into());
-
-    // Static texts: eyebrow, game name (small, above the review),
-    // author signature, score large on the right.
-    let mut texts = vec![
-        drawtext("text='SAVEPOINT'".into(), 22, &accent, "w-text_w-64", 108),
-        drawtext(
-            textfile(card.title_file),
-            32,
-            "0xf5f7f6",
-            &text_x.to_string(),
-            156,
+    let score_mass = if card.is_eleven { &accent } else { "0xf4f2ec" };
+    let text_x = score_w + 48;
+    // Content column (kicker 20, title 48, meta 24, barcode 28,
+    // gaps 8/8/16) centred in the 224px seal: top at 36.
+    let mut draw = vec![
+        // Score mass, then the solid Night slab with its bone
+        // hairline inset 1 design px (prototype outline at 2x).
+        // `replace=1` on the solid masses: drawbox otherwise
+        // blends over the transparent canvas and leaves alpha 0,
+        // so the mass would burn invisible (verified in ffmpeg).
+        format!("drawbox=x=0:y=0:w={score_w}:h={height}:color={score_mass}:t={height}:replace=1"),
+        format!(
+            "drawbox=x={score_w}:y=0:w={card_w}:h={height}:color=0x050807:t={height}:replace=1"
+        ),
+        format!(
+            "drawbox=x={}:y=1:w={}:h={}:color=0xf4f2ec@0.28:t=2",
+            score_w + 1,
+            card_w - 2,
+            height - 2
         ),
         drawtext(
+            &display_font,
             textfile(card.score_file),
             96,
-            &accent,
-            "w-text_w-190",
-            176,
+            "0x0a0510",
+            format!("({score_w}-text_w)/2"),
+            (height - 96) / 2,
         ),
-        drawtext("text='/ 10'".into(), 34, "0x8f98a3", "w-text_w-64", 238),
+        drawtext(
+            &mono_font,
+            "text='FINISHED · SAVEPOINT'".into(),
+            20,
+            &accent_bright,
+            text_x.to_string(),
+            36,
+        ),
+        drawtext(
+            &display_font,
+            textfile(card.title_file),
+            48,
+            "0xf4f2ec",
+            text_x.to_string(),
+            64,
+        ),
+        drawtext(
+            &mono_font,
+            textfile(card.meta_file),
+            24,
+            "0xa8b0a9",
+            text_x.to_string(),
+            120,
+        ),
     ];
-    if let Some(author_file) = card.author_file {
-        texts.push(drawtext(
-            textfile(author_file),
-            26,
-            &accent,
-            &text_x.to_string(),
-            302,
+    // Contained barcode: prototype bars at 2x, accent on Night.
+    for (bar_x, bar_w) in seal_barcode_bars(card.barcode_code) {
+        draw.push(format!(
+            "drawbox=x={}:y=160:w={}:h={SEAL_BARCODE_HEIGHT}:color={accent}:t={SEAL_BARCODE_HEIGHT}:replace=1",
+            text_x + bar_x * 2,
+            bar_w * 2
         ));
     }
-    chains.push(format!("[band1]{texts}[band2]", texts = texts.join(",")));
 
-    // Review typewriter: each line is a transparent layer revealed
-    // left-to-right with an xfade wipe across its estimated text
-    // width, plus a cursor block riding the reveal edge.
-    let plan = typewriter_plan(
-        &card
-            .review_lines
-            .iter()
-            .map(|(_, chars)| *chars)
-            .collect::<Vec<_>>(),
-        duration,
+    let out_start = f64::from(duration) - SEAL_OUT_SECS;
+    // Stamp scale around the seal's centre (the prototype's
+    // transform-origin), 1.5 -> 1 across the stamp-in.
+    let stamp = format!(
+        "if(lt(t\\,{SEAL_IN_AT_SECS})\\,1.5\\,if(lt(t\\,{SEAL_IN_DONE_SECS})\\,\
+         1.5-0.5*(t-{SEAL_IN_AT_SECS})/{:.2}\\,1))",
+        SEAL_IN_DONE_SECS - SEAL_IN_AT_SECS
     );
-    let mut band = "band2".to_owned();
-    for (i, ((line_file, _), line)) in card.review_lines.iter().zip(plan.iter()).enumerate() {
-        let y = 192 + i as u32 * 36;
-        let revealed = format!("line{i}");
-        let next_band = format!("band{}", 3 + i * 2);
-        let cursor_band = format!("band{}", 4 + i * 2);
-        // Full-column layer (1240 design px) so drawtext can never
-        // clip glyphs wider than the per-character estimate; the
-        // reveal is a per-pixel alpha gate (geq) sweeping across
-        // the estimated width. (xfade on an estimated-width canvas
-        // clipped wide glyphs; crop evaluates its width once.)
-        chains.push(format!(
-            "color=c=black@0:s=1240x44:r=30:d={duration},format=rgba,{},\
-             geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':\
-             a='if(lt(X\\,(T-{:.3})/{:.3}*{})\\,alpha(X\\,Y)\\,0)'[{revealed}]",
-            drawtext(textfile(line_file), 32, "white", "0", 4),
-            line.start_secs,
-            line.duration_secs.max(0.05),
-            line.width_px
-        ));
-        chains.push(format!("[{band}][{revealed}]overlay=x={text_x}:y={y}[{next_band}]"));
-        // Cursor: a small accent block at the reveal edge, only while
-        // this line is typing.
-        let end = line.start_secs + line.duration_secs;
-        chains.push(format!(
-            "color=c={accent}:s=4x30:r=30:d={duration},format=rgba[cursor{i}]"
-        ));
-        chains.push(format!(
-            "[{next_band}][cursor{i}]overlay=\
-             x='{text_x}+min({width}\\,(t-{start:.3})*{width}/{dur:.3})':y={}:\
-             enable='between(t,{start:.3},{end:.3})'[{cursor_band}]",
-            y + 6,
-            width = line.width_px,
-            start = line.start_secs,
-            dur = line.duration_secs.max(0.05),
-            end = end,
-        ));
-        band = cursor_band;
-    }
-
-    // Flat cover at the left, protruding above the band, hairline
-    // border and a soft shadow. (The pseudo-3D box variant was
-    // removed: it read as a distorted cover, not a game box.)
-    if let Some(cover_idx) = cover_idx {
-        chains.push(format!(
-            "[{cover_idx}:v]scale=168:252:force_original_aspect_ratio=increase,\
-             crop=168:252,setsar=1,format=rgba,\
-             drawbox=x=0:y=0:w=168:h=252:color=white@0.35:t=2,\
-             pad=224:284:28:16:color=black@0,split=2[covermain][covershadow0]"
-        ));
-        chains.push(
-            "[covershadow0]colorchannelmixer=rr=0:rg=0:rb=0:gr=0:gg=0:gb=0:\
-             br=0:bg=0:bb=0:aa=0.35,boxblur=6:1[covershadow]"
-                .into(),
-        );
-        chains.push(format!("[{band}][covershadow]overlay=x=38:y=48[bandshadow]"));
-        chains.push("[bandshadow][covermain]overlay=x=28:y=36[bandcover]".into());
-        band = "bandcover".into();
-    }
-
-    chains.push(format!(
-        "[{band}]fade=t=in:st=0:d=0.45:alpha=1,\
-         fade=t=out:st={fade_out_start:.2}:d=0.45:alpha=1[card]"
-    ));
-    chains.push(format!(
-        "[card][base]scale2ref=w=iw:h=iw*{CARD_HEIGHT}/{CARD_WIDTH}[cardscaled][base2]"
-    ));
-    chains.push(format!(
-        "[base2][cardscaled]overlay=x=0:\
-         y='main_h-overlay_h+28*(1-min(1\\,min(t/0.45\\,({duration}-t)/0.45)))':\
-         eof_action=pass:enable='between(t,0,{duration})'[vout]"
-    ));
-    let filter = chains.join(";");
+    let filter = format!(
+        "color=c=black@0:s={width}x{height}:r=30:d={duration},format=rgba,{draw},\
+         geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':\
+         a='if(gt(Y\\,{notch_y})*lt(X\\,Y-{notch_y})\\,0\\,alpha(X\\,Y))',\
+         fade=t=in:st={SEAL_IN_AT_SECS}:d={in_fade:.2}:alpha=1,\
+         fade=t=out:st={out_start:.2}:d={SEAL_OUT_SECS}:alpha=1[seal];\
+         [seal][0:v]scale2ref=w='iw*{width}/{SEAL_REFERENCE_WIDTH}':\
+         h='iw*{height}/{SEAL_REFERENCE_WIDTH}'[sealscaled][base];\
+         [sealscaled]scale=w='trunc(iw*({stamp}))':h='trunc(ih*({stamp}))':eval=frame[sealstamp];\
+         [base][sealstamp]overlay=\
+         x='{SEAL_MARGIN}/{SEAL_REFERENCE_WIDTH}*main_w-(overlay_w-main_w*{width}/{SEAL_REFERENCE_WIDTH})/2':\
+         y='main_h-{SEAL_MARGIN}/{SEAL_REFERENCE_WIDTH}*main_w-main_w*{height}/{SEAL_REFERENCE_WIDTH}\
+         -(overlay_h-main_w*{height}/{SEAL_REFERENCE_WIDTH})/2\
+         +main_w*32/{SEAL_REFERENCE_WIDTH}*min(1\\,max(0\\,(t-{out_start:.2})/{SEAL_OUT_SECS}))':\
+         eof_action=pass:enable='between(t,{SEAL_IN_AT_SECS},{duration})'[vout]",
+        draw = draw.join(","),
+        notch_y = height - SEAL_NOTCH,
+        in_fade = SEAL_IN_DONE_SECS - SEAL_IN_AT_SECS,
+    );
 
     let mut args: Vec<String> = vec![
         "-hide_banner".into(),
@@ -4441,39 +4494,13 @@ pub fn build_watermark_args(input: &Path, card: &WatermarkCard, out: &Path) -> V
         "-y".into(),
         "-i".into(),
         input.to_string_lossy().into_owned(),
-    ];
-    if let Some(cover) = card.cover {
-        args.extend([
-            "-loop".into(),
-            "1".into(),
-            "-framerate".into(),
-            "30".into(),
-            "-t".into(),
-            duration.to_string(),
-            "-i".into(),
-            cover.to_string_lossy().into_owned(),
-        ]);
-    }
-    for mask in [card.mask_file, card.edge_mask_file] {
-        args.extend([
-            "-loop".into(),
-            "1".into(),
-            "-framerate".into(),
-            "30".into(),
-            "-t".into(),
-            duration.to_string(),
-            "-i".into(),
-            mask.to_string_lossy().into_owned(),
-        ]);
-    }
-    args.extend([
         "-filter_complex".into(),
         filter,
         "-map".into(),
         "[vout]".into(),
         "-map".into(),
         "0:a?".into(),
-    ]);
+    ];
     args.extend(encoder_args(card.encoder, CAPTURE_FPS, 10));
     args.extend(["-c:a".into(), "copy".into()]);
     args.extend(audio_title_metadata_args(card.audio_titles));

@@ -185,7 +185,11 @@
   window.SPAnalytics = { track, setOptIn, enabled, configured };
   addEventListener('DOMContentLoaded', () => {
     const t = document.getElementById('analyticsToggle');
-    if (t) t.addEventListener('change', () => setOptIn(t.checked));
+    if (t) t.addEventListener('change', () => {
+      window.SPSettings?.saving();
+      setOptIn(t.checked);
+      window.SPSettings?.saved();
+    });
     syncToggle();
     askOnce();
     track('app_opened', { surface: document.getElementById('toastRoot') || location.pathname.endsWith('toast.html') ? 'overlay' : 'main' });

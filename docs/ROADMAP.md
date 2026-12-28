@@ -6,13 +6,10 @@ account at every step.
 
 ## Now
 
-- Page-by-page visual pass in the current design direction
-  (Library / Discover / Shelf, then Community / Friends / Profile,
-  then Settings and the remaining surfaces).
 - Score-card burn on screenshots, reusing the clip burn's art.
 - Stability: monitor choice for capture (today: primary monitor),
-  configurable hotkey, orphan-ffmpeg cleanup if the app crashes,
-  clip disk usage management.
+  orphan-ffmpeg cleanup if the app crashes, clip disk usage
+  management.
 
 ## Next
 

@@ -58,7 +58,7 @@ Night evolves darker and flatter. All surfaces are flat slabs.
 
 Rules:
 
-- **The accent is a user-chosen token** . Ultraviolet is the brand default and what marketing/screenshots use. Settings offers the official list below as solid swatch masses with mono names; selection is the accent outline. The choice applies instantly everywhere via `--accent` and its derived tokens — main window, quick-log overlay, toasts, year-card canvas, and the score-card burn (Rust `AccentColor`). No surface hardcodes an accent hex; grep before shipping.
+- **The accent is a user-chosen token** . Ultraviolet is the brand default and what marketing/screenshots use. Settings offers the official list below as solid colour masses with name + hex; the active mass carries the `● Active` mark and a taller mass (Ultraviolet also carries the `Default` tag). The choice applies instantly everywhere via `--accent` and its derived tokens — main window, quick-log overlay, toasts, year-card canvas, and the score-card burn (Rust `AccentColor`). No surface hardcodes an accent hex; grep before shipping.
 - **One accent at a time.** No second decorative hue alongside the chosen one. Community vs Friends, sections, and categories are distinguished by header mass treatment (see §9), never by new hues.
 - **Text on the accent is near-black** (`--accent-ink`). Accent text goes on Night/slabs. Never white text on an accent fill.
 
@@ -236,12 +236,20 @@ searchable lists (year, game picker).
 
 ### Accent picker (Settings)
 
-The official accent list (§3) as solid swatch masses: flat colour
-slab, mono uppercase name under it, surface-2 ground, accent
-outline on the chosen one, bone focus ring. Radio semantics, same
-keyboard behaviour as the status picker. Picking applies instantly
-app-wide and persists in settings; a failed save rolls the colour
-back visibly.
+The official accent list (§3) as solid colour masses, full row
+width: each mass is flat in its own colour with near-black ink,
+name + hex on it, `Default` tag on Ultraviolet, `● Active` mark
+only on the active mass, bone focus ring. The active mass is
+taller than the rest (128px against 96px, row reserves the
+height, masses on the baseline) whichever colour is chosen --
+height is the selection gesture; the Default tag never inflates
+a mass (Dan, 2026-12-28). Radio semantics, same
+keyboard behaviour as the status picker. Under the masses, a
+surface-1 preview strip (mono `Preview`, notch `11` badge in the
+accent, `Save to diary` specimen, `Diary · selected`, `● Rec`,
+active name · hex at right). Picking applies instantly app-wide
+(main window, popup, overlay) and persists in settings; a failed
+save rolls the colour back visibly.
 
 ### Right panel (detail / log)
 
@@ -281,15 +289,187 @@ Surface-3 slab, square, **4px accent left bar**, hard shadow. Mono kicker (SAVED
 - **Shelf:** tool moment, same quiet 3:4 grid. Segmented status filter (All / Want / Playing / Abandoned) with mono counts, hanging below the tool-bar rule right-aligned and glued to it, active inverted white, same gesture as Library and the Diary grouping switch; status lives in the filter counts and one quiet **Move** menu per card (current section marked, Remove in the same menu) — never chip + buttons repeating it.
 - **Community:** quiet tool screen, no hero, no head slab: mono kicker (`Public feed`, faint), Anton 36 title, muted 14 subtitle, `+ Log a finished game` CTA at right; white 2px rule with hanging filter tabs (All / Clips / Reviews / 11s, active inverted white) and recent count at left. Feed column max 760px, left-aligned, 48px gap. Card has no box: author row (40px notch avatar, name + `@handle · finished`, mono time right, accent `11` above it), media always 16:9 with 20px diagonal notch, ghost initial, lower scrim, `You finished` kicker + Anton title over the art, play chip top-left when a clip exists (no clip keeps the same 16:9 with cover art, only the chip is missing), white score slab 48px bottom-right (only the 11 in accent), review muted max 640px with the opening sentence in bone, mono word actions (Kudos · N with accent+bold when given; own post swaps in Delete post at right, soft delete to an in-place tombstone with Undo). Spoiler veil blurs media and review until tapped. Public-feed footer with Load more. Empty/loading/signed-out replace the whole content (outlined headline, flat pulsing skeletons, sign-in state).
 - **Friends:** same head (kicker `Your circle`, subtitle counts friends and waiting invites, no CTA), same feed card, circle before feed: friend-code ticket (surface-2, caption, code in mono clamp 24–36 as protagonist, generated barcode contained at 224×20 below it, muted explainer, Copy code bordered button + Rotate word action) beside the find box (surface-1, one input for username or code, person rows with Invite), Invites section (Anton 30, waiting count, Accept bordered + Decline word action), quiet presence strip (32px notch avatar + name + dot), then hang filters (All / Clips / 11s) and the feed. Webhook stays quiet at the foot. Empty circle and signed-out states replace the whole content.
-- **Settings:** rows on rules, no cards-in-cards. Default sharing audience (Community / Friends only / Offline only) is a visible-options picker; it governs auto-posting only — manual share per entry always overrides, including Offline. Asked once, non-blocking, after the first save while signed in; until answered nothing auto-posts. Section heads: mono kicker + 2px rule. Each row: label + description left, control right. Destructive zone last, orange words.
+- **Settings:** the approved prototype, implemented (see the Settings section below §9). Rows on rules, no cards. Default audience (Private / Friends / Community) is a segmented picker inside the Account group, signed-in only; it governs auto-posting only — manual share per entry always overrides, including Private. Asked once, non-blocking, after the first save while signed in; until answered nothing auto-posts.
 - **Overlay:** per §8. Poster header, giant score, save = celebration.
 - **Year card:** poster format — Night ground, outlined year above solid Anton headline, protagonist numbers (games, hours, top score), small barcode ticket generated from the year record. Built to be screenshotted/shared.
+
+## Settings (approved prototype, implemented 2026-12-28)
+
+Dan approved the Settings prototype on the design-system page
+("perfeito o prototipo, pode seguir, usa ele de base"); divergence
+from it is a bug. Where the app has no real control, the row is
+omitted and named below — never a dead switch pretending to work.
+
+**Head.** Mono faint kicker `This PC + account`, Anton 36
+`Settings`, muted 14 subtitle ("Local settings apply right away and stay
+on this PC. Account settings sync while you are signed in.").
+The whole screen is English (Dan, 2026-12-28): labels,
+descriptions, states, tags, readouts, the signed-out slab and
+the toasts/messages these actions expose.
+Right: square status pill (1px white-20% border, mono 12
+uppercase, min-height 40, 10px accent square + text,
+`role=status`). Signed in: `All changes saved`. Signed out:
+`Saved on this PC`. While a real save runs: `Saving…`, accent
+border, pulsing square. Errors stay named in the pill (orange)
+without losing the previous state. Every change — Rust settings,
+autostart, capture start/stop, reduce motion, analytics, IGDB key,
+cover cache, Discord announce, sign-in/out, account deletion —
+passes through `Saving…` and lands back on the saved text that
+matches what actually persisted.
+
+**Grammar.** Group margin-top 48. Group head: mono 12 uppercase
+accent-bright title + faint 14 subtitle at right, 2px bone rule
+under. Row: 24px vertical padding, 1px white-14% rule under, grid
+`minmax(0,1fr) auto` gap 32 at ≥760px (stacks below); label 16
+bold bone, description 14 muted max 480, control right. No cards.
+Segmented picker visible up to ~4 options (active = accent mass,
+near-black ink); select only for long lists; switch = square track
++ circular knob + `On`/`Off` word.
+
+**Groups and rows (all backed by real state).**
+
+1. **Account** / "Discord and default audience" — Connected account
+   (notch avatar + name / `Discord · @handle` + `Connected` chip +
+   faint `Disconnect` word = real sign-out), Default audience
+   segmented `[Private|Friends|Community]` over the real
+   `share_audience` (`Private` = offline), Discord bot row (link
+   code, linked channels, announce toggle).
+2. **Appearance** / "Accent and reading" — Accent full width: the 7
+   official masses (name + hex, `Default` on Ultraviolet,
+   `● Active` only on the active one, active mass taller) +
+   surface-1 preview strip. Reduce
+   motion switch: a real local preference (`localStorage`,
+   `src/reduce-motion.js`) that cuts CSS animation/transition in
+   both windows and is honoured by the quick-log popup, panels,
+   cover tilt and community previews alongside the OS
+   `prefers-reduced-motion`.
+3. **Quick-log popup** / "Position and hotkey" — Popup position 3×3
+   miniature (64×48 cells, 2px gap) with mono readout
+   `Selected · Left · middle`, persisting the real
+   `modal_position`. Hotkey shown as kbd and editable: `Change`
+   suspends the global shortcut and records the next
+   combination (Ctrl/Alt/Win plus a key, or a function key;
+   invalid combinations are named and recording continues, Esc
+   or clicking elsewhere cancels and resumes the old hotkey),
+   `Reset to Ctrl+Alt+F9` restores the default. The shell
+   registers the new combination before persisting; a conflict
+   keeps the previous hotkey active and says so.
+4. **Capture & audio** / "What goes into the clip" — Capture game
+   switch (the same start/stop state as the sidebar), Recording
+   length segmented `[1|5|10|15 min]` over `buffer_minutes` with a
+   custom 1–30 field (a custom value keeps its own checked segment
+   and the disk estimate stays in the description), Game audio /
+   Discord voice / Microphone switches over the real
+   `audio_tracks`, Game audio source segmented
+   (isolated/system), Start with Windows (autostart plugin).
+5. **Clips & storage** / "Where endings live" — Clips folder
+   (resolved real path in a mono field, `Change` = native picker,
+   `Open` = opens the folder, `Use default` word), Storage used
+   (real file count + bytes of the clips folder), Score card burn
+   switch + Signed by + Card duration (real watermark settings),
+   Cover cache (real count/size + clear), Game catalog (IGDB) key
+   row (the least-wrong home: it is a local key for a local cache
+   of games, not account or privacy data).
+6. **Privacy & data** / "Your data, your call" — local-vs-server
+   summary, Anonymous analytics switch (real opt-in, off by
+   default), Export my data (`Export data` button; local + server
+   JSON, local-only signed out), danger zone (2px `#FF9F43` border,
+   mono orange title, `Delete account` outline, inline
+   `Type DELETE to confirm` + input + `Delete forever` disabled
+   until exact `DELETE` + `Cancel`) over the real deletion flow
+   (storage files first, RPC second, local diary intact).
+7. **About** / "Version and terms" — `Savepoint <version>` Anton 30
+   with the number in accent-bright (real version from the app,
+   honest dash if unreadable), "Every ending, kept.",
+   `Check for updates` outline running the real updater, the
+   auto-update card's synced home under it (same state and actions
+   as the corner card — see Auto-update below), `Terms of use` /
+   `Privacy policy` words opening the real texts, "Made by
+   Daniel Tavares" mono faint.
+
+**Signed out.** Status reads `Saved on this PC`. The Account group
+becomes the surface-1 slab (padding 32): kicker
+`Account · signed out`, Anton 30 "Your endings, synced" with
+"Your endings," outlined, the prototype text, primary notch
+`Sign in with Discord` + ghost `Create account →` (same Discord
+flow — the account is created on first login, and the slab says
+so). Audience and Discord bot rows and the danger zone disappear;
+the faint note takes the danger zone's place: "Deleting your
+account lives inside the account: sign in to see the destructive
+zone. Export and analytics work signed out, because they belong
+to this PC." Everything
+local stays operable. Login/logout/delete re-render the account
+surfaces, danger zone, status pill and sidebar card in place, no
+reload (`savepoint:session-changed`).
+
+**Honest degradations (prototype rows with no real control).**
+Omitted, not faked: Language select (no i18n yet -- the screen
+itself is English); "Open when a game closes" switch (does not exist);
+Clip length in seconds and Clip quality (capture is a
+minutes-long replay buffer at the encoder's own quality);
+Microphone device select (system default only); Keep original
+clips switch (originals are always kept); the whole Overlay group
+(no configurable overlay or REC indicator); storage limit bar
+(no limit exists, so Storage used is a readout with no invented
+denominator). `Create account` is the same Discord sign-in, named
+as such in the slab.
+
+## Auto-update (approved prototype, implemented 2026-12-28)
+
+- **Quiet card, never a modal.** Surface-3 slab in the content
+  corner (bottom-right, clear of the sidebar), accent bar, hard
+  offset, mono kicker, Anton title with the version in
+  accent-bright, word actions beside one accent-notch primary.
+  It never steals focus and sits below panels/modals/palette.
+  Settings > About is its synced home: the same card as a
+  surface-1 slab in the settings flow, same state, same actions,
+  always reachable — including while the corner card is queued,
+  postponed or dismissed. While Settings is the active view the
+  corner card hides; About is the surface there.
+- **Checks automatic, consequences manual.** Check on launch,
+  every 6 hours, and on focus after an hour. Download and restart
+  only on an explicit click, in either home. The old blocking
+  native dialog (download + install + restart in one step) is gone.
+- **States, in words:** available (`Savepoint <v> is ready to
+  download`, expandable `What's new` release notes as plain text,
+  `Download update` / `Remind me in 7 days` / dismiss-this-version
+  ×); downloading (ten squares lighting in the accent + mono
+  percentage, honest megabytes when the server sends no total);
+  ready (`Restart now` / `Next launch` — the installer persists on
+  disk, so next launch returns ready without re-downloading; if
+  persisting failed the card says so and the word is `Later`);
+  installing; postponed 7 days (confirmation, then silence for that
+  version; a newer version is never suppressed); dismissed version
+  (never pops up again, still downloadable in About); up to date
+  (corner only after a manual check, auto-dismissing; automatic
+  checks stay silent); error with `Try again`, naming the stage
+  (check / download / install) and the real error — an automatic
+  check failure (offline) never pops the corner, About carries it.
+- **Queue, don't interrupt.** The corner card holds while Capture
+  Game is recording, while the quick-log is open, while a
+  log/detail panel or modal dialog is up, and while the main
+  window is hidden or unfocused; it surfaces when the window is
+  idle and focused. Once the user engages (Download / Restart /
+  Try again / manual check) that notice may stay despite the
+  queue. About names the queue reason while a card is waiting.
+- **Persistence:** postponed-until + version and dismissed version
+  in `localStorage`; next-launch deferral is session-only; the
+  downloaded installer + sidecar live next to the diary
+  (`pending-update.bin/.json`), length- and version-checked before
+  reuse, cleared on install or when a check finds nothing newer.
 
 ## Fixed sidebar + family notch (2026-12-28)
 
 - **The sidebar is structure apart from the pages.** The shell is exactly the window height; only the content column scrolls. Brand, Capture Game, navigation and the user block never scroll away, in any view, narrow or wide, panel open or closed. Banners belong to the scrolling content. Narrow windows keep the same rule: topbar and tab row fixed, content scrolls, user block anchored at the foot. The sidebar Log button reserves its space on every screen: while the Diary hero carries its own Log, the sidebar one hides with `visibility` (never `display`), keeping its exact box, so nothing in the sidebar hops when entering or leaving the Diary.
 - **Sidebar user:** identity anchored at the foot of the fixed sidebar. Square avatar with the diagonal notch, name in body type, @username in mono meta, separation by mass (surface slab), no line stack. Signed in, it opens Profile; signed out it is a quiet door to Settings, where sign-in lives. **Profile has no sidebar item** (Dan, 2026-12-28): the user card is its only door -- chevron affordance, hover mass, and while Profile is up the card carries the active state (surface + accent bar, like the selected nav item). The command palette's Go to Profile goes through the same card; number keys follow the sidebar order (Diary 1 ... Settings 7). Switching Overview/Diary/Deleted never hops: panels reserve a viewport of height, scroll anchoring is off in the content column, the switch pins scrollTop, and hanging tabs are one weight (active is colour only, never width).
 - **Family notch:** Library, Discover and Shelf covers carry a diagonal cut at the top right and bottom left of the art (18px). The cut is on art and overlay only: score badge, want toggle and status chip sit outside the clip and stay whole. Hover and focus draw an intentional **X** at each cut corner: one 3px stroke closing the cut along its diagonal, one shorter 3px stroke crossing it, centred on the cut and clipped by the silhouette, symmetric in both corners, identical for hover and focus. Diary covers do not carry it yet; spreading it is a separate decision.
+
+## Window chrome + scrollbars (2026-12-28)
+
+- **The main window wears our chrome, not Windows'.** It is undecorated (`decorations: false`, shadow kept for the resize edge and DWM shadow, Night `backgroundColor` so no white flash); a minimal 32px titlebar (`src/window.js`, end of `src/editorial.css`) is a concept inside the layout, Discord-style (Dan, 2026-12-28): not transparency for its own sake and not a band laid over the app -- no translucent strip, no divider, no backdrop blur. Brand sits on the sidebar's own inset, controls in the content's top-right corner, and the poster heroes (Diary, Discover, Profile) flow to the very top edge of the window under the glyphs; screens without a hero keep the same row over the quiet page ground and content scrolls under it. The shell is the full window; sidebar and `<main>` reserve the bar's height as top padding and each hero pulls up by that reserve, so copy never hides under the bar and poster heights are unchanged. Narrow windows keep topbar/tabs in flow under the bar, so heroes bleed to the top of `<main>` there instead of reaching the bar. Quiet chrome, not a second logo: small diamond mark + mono uppercase wordmark left; square 40px controls right (minimize / maximize-restore / close, drawn 10px glyphs). Brand, wordmark and glyphs react to the backdrop like the type over the heroes (Dan, 2026-12-28): white in a `mix-blend-mode: difference` group, inverting against whatever bleeds under the bar -- near-white over dark art, dark over light art, the complementary hue over saturated art -- over a corner-only legibility feather (`.titlebar-floor`, feathered Night radial in the controls' corner alone, never a click target, no full-width band): the feather pulls busy art dark first so the inversion never washes to mid-grey, the same recipe as the hero score scrim, and no opaque box sits behind the chrome. Hover is a white wash inside the group, differenced into a visible slab on any backdrop; **close alone hovers solid red** (`#c42b1c`) with a white glyph -- that hover leaves the blend (`:has()` unblends the bar), because differenced red is not red. Focus ring is white inside the button and inverts with the glyph; unfocused window dims the white before it inverts, so the chrome steps back against every backdrop. Screens without a hero keep the same chrome over the quiet page ground, reading near-white and still. Drag by the bar, double-click toggles maximize, the glyph follows the real window state via the resize listener (button, snap and Win+arrow all stay truthful). Close is the window's own `close()`: Rust still intercepts it, so close-to-tray (and real close when no tray) behaves exactly as the native button did. The right panel still docks **below** the titlebar, never over the controls. The toast/quick-log window gets no titlebar. Permissions live in `src-tauri/capabilities/main-window.json`, main window only.
+- **Snap, honestly:** dragging uses `startDragging()`, a caption drag, so Aero Snap (drag to edge/top) and Win+arrow / Win+Z keep working, and edge resize keeps working on the undecorated frame. The one native behaviour given up is the **Win11 snap-layouts hover flyout** on the maximize button -- HTML cannot offer the native hit-test it needs.
+- **Scrollbars are system, never OS default.** Every scrollable surface (content, right panel, palette, dropdowns, legal/keys dialogs, textarea, quick-log popup results/search) gets the same bar: thin (10px track, 6px visible thumb), square, `surface-3` thumb on transparent track, **accent on hover**, accent-bright while dragging, no arrows, no rounded thumb. WebKit pseudo-elements carry WebView2; `scrollbar-width/color` are the fallback for engines without them (scoped, because Chromium drops the pseudo-elements once the standard properties are set). The tab row never shows a bar. A native `<select>` popup list is drawn by Windows and cannot be styled -- the one exception.
+- **One bar at a time, none when the page fits.** The document itself never scrolls (`html`/`body` overflow hidden in the main window, including while the detail panel is open); no reserved empty gutter (`scrollbar-gutter` is `auto`, so a fitting page shows no phantom track); with a right panel or a modal dialog open, `<main>` keeps scrolling but hides its bar so the foreground surface owns the single visible one. Profile panels reserve one screenful minus titlebar and content padding, not a raw `100dvh`, so they no longer overflow by that difference.
 
 ## 10. Anti-slop prohibitions
 
@@ -337,7 +517,7 @@ If a change introduces any of these, it is wrong regardless of how it looks in i
 - One shrink mechanism only: with a side panel open the shell's width and right margin animate together (220ms); no legacy padding may shrink it a second time. The shell is a container — header, tabs and grids respond to the width left beside the panel, not the window.
 - Tabs never show a horizontal scrollbar: they compress, counts drop first, invisible scroll is the last resort. Header stays one row; capture copy and tagline yield before anything stacks.
 - Visible-options picker (status, share audience, settings audience): an option never goes below 158px; the grid wraps to fewer columns, down to one, instead of crushing labels. Labels never break mid-word; the check keeps its own column.
-- Settings cards are only as tall as their content, aligned to the top of their row, one padding and title rhythm.
+- Settings rows stack below 760px (label + description above the control); segmented pickers wrap instead of crushing labels.
 - Community media rule: clips shared are the first 30 seconds, 720p, compressed to roughly 4 MB, always prepared; the full local clip never uploads. Screenshots upload as light images in the same share.
 
 
@@ -349,6 +529,40 @@ but square+notch is the Savepoint signature, so identity surfaces
 (feed author, friends, invites, profile) all use the square. Avatar
 refreshes at sign-in/share; a stale URL degrades to the monogram,
 never to a broken-image icon.
+
+## Discord login return page (implemented 2026-12-28)
+
+The standalone local page the browser shows after Discord OAuth,
+served by the loopback listener (`oauth_loopback` in
+`src-tauri/src/lib.rs`) in place of the old raw
+"Done. Return to Savepoint." text. Approved prototype, implemented
+as designed: brand + ghost SP, Anton state ("You're in."), one
+instruction (return to Savepoint), `Close this tab`, and on success
+a 5s countdown bar that tries to auto-close the tab and honestly
+rewrites its note ("If this tab stays open, close it by hand…") if
+the browser refuses; `prefers-reduced-motion` stops the countdown
+and leaves the button. Cancelled (`error=access_denied`: "No hard
+feelings.") and error (any other `error`/`error_code`: "That
+didn't land.") have their own states and texts, never auto-close,
+and never blame the person. English only, wearing the accent chosen in
+Settings (the loopback reads it in-process and passes only the
+validated enum -- one of the seven official colours -- into
+the page; Dan, 2026-12-28), no network dependency: the bundled Anton/Inter latin
+woff2 are embedded in the single document as data URIs, because
+the listener closes as soon as the callback is answered.
+
+**Honest degradations.** The prototype's connected-account row is
+omitted: at callback time the loopback holds only the one-time
+code, and identity exists only after `account.js` exchanges it
+(the PKCE verifier never leaves the app), so the page invents no
+handle -- Settings → Account shows the real connected row once
+the exchange lands. Nothing from the callback is interpolated
+into the page (no code, token or `error_description`), and the
+page strips the callback query from the address bar/history on
+load. The error code, sanitized to a bounded token, travels to
+the app only and is shown in the Settings → Account note, which
+is where the error state points. A callback with neither code nor
+error gets a bare 404 and the sign-in wait continues.
 
 ## Soft delete + media-first feed
 
@@ -428,6 +642,58 @@ transparency lives only outside the lines, and click-outside
 still closes (the strip is decoration, never clickable).
 
 
+## Card burn (approved prototype, implemented 2026-12-28)
+
+The seal burned into the ending clip is a trophy stamp, not a
+watermark and not a lower-third band: score mass, solid Night
+slab, record barcode, bottom-left. It replaces the acrylic arc
+band (cover, typed review, score on the right), which is gone
+from the burn and from the toast preview alike. The prototype's
+other corners and score buttons were specimen controls; the app
+burns bottom-left only, with the entry's real score.
+
+- **Score mass:** Anton score in a solid mass, accent fill for an
+  11 and bone for every other score, accent-ink digits, diagonal
+  notch cut from the mass's bottom-left corner. Scores print as
+  `11`/`10` bare, otherwise one decimal (`9.0`).
+- **Slab:** solid Night with a bone hairline inset, so the seal
+  reads on light and dark frames alike -- no blur, no acrylic, no
+  shadow. Mono kicker `Finished · Savepoint` in accent-bright,
+  Anton uppercase title (ellipsized, never wrapped), mono meta
+  `Dec 27, 2026 · @signature` in muted, and the contained
+  128x14 barcode in accent generated deterministically from the
+  record (`title|score|YYYY-MM-DD`, prototype generator verbatim:
+  same record, same bars, in the clip and in the preview).
+- **Data, honestly threaded:** title and score from the entry;
+  date from the entry's finished date (today when the log left it
+  blank); signature from Settings "Signed by", printed as
+  `@name`; accent is the owner's chosen accent. The review and
+  the cover are not on the seal.
+- **Timing:** stamps in at 0.4s (scale 1.5 -> 1 around its centre
+  plus fade, settled at 0.64s), holds, leaves over the last 0.8s
+  (fade + drop) so the last frame is only the game. The Card
+  duration setting (2-15s, default 5) is the seal's whole window
+  from clip start: stamp-in and exit keep their prototype
+  lengths and the hold absorbs the setting, so 8s reproduces the
+  prototype's 0.4/7.2/8.0 exactly and 5s leaves 4.2-5.0s.
+- **Geometry:** prototype CSS px composed at 2x on a 1920-wide
+  reference and scaled to the clip width (margin 32, seal height
+  224, score type 96 in a 176-minimum mass, title 48, kicker 20,
+  meta 24, barcode 256x28, notch 28, all design px). The toast
+  preview renders the same seal in container units over the
+  preview player, synced to playback.
+- **Cost and failure:** burning still re-encodes the whole clip
+  in the background after save (audio stream-copied, titles
+  preserved); a failed burn keeps the original clip and warns,
+  the entry stays. Off by default.
+- **Declared limits:** ffmpeg drawtext cannot read the bundled
+  Anton woff2, so the burn uses an installed Anton TTF when the
+  PC has one, else Impact (the prototype's own fallback stack),
+  and Cascadia Mono/Consolas for the mono lines; the preview
+  shows real Anton. Drawtext has no letter-spacing, so the
+  kicker/meta tracking is preview-only. Screenshot burn is still
+  roadmap and will reuse this seal art.
+
 ## Behaviour rules (not visual, still binding)
 
 - **Show / on demand / never:** cover, name, score and date show;
@@ -454,3 +720,81 @@ still closes (the strip is decoration, never clickable).
   wishlist/settings with rollback, save closes the panel and
   processes the clip in background. Density with hierarchy, empty
   states that teach, feedback without modal interruption.
+
+## Installer (approved prototype, implemented 2026-12-28)
+
+The prototype's five screens (Welcome poster, Folder & options,
+Installing, Done, Uninstall) mapped onto stock Tauri NSIS — the
+whole `installer.nsi` template is deliberately NOT forked: a fork
+must be re-synced with every tauri-bundler release and owns the
+silent/passive/updater argument handling, and breaking the updater
+for poster type is a bad trade. What entered, screen by screen:
+
+- **Welcome:** sidebar poster bitmap (`src-tauri/windows/sidebar.bmp`,
+  164x314: hollow EVERY ENDING, accent KEPT., lighting squares,
+  ACCOUNT OPTIONAL / HOTKEY CTRL+ALT+F9 meta, ghost SP, FREE - BY
+  DANIEL TAVARES) beside MUI welcome title "Every ending, kept." and
+  the prototype lede verbatim. Version/size meta from the prototype
+  is not printed: the version is in the installer file name and a
+  hardcoded size would go stale — no invented numbers. Inner pages
+  carry `header.bmp` (150x57) as header/uninstaller-header art.
+  Bitmaps are generated by `scripts/generate-installer-assets.py`
+  (Anton from `src/fonts/anton-latin.woff2`, token colours).
+- **Terms step (between Welcome and Folder):** `bundle.licenseFile`
+  points at `src-tauri/windows/LICENSE.txt`, generated verbatim from
+  `docs/TERMS.md` + `docs/PRIVACY.md` by
+  `scripts/generate-installer-license.py` (re-run after editing
+  either). NSIS shows it as the license page; the only way forward
+  is "I Agree", before the folder page and before any file is
+  copied. The MSI gets the same license page from the same file.
+  Silent/passive updater runs skip pages, as before — acceptance is
+  an interactive-install act, not re-asked on every update.
+- **Folder & options:** stock directory page with the prototype's
+  folder-row text ("Just the app... reinstalling never touches
+  them", no admin, current-user install). Desktop shortcut and
+  "Open Savepoint when done" are the finish page's own checkboxes
+  (Tauri desktop-shortcut checkbox; `MUI_FINISHPAGE_RUN` relabelled
+  in `NSIS_HOOK_PREFINISHPAGE`). Start Menu shortcut always created.
+  **Start with Windows is not switched on by the installer** — stock
+  NSIS has no options page to ask on, and the app owns that choice
+  (tray/Settings, off by default, Run key is the source of truth);
+  the directory and finish texts say where to turn it on instead of
+  faking a switch. Named limit.
+- **Installing:** native MUI progress bar + file list, with
+  DetailPrint lines in the prototype's voice ("your diary is not
+  touched by this"). The lighting-squares + Anton-percentage screen
+  needs a custom nsDialogs page, i.e. the forked template refused
+  above; the squares live in the sidebar/header art. Named limit.
+  The pre-existing kill-locking-processes hook (orphaned ffmpeg
+  holding DLLs) is preserved verbatim in PREINSTALL/PREUNINSTALL.
+- **Done:** finish title "You're kept.", prototype lede with
+  Ctrl+Alt+F9, Capture/Hotkey/Account meta as text, run checkbox
+  "Open Savepoint when done - straight into your diary". Finish
+  texts ride `NSIS_HOOK_PREFINISHPAGE` (tauri-bundler >= 2.11; older
+  bundlers never insert the macro and stock texts show — harmless).
+- **Uninstall:** Tauri's confirm page already asks with an
+  unchecked-by-default "Delete the application data" checkbox —
+  unchecked is "Keep my endings" (the default), checked deletes
+  `%APPDATA%\dev.dannyahia.savepoint` (diary, shelf, settings,
+  capture ring, legacy clips). The confirm text spells both choices
+  in the prototype's words. Finished clips live outside app data
+  (`Videos\Savepoint`, or the Settings clips folder captured in
+  PREUNINSTALL before settings are deleted), so POSTUNINSTALL asks
+  about that folder separately — only when app data was deleted,
+  exact path shown, default No/keep, broad folders (profile/Videos/
+  Documents/install dir) refused outright. Silent uninstalls never
+  delete clips (`/DELETEAPPDATA` covers app data only). The
+  Start-with-Windows Run entry pointing into the removed folder is
+  cleaned up. MSI uninstall has none of this: it removes the app
+  and keeps all data.
+- **Ground:** Bone page ground, Night ink — a Night ground would
+  leave the finish page's native checkboxes black-on-black. The
+  poster darkness is the sidebar. Inner pages (license, directory,
+  progress) are native Win32 and look like the OS; that is the
+  honest ceiling without a forked template.
+
+Retest on Windows before release: fresh install (Welcome poster,
+I Agree gate, folder page, finish checkboxes), update over the
+previous version (silent/passive path, ffmpeg orphan kill), MSI
+license page, uninstall keeping data, uninstall deleting data +
+clips prompt, and a custom clips folder.

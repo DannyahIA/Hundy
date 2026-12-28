@@ -29,7 +29,7 @@ body {
 .post-who, .diary-stats, .tab-count, .capture-copy strong,
 .detail-subheading, .field-label, .settings-card-text strong,
 .friends-count, .kudos-count, .palette-foot, .toast-status,
-.toast-field-label, .toast-options-label, .burn-eyebrow {
+.toast-field-label, .toast-options-label {
   font-family: var(--font-mono);
   font-size: var(--text-micro);
   font-weight: 600;
@@ -945,9 +945,6 @@ kbd {
 .toast-spinner {
   border-radius: 50%;
   border-top-color: var(--accent);
-}
-.burn-score {
-  color: var(--accent);
 }
 .btn, .tab-button, .list-chip, .segmented-btn, .shelf-action,
 .post-action, .card .cover-wrap {

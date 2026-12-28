@@ -1945,6 +1945,14 @@ body:has(.app-shell) { height: 100dvh; overflow: hidden; }
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
 }
 .shelf-move-menu[hidden] { display: none; }
+/* Grid items carry the stagger animation (fill both), so each
+   card is its own stacking context painted in DOM order: the
+   next row used to paint over an open Move menu no matter its
+   z-index, leaving it looking displaced under the card below
+   (Dan, 2026-12-28). Raise the card that owns the open menu. */
+#wishlistGrid > .card-shell:has(.shelf-move-menu:not([hidden])) {
+  z-index: 50;
+}
 .shelf-move-item {
   background: none; border: 0; cursor: pointer; text-align: left;
   color: var(--bone); font: inherit; font-size: var(--text-apoio);
@@ -1966,6 +1974,9 @@ body:has(.app-shell) { height: 100dvh; overflow: hidden; }
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
 }
 .discover-suggest[hidden] { display: none; }
+/* Same stacking trap as the Shelf Move menu: animated grid
+   items below would paint over the open dropdown. */
+.discover-search:has(.discover-suggest:not([hidden])) { z-index: 60; }
 .discover-suggest-item {
   display: flex; align-items: center; gap: var(--space-sm);
   width: 100%; background: none; border: 0; cursor: pointer;
@@ -3660,4 +3671,824 @@ body:has(.app-shell) { height: 100dvh; overflow: hidden; }
 @keyframes skeleton-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) {
   .skeleton-head, .skeleton-block, .skeleton-line, .skeleton-media { animation: none; }
+}
+
+/* ---------- Settings: approved prototype (Dan, 2026-12-28) ----------
+   Rows on rules, no cards. Group head: mono accent title + faint
+   subtitle right, 2px bone rule under. Row: 24px vertical, 1px
+   white-14% rule under, label+description left (max 480), control
+   right; stacks under 760px. Segmented picker for up to ~4 known
+   options (active = accent mass, near-black ink); switch = square
+   track + circular knob + On/Off word. Controls with no real
+   backing (language, clip quality, mic device, keep originals,
+   overlay/REC, storage limit, open-on-game-close) are omitted,
+   never faked -- see docs/DESIGN-SYSTEM.md, Settings. */
+.set-head {
+  display: flex; flex-wrap: wrap; align-items: flex-start;
+  justify-content: space-between; gap: 16px 32px;
+}
+.set-kicker {
+  font-family: var(--font-mono); font-size: 12px; line-height: 16px;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--faint);
+  margin: 0 0 8px;
+}
+.set-title {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: 36px; line-height: 40px; text-transform: uppercase;
+  margin: 0; color: var(--bone);
+}
+.set-sub {
+  font-size: 14px; line-height: 24px; color: var(--muted-foreground);
+  margin: 8px 0 0; max-width: 560px;
+}
+.set-status {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 40px; padding: 8px 16px; margin: 0;
+  border: 1px solid rgb(255 255 255 / .2); border-radius: 0;
+  font-family: var(--font-mono); font-size: 12px; line-height: 16px;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--bone);
+  background: none; white-space: nowrap;
+}
+.set-status-dot { flex: none; width: 10px; height: 10px; background: var(--accent); }
+.set-status.is-saving { border-color: var(--accent); }
+.set-status.is-saving .set-status-dot { animation: set-status-pulse 900ms ease-in-out infinite; }
+@keyframes set-status-pulse { 50% { opacity: .25; } }
+.set-status.is-error { border-color: var(--destructive); color: var(--destructive); }
+.set-status.is-error .set-status-dot { background: var(--destructive); }
+@media (prefers-reduced-motion: reduce) {
+  .set-status.is-saving .set-status-dot { animation: none; }
+}
+#settingsView .settings-note { margin-top: 24px; }
+
+.set-group { margin-top: 48px; }
+.set-group-head {
+  display: flex; flex-wrap: wrap; align-items: baseline;
+  justify-content: space-between; gap: 8px 32px;
+  padding-bottom: 16px; border-bottom: 2px solid var(--bone);
+}
+.set-group-head h3 {
+  font-family: var(--font-mono); font-size: 12px; line-height: 16px;
+  font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--accent-bright); margin: 0;
+}
+.set-group-head p { font-size: 14px; line-height: 24px; color: var(--faint); margin: 0; }
+.set-group-note {
+  font-size: 14px; line-height: 24px; color: var(--muted-foreground);
+  max-width: 720px; margin: 24px 0 0;
+}
+.set-row {
+  display: grid; gap: 16px; padding: 24px 0;
+  border-bottom: 1px solid rgb(255 255 255 / .14);
+}
+@media (min-width: 760px) {
+  .set-row { grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: start; }
+  .set-row-full { grid-template-columns: minmax(0, 1fr); }
+}
+.set-copy { min-width: 0; }
+.set-label { font-size: 16px; line-height: 24px; font-weight: 700; color: var(--bone); margin: 0; }
+.set-desc {
+  font-size: 14px; line-height: 24px; color: var(--muted-foreground);
+  max-width: 480px; margin: 8px 0 0;
+}
+.set-row-full .set-desc { max-width: 720px; }
+.set-control { display: flex; align-items: center; justify-content: flex-end; min-width: 0; }
+.set-control-stack { flex-direction: column; align-items: flex-end; gap: 8px; }
+.set-control-wide { justify-content: flex-start; min-width: min(420px, 100%); }
+.set-control-full { display: block; }
+@media (max-width: 759px) {
+  .set-control, .set-control-stack { justify-content: flex-start; align-items: flex-start; }
+}
+.set-readout {
+  font-family: var(--font-mono); font-size: 12px; line-height: 16px;
+  letter-spacing: .06em; color: var(--muted-foreground); margin: 0;
+}
+.set-readout-strong { font-size: 14px; color: var(--bone); }
+
+/* Segmented picker: visible options, active is the accent mass. */
+.set-segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.set-segment { position: relative; display: inline-flex; cursor: pointer; }
+.set-segment input {
+  position: absolute; opacity: 0; width: 100%; height: 100%;
+  margin: 0; cursor: pointer;
+}
+.set-segment span {
+  display: inline-flex; align-items: center; min-height: 40px;
+  padding: 8px 16px; background: var(--surface-2);
+  color: var(--muted-foreground); font-size: 14px; font-weight: 600;
+  white-space: nowrap;
+}
+.set-segment:hover span { background: var(--surface-3); color: var(--bone); }
+.set-segment:has(input:checked) span { background: var(--accent); color: var(--accent-ink); }
+.set-segment:has(input:focus-visible) span { outline: 2px solid var(--bone); outline-offset: 2px; }
+.set-segment:has(input:disabled) { cursor: not-allowed; opacity: .55; }
+.set-segment[hidden] { display: none; }
+
+/* Switch: square track, circular knob, state word beside it. */
+.set-switch { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-height: 40px; }
+.set-switch input {
+  position: absolute; opacity: 0; width: 100%; height: 100%;
+  margin: 0; cursor: pointer;
+}
+.set-switch-track {
+  flex: none; width: 48px; height: 24px; border-radius: 2px;
+  background: var(--surface-3); position: relative;
+  transition: background var(--dur-fast) var(--ease);
+}
+.set-switch-knob {
+  position: absolute; top: 4px; left: 4px; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--muted-foreground);
+  transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+.set-switch:has(input:checked) .set-switch-track { background: var(--accent); }
+.set-switch:has(input:checked) .set-switch-knob {
+  transform: translateX(24px); background: var(--accent-ink);
+}
+.set-switch-word {
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted-foreground); min-width: 24px;
+}
+.set-switch-word::after { content: "Off"; }
+.set-switch:has(input:checked) .set-switch-word { color: var(--bone); }
+.set-switch:has(input:checked) .set-switch-word::after { content: "On"; }
+.set-switch:has(input:focus-visible) .set-switch-track { outline: 2px solid var(--bone); outline-offset: 2px; }
+.set-switch:has(input:disabled) { cursor: not-allowed; opacity: .55; }
+
+/* Word and outline actions: no pill, no fill unless primary. */
+.set-word-btn {
+  background: none; border: 0; padding: 8px 0; min-height: 40px;
+  color: var(--muted-foreground); font: inherit; font-size: 14px;
+  cursor: pointer; text-align: left;
+}
+.set-word-btn:hover:not(:disabled) { color: var(--bone); text-decoration: underline; }
+.set-word-btn:disabled { opacity: .45; cursor: not-allowed; }
+.set-word-btn-strong { color: var(--bone); font-weight: 700; padding: 8px 4px; }
+.set-outline-btn {
+  background: transparent; border: 2px solid var(--bone); color: var(--bone);
+  font: inherit; font-size: 14px; font-weight: 700;
+  padding: 8px 16px; min-height: 44px; border-radius: 0; cursor: pointer;
+  white-space: nowrap;
+}
+.set-outline-btn:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.set-outline-btn:focus-visible, .set-word-btn:focus-visible {
+  outline: 2px solid var(--bone); outline-offset: 2px;
+}
+.set-outline-btn:disabled { opacity: .45; cursor: not-allowed; }
+.set-primary-btn {
+  background: var(--accent); color: var(--accent-ink); border: 0;
+  font: inherit; font-weight: 700; padding: 16px 24px; min-height: 48px;
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+.set-primary-btn:hover:not(:disabled) { background: var(--accent-bright); }
+.set-primary-btn:disabled { opacity: .55; cursor: not-allowed; }
+.set-ghost-btn {
+  background: none; border: 0; color: var(--bone); font: inherit;
+  font-weight: 700; padding: 16px 8px; min-height: 48px; cursor: pointer;
+}
+.set-ghost-btn:hover:not(:disabled) { text-decoration: underline; }
+.set-ghost-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Account: connected row and signed-out slab (account.js). */
+.set-account-row {
+  display: grid; gap: 16px; padding: 24px 0;
+  border-bottom: 1px solid rgb(255 255 255 / .14);
+}
+@media (min-width: 760px) {
+  .set-account-row { grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: start; }
+}
+.set-account-id { display: flex; align-items: flex-start; gap: 16px; min-width: 0; }
+.set-account-avatar {
+  flex: none; width: 48px; height: 48px; display: grid; place-items: center;
+  overflow: hidden; background: var(--accent); color: var(--accent-ink);
+  font-family: var(--font-display); font-size: 24px; line-height: 1;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+.set-account-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.set-account-meta { font-size: 14px; line-height: 24px; color: var(--muted-foreground); margin: 4px 0 0; }
+.set-connected-chip {
+  display: inline-block; margin-left: 8px; padding: 0 8px;
+  background: var(--surface-2); color: var(--bone);
+  font-family: var(--font-mono); font-size: 12px; line-height: 24px;
+  letter-spacing: .08em; text-transform: uppercase; vertical-align: middle;
+}
+.set-account-actions { display: flex; align-items: center; gap: 16px; }
+.set-disconnect { color: var(--faint); }
+.set-disconnect:hover:not(:disabled) { color: var(--destructive); }
+.set-account-note { font-size: 14px; line-height: 24px; color: var(--muted-foreground); margin: 8px 0 0; max-width: 480px; }
+.set-account-slab { background: var(--surface-1); padding: 32px; margin-top: 24px; }
+.set-account-slab .set-kicker { color: var(--accent-bright); }
+.set-account-slab-title {
+  font-family: var(--font-display); font-weight: 400; font-size: 30px;
+  line-height: 32px; text-transform: uppercase; margin: 0; color: var(--bone);
+}
+.set-account-slab-title .is-outlined {
+  color: transparent; -webkit-text-stroke: 1.5px var(--bone);
+}
+.set-account-slab-text {
+  font-size: 14px; line-height: 24px; color: var(--muted-foreground);
+  max-width: 640px; margin: 16px 0 24px;
+}
+.set-account-slab-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+
+/* Accent masses + preview. Each mass is flat in its own colour,
+   near-black ink, name + hex, active mark only on the active one. */
+#settingsView .accent-options {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(144px, 1fr));
+  gap: 2px; margin-top: 24px;
+  /* The row reserves the active mass's full height and masses sit
+     on the baseline, so the active colour grows upward without
+     pushing the preview strip or breaking the row. */
+  align-items: end; min-height: 128px;
+}
+#settingsView .accent-option {
+  display: block; cursor: pointer; padding: 0; background: none;
+  border-radius: 0; outline: none; position: relative;
+}
+#settingsView .accent-option input {
+  position: absolute; opacity: 0; width: 100%; height: 100%;
+  margin: 0; cursor: pointer;
+}
+.set-accent-mass {
+  display: grid; align-content: space-between; gap: 24px;
+  height: 96px; padding: 16px; background: var(--swatch);
+  color: #0a0510; box-sizing: border-box;
+  transition: height 140ms cubic-bezier(.2,.8,.2,1);
+}
+/* The active colour is taller than the rest, whichever it is
+   (Dan, 2026-12-28) -- height is the selection gesture, on top of
+   the Active mark. The Default tag must never inflate a mass:
+   fixed heights keep every inactive mass identical. */
+#settingsView .accent-option:has(input:checked) .set-accent-mass { height: 128px; }
+.set-accent-name { font-size: 16px; line-height: 24px; font-weight: 700; display: block; }
+.set-accent-hex {
+  font-family: var(--font-mono); font-size: 12px; line-height: 16px;
+  letter-spacing: .06em; text-transform: uppercase; display: block;
+}
+.set-accent-tag {
+  font-family: var(--font-mono); font-size: 12px; line-height: 16px;
+  letter-spacing: .08em; text-transform: uppercase; display: block;
+}
+.set-accent-active {
+  font-family: var(--font-mono); font-size: 12px; line-height: 16px;
+  letter-spacing: .08em; text-transform: uppercase; font-weight: 700;
+  visibility: hidden; display: block;
+}
+#settingsView .accent-option:has(input:checked) .set-accent-active { visibility: visible; }
+#settingsView .accent-option:has(input:focus-visible) .set-accent-mass {
+  outline: 2px solid var(--bone); outline-offset: 2px;
+}
+#settingsView .accent-option:has(input:disabled) { cursor: not-allowed; opacity: .55; }
+.set-accent-preview {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px;
+  background: var(--surface-1); padding: 24px; margin-top: 2px;
+}
+.set-preview-kicker {
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--faint);
+}
+.set-preview-badge {
+  background: var(--accent); color: var(--accent-ink);
+  font-family: var(--font-display); font-size: 24px; line-height: 1;
+  padding: 8px 16px;
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px);
+}
+.set-preview-btn {
+  background: var(--accent); color: var(--accent-ink); font-weight: 700;
+  font-size: 14px; padding: 8px 16px; min-height: 40px;
+  display: inline-flex; align-items: center;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+.set-preview-selected { color: var(--accent-bright); font-weight: 700; font-size: 14px; }
+.set-preview-rec { color: var(--accent-bright); font-size: 14px; font-weight: 700; }
+.set-preview-name {
+  margin-left: auto; font-family: var(--font-mono); font-size: 12px;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground);
+}
+
+/* Hotkey recorder: kbd row + Change/Reset words; while recording
+   the row takes the accent border and the status names the state. */
+.set-hotkey-actions { display: flex; align-items: center; gap: 16px; }
+.set-hotkey-status { min-height: 16px; margin-top: 8px; }
+.set-hotkey-status.is-error { color: var(--destructive); }
+.set-kbd-row.is-recording kbd {
+  border-color: var(--accent); color: var(--accent-bright);
+}
+
+/* Popup position: prototype miniature, 64x48 cells, 2px gap. */
+#settingsView .modal-position-grid {
+  grid-template-columns: repeat(3, 64px); gap: 2px; margin: 0;
+}
+#settingsView .modal-position-cell { position: relative; }
+#settingsView .modal-position-cell input { width: 64px; height: 48px; inset: 0; }
+#settingsView .modal-position-cell span { width: 64px; height: 48px; }
+.set-kbd-row { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--faint); }
+.set-kbd-row kbd {
+  background: var(--surface-2); border: 1px solid rgb(255 255 255 / .14);
+  border-radius: 2px; padding: 8px 16px; min-height: 40px;
+  display: inline-flex; align-items: center;
+  font-family: var(--font-mono); font-size: 12px; color: var(--bone);
+}
+
+/* Path, text and number fields. */
+.set-path-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin-top: 16px; }
+.set-path {
+  flex: 1 1 320px; min-width: 0; min-height: 44px; box-sizing: border-box;
+  font-family: var(--font-mono); font-size: 14px;
+}
+.set-text-input { min-height: 44px; box-sizing: border-box; font-size: 16px; }
+.set-text-input-wide { display: block; width: 100%; margin-bottom: 16px; }
+.set-field-label {
+  display: block; font-family: var(--font-mono); font-size: 12px;
+  letter-spacing: .1em; text-transform: uppercase;
+  color: var(--muted-foreground); margin: 16px 0 8px;
+}
+.set-custom {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 14px; color: var(--muted-foreground);
+}
+.set-custom input { width: 72px; min-height: 40px; box-sizing: border-box; font-size: 16px; }
+
+/* Discord bot mount inside its row. */
+#discordBotMount { display: grid; gap: 8px; width: 100%; }
+#discordBotMount .settings-card-text { font-size: 14px; line-height: 24px; color: var(--muted-foreground); margin: 0; }
+#discordBotMount .settings-clips-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 16px;
+  padding: 8px 0; border-top: 1px solid rgb(255 255 255 / .14);
+}
+#discordBotMount .settings-toggle {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px;
+  font-size: 14px; color: var(--bone); cursor: pointer;
+}
+#discordBotMount .settings-toggle input { accent-color: var(--accent); width: 20px; height: 20px; margin: 0; }
+
+/* Privacy: danger zone and the signed-out note. */
+.set-danger {
+  border: 2px solid #ff9f43; padding: 24px; margin-top: 24px;
+}
+.set-danger-title {
+  font-family: var(--font-mono); font-size: 12px; line-height: 16px;
+  font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: #ff9f43; margin: 0;
+}
+.set-danger-text {
+  font-size: 14px; line-height: 24px; color: var(--muted-foreground);
+  max-width: 640px; margin: 16px 0;
+}
+.set-danger-btn {
+  background: transparent; border: 2px solid #ff9f43; color: #ff9f43;
+  font: inherit; font-size: 14px; font-weight: 700;
+  padding: 8px 16px; min-height: 44px; border-radius: 0; cursor: pointer;
+}
+.set-danger-btn:hover:not(:disabled) { background: #ff9f43; color: #160b02; }
+.set-danger-btn:disabled { opacity: .45; cursor: not-allowed; }
+.set-danger-btn:focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }
+.set-danger-confirm { margin-top: 16px; display: grid; gap: 8px; max-width: 480px; }
+.set-danger-confirm[hidden] { display: none; }
+.set-danger-confirm label { font-size: 14px; color: var(--bone); font-weight: 600; }
+.set-danger-confirm input { min-height: 44px; box-sizing: border-box; font-family: var(--font-mono); font-size: 16px; }
+.set-danger-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.set-signed-out-note {
+  font-size: 14px; line-height: 24px; color: var(--faint);
+  max-width: 640px; margin: 24px 0 0;
+}
+.set-privacy-status { margin-top: 8px; }
+
+/* About. */
+.set-about-version {
+  font-family: var(--font-display); font-weight: 400; font-size: 30px;
+  line-height: 32px; text-transform: uppercase; color: var(--bone); margin: 0;
+}
+.set-about-version span { color: var(--accent-bright); }
+.set-legal-row { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--faint); }
+.set-made-by {
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em;
+  color: var(--faint); margin: 0; white-space: nowrap;
+}
+
+/* Reduce motion, chosen in Settings (src/reduce-motion.js): cuts
+   stagger, celebration and every CSS animation/transition in both
+   windows, on top of the OS preference. The poster stays a poster;
+   it just stops moving. Dissolve squares stay, breathing goes. */
+html.sp-reduce-motion *, html.sp-reduce-motion *::before,
+html.sp-reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html.sp-reduce-motion .hero-art-dissolve { opacity: 1; will-change: auto; }
+
+/* ---------- window chrome + scrollbars (Dan, 2026-12-28) ----------
+   The main window is undecorated (tauri.conf.json): the
+   titlebar below is its frame, integrated above the shell so
+   the shell shrinks by exactly the bar and only <main> still
+   scrolls. The toast window loads this sheet too but has no
+   .app-shell and no .titlebar, so only the scrollbar rules
+   reach it. Rules: docs/DESIGN-SYSTEM.md, Window chrome. */
+:root {
+  --titlebar-h: 32px;
+  --window-close: #c42b1c;
+  --window-close-active: #a4261a;
+}
+
+/* Scrollbars are part of the system, never the OS default:
+   thin, square, surface tone, accent on hover, no arrows, no
+   rounded thumb. WebKit pseudo-elements carry WebView2; the
+   standard properties are scoped to engines without them
+   because Chromium ignores ::-webkit-scrollbar (and its
+   hover) once scrollbar-width/color are set. */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background-color: var(--surface-3);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 0;
+}
+*::-webkit-scrollbar-thumb:hover { background-color: var(--accent); }
+*::-webkit-scrollbar-thumb:active { background-color: var(--accent-bright); }
+*::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-button { display: none; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
+}
+/* .game-results set the standard properties in base.css,
+   which would switch off the WebKit thumb above in Chromium. */
+.game-results { scrollbar-width: auto; scrollbar-color: auto; }
+/* The tab row never shows a bar (system.css); restated so the
+   global rules above can never resurrect one. */
+.tabs { scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+
+/* One bar at a time, none when the page fits. Root causes of
+   the double/phantom bars this replaces:
+   1. layout.css re-enabled document scrolling while the
+      detail panel was open (body overflow:auto, ID-level
+      specificity), so a document bar appeared beside the
+      content and panel bars.
+   2. scrollbar-gutter:stable on <main> and the panel reserved
+      an empty track even when nothing overflowed.
+   3. .profile-panel reserved a full 100dvh inside a shorter
+      <main> (padding, now also the titlebar), so Profile
+      always overflowed by that difference.
+   4. With a right panel open, <main> and the panel each
+      showed a bar side by side; same behind an open dialog. */
+html:has(.app-shell) { height: 100dvh; overflow: hidden; }
+body:has(.app-shell) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+body:has(#detailOverlay:not([hidden])) { overflow: hidden; }
+.app-shell {
+  height: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+  padding-bottom: 0;
+}
+.app-shell > main, .modal { scrollbar-gutter: auto; }
+.profile-panel {
+  min-height: calc(100dvh - var(--titlebar-h) - var(--space-lg) * 2);
+}
+/* Panel or dialog open: the foreground surface owns the one
+   visible bar. <main> keeps scrolling (wheel, keys); only
+   its bar hides, so nothing shifts. */
+body.panel-detail-open .app-shell > main,
+body.panel-log-open .app-shell > main,
+body:has(dialog[open]) .app-shell > main { scrollbar-width: none; }
+body.panel-detail-open .app-shell > main::-webkit-scrollbar,
+body.panel-log-open .app-shell > main::-webkit-scrollbar,
+body:has(dialog[open]) .app-shell > main::-webkit-scrollbar {
+  display: none;
+}
+/* The right panel docks below the titlebar, never over the
+   window controls. */
+body:has(.app-shell) .modal {
+  top: var(--titlebar-h);
+  height: calc(100dvh - var(--titlebar-h));
+}
+
+/* Titlebar: quiet chrome, not a second logo. Night ground,
+   one divider, small diamond mark + mono wordmark left,
+   Windows-sized square controls right. Close alone gets the
+   red hover; minimize/maximize hover in surface tone. */
+.titlebar {
+  position: relative;
+  z-index: 70;
+  flex: none;
+  height: var(--titlebar-h);
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  background: var(--night);
+  border-bottom: 1px solid var(--divider);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.titlebar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding-inline: var(--space-lg);
+}
+.titlebar-mark { width: 14px; height: 14px; }
+.titlebar-mark::after { inset: 5px; }
+.titlebar-title {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-meta);
+  line-height: var(--leading-meta);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.titlebar-controls { display: flex; flex: none; }
+.titlebar-btn {
+  width: 40px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+.titlebar-btn:hover { background: var(--surface-2); color: var(--bone); }
+.titlebar-btn:active { background: var(--surface-3); color: var(--bone); }
+.titlebar-btn:focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: -2px;
+}
+.titlebar-btn-close:hover { background: var(--window-close); color: #fff; }
+.titlebar-btn-close:active {
+  background: var(--window-close-active);
+  color: #fff;
+}
+.titlebar-btn .icon-restore { display: none; }
+body.is-maximized .titlebar-btn .icon-restore { display: block; }
+body.is-maximized .titlebar-btn .icon-maximize { display: none; }
+/* Unfocused window: chrome steps back, controls stay usable. */
+body.is-window-blurred .titlebar-title,
+body.is-window-blurred .titlebar-btn { color: var(--faint); }
+body.is-window-blurred .titlebar-btn:hover { color: var(--bone); }
+body.is-window-blurred .titlebar-btn-close:hover { color: #fff; }
+
+/* ---------- remaining surfaces: final audit (2026-12-28) ----------
+   Right panel, palette, main-window toasts, empty states and the
+   narrow window, checked against docs/DESIGN-SYSTEM.md §5/§7/§8
+   after the titlebar landed. Only deviations are restated here;
+   approved geometry elsewhere is untouched. Z-order as built:
+   sticky Log z40 < panel overlay z50 < toasts z60 < titlebar
+   z70 (panel docks below the bar, never over the controls);
+   the palette is a modal <dialog>, so the top layer puts it and
+   its backdrop above the titlebar while it is open. */
+
+/* The fixed Diary Log button predates the titlebar: at top:32px
+   the 40px bar covered its top edge and the window controls sat
+   over its right end. It keeps the hero-head offset, measured
+   from below the bar. */
+@media (min-width: 901px) {
+  .hero-log { top: calc(var(--titlebar-h) + var(--space-lg)); }
+  /* Panel and shell move on the one 220ms curve (§7): the shell
+     shrink was instant (transition:none in the shell layer)
+     while the panel slid, so covers snapped instead of
+     reflowing. Padding is the shrink mechanism; animate it. */
+  .app-shell { transition: padding-right var(--dur-slow) var(--ease); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell { transition: none; }
+}
+
+/* Panel close is a ghost icon button (§8), not a slab. */
+.modal-close { background: none; }
+.modal-close:hover { background: var(--surface-2); color: var(--bone); }
+
+/* Palette: big input on a 2px rule (§8), active row bleeding to
+   the edges (the list's old 6px inset floated it), focus ring
+   inside the dialog instead of clipped by it. */
+.palette input { border-bottom: 2px solid var(--rule); }
+.palette input:focus-visible { outline-offset: -2px; }
+.palette ul { padding: 0; }
+.palette li { align-items: center; }
+.palette-empty { padding: var(--space-sm) var(--space-md); cursor: default; }
+
+/* Toasts: mono kicker + Inter message (§8; kicker text comes
+   from showToast / the undo toast). Entrance is the dry shift,
+   not the legacy scale rise; the celebrate barcode strip was
+   killed at the top of this sheet but its box still reserved
+   30px of dead padding under the headline. */
+.toast { animation: toast-in var(--dur) var(--ease); }
+.toast-kicker {
+  display: block; margin-bottom: var(--space-half);
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  font-weight: var(--weight-meta); line-height: var(--leading-meta);
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--accent-bright);
+}
+.toast.is-warning .toast-kicker { color: var(--warning); }
+.toast.is-error .toast-kicker { color: var(--destructive); }
+.toast.is-celebrate { padding: var(--space-sm) var(--space-md); }
+.toast.is-celebrate::after { display: none; }
+.toast-undo { flex-wrap: wrap; row-gap: var(--space-xs); }
+.toast-undo .toast-kicker { flex: 1 0 100%; margin-bottom: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+}
+
+/* Empty states: blueprint grid + outlined Anton headline were
+   in; the registration marks (§6) were not, and the killed
+   barcode ::after still reserved its 12px + margin as a dead
+   gap under the copy. Marks take the corners instead. The
+   Community/Friends feed state gets the same blueprint sheet. */
+.empty-state::before, .empty-state::after,
+.feed-state::before, .feed-state::after {
+  content: "+"; position: absolute;
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  line-height: 1; color: var(--faint); pointer-events: none;
+}
+.empty-state::before { top: var(--space-xs); left: var(--space-xs); }
+.empty-state::after {
+  display: block; width: auto; height: auto; margin: 0;
+  right: var(--space-xs); bottom: var(--space-xs);
+}
+.feed-state {
+  position: relative;
+  background-image:
+    linear-gradient(rgb(244 242 236 / .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(244 242 236 / .035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.feed-state::before { top: var(--space-xs); left: 0; }
+.feed-state::after { right: 0; bottom: var(--space-xs); }
+
+/* Narrow window (<=900px; the app floor is 860px): the shell
+   kept the legacy 12px page inset under a full-width titlebar,
+   so chrome and content edges disagreed. Full-bleed shell, the
+   panel overlays (never squeezes), empty poster padding steps
+   down so the headline + action fit a short window. */
+@media (max-width: 900px) {
+  .app-shell { width: auto; margin-inline: 0; }
+  .empty-state { padding: var(--space-xl) var(--space-md); }
+  .empty-state h3 { font-size: clamp(var(--text-display-sm), 7vw, var(--text-poster-sm)); }
+  .feed-state { padding-top: var(--space-xl); }
+}
+
+/* ---------- titlebar as concept (Dan, 2026-12-28) ----------
+   Not transparency for its own sake, and not a band laid over
+   the app: like Discord, the titlebar is a concept inside the
+   layout -- a minimal 32px chrome row that belongs to the
+   shell. No translucent strip, no divider, no backdrop blur:
+   brand sits on the sidebar's own inset, controls sit in the
+   content's top-right corner, and the poster heroes (Diary,
+   Discover, Profile) flow to the very top edge of the window
+   under the glyphs. Screens without a hero keep the same row
+   over the quiet page ground; content scrolls under it. The
+   shell is the full window; sidebar and <main> reserve the
+   row's height as top padding and each hero pulls up by that
+   reserve, so copy never hides under the controls and poster
+   heights are unchanged. Narrow windows keep topbar/tabs in
+   flow under the row, so heroes bleed to the top of <main>
+   there instead of reaching the chrome. The right panel still
+   docks below the row, never over the controls. In a plain
+   browser window.js hides the chrome and zeroes the reserve
+   (body.no-titlebar). */
+body.no-titlebar { --titlebar-h: 0px; }
+body.no-titlebar .titlebar-floor { display: none; }
+/* Legibility, corner only: there is no floor band anymore --
+   a full-width tint read as a strange translucent layer over
+   the app (Dan, 2026-12-28). What remains is a feathered
+   Night feather in the controls' corner alone, the same
+   recipe as the hero score scrim, pulling busy or mid-tone
+   art dark enough that the inverting glyphs never wash to
+   mid-grey. It dissolves into the poster on every side, so
+   no edge ever reads as a bar. The brand corner needs none:
+   it sits over the sidebar ground. Never catches a click. */
+.titlebar-floor {
+  position: fixed;
+  inset: 0 0 auto auto;
+  z-index: 69;
+  width: 240px;
+  height: calc(var(--titlebar-h) + var(--space-lg));
+  background: radial-gradient(ellipse 240px 72px at 100% 0,
+    rgb(5 8 7 / .62) 0%, rgb(5 8 7 / .38) 55%, transparent 78%);
+  pointer-events: none;
+}
+/* The chrome itself reacts to the backdrop, same behaviour
+   as the type over the heroes (Dan, 2026-12-28): brand,
+   wordmark and the minimize / maximize-restore / close
+   glyphs are white in a difference blend group, so they
+   invert against whatever bleeds under the bar -- near-white
+   over dark art, dark over light art, the complementary hue
+   over saturated art -- with the corner feather above
+   guaranteeing the controls' backdrop is pulled dark enough
+   that the inversion never washes to mid-grey. No opaque
+   box behind anything: the group background is transparent,
+   only glyphs, mark and wordmark paint. Text shadows would
+   difference away inside the group, so there are none.
+   Screens without a hero: the backdrop is the quiet page
+   ground, so the chrome reads near-white and still. */
+.titlebar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  background: transparent;
+  border-bottom: 0;
+  mix-blend-mode: difference;
+  color: #fff;
+}
+.titlebar[hidden] { display: none; }
+/* Diamond mark in the blend: white diamond inverts, the
+   black inner diamond differences to the backdrop itself,
+   so the mark reads as an inverting ring over any art. */
+.titlebar-mark { background: #fff; }
+.titlebar-mark::after { background: #000; }
+.titlebar-title { color: #fff; text-shadow: none; }
+.titlebar-btn { color: #fff; text-shadow: none; }
+/* Hover is a white wash inside the group: differenced
+   against the floored backdrop it lands as a visible slab
+   on dark, light and saturated art alike. */
+.titlebar-btn:hover { background: rgb(255 255 255 / .22); color: #fff; }
+.titlebar-btn:active { background: rgb(255 255 255 / .38); color: #fff; }
+.titlebar-btn:focus-visible { outline-color: #fff; }
+/* Close hover leaves the blend: red differenced over art
+   is not red, and close alone hovers solid red with a
+   white glyph, always. The whole bar unblends for that
+   hover; over the corner feather the other glyphs read
+   white, which is where the inversion already had
+   them on dark art, so nothing jumps but the red slab. */
+.titlebar:has(.titlebar-btn-close:hover),
+.titlebar:has(.titlebar-btn-close:active) {
+  mix-blend-mode: normal;
+}
+.titlebar-btn-close:hover { background: var(--window-close); color: #fff; }
+.titlebar-btn-close:active { background: var(--window-close-active); color: #fff; }
+/* Unfocused window: the white steps back before it inverts,
+   so the chrome dims against every backdrop, not just dark
+   ones. Hover restores full white; close hover stays red. */
+body.is-window-blurred .titlebar-title,
+body.is-window-blurred .titlebar-btn { color: rgb(255 255 255 / .55); }
+body.is-window-blurred .titlebar-mark { background: rgb(255 255 255 / .55); }
+body.is-window-blurred .titlebar-btn:hover { color: #fff; }
+body.is-window-blurred .titlebar-btn-close:hover { color: #fff; }
+
+/* Shell takes the whole window; the bar overlays it. */
+body:has(.app-shell) .app-shell {
+  height: 100dvh;
+  flex: none;
+}
+@media (min-width: 901px) {
+  /* Sidebar brand starts below the bar, same place as before. */
+  .topbar { padding-top: calc(var(--titlebar-h) + var(--space-lg)); }
+  .app-shell > .banner, .app-shell > .now-playing {
+    margin-top: calc(var(--titlebar-h) + var(--space-md));
+  }
+  .app-shell > main {
+    padding-top: calc(var(--titlebar-h) + var(--space-lg));
+  }
+  /* Heroes rise under the bar: pull up by the reserve, then
+     give the head its space back as hero padding so copy,
+     search and avatar sit exactly where they sat, only the
+     art (and the accent mass) runs higher. Poster height
+     grows by the bar so nothing below moves. */
+  .diary-hero {
+    margin-top: calc(-1 * (var(--space-lg) + var(--titlebar-h)));
+    padding-top: var(--titlebar-h);
+    min-height: calc(480px + var(--space-xl) + var(--titlebar-h));
+  }
+  .discover-poster.has-featured {
+    margin-top: calc(-1 * (var(--space-lg) + var(--titlebar-h)));
+    padding-top: var(--titlebar-h);
+  }
+  .profile-bleed-hero, .community-profile-hero {
+    margin-top: calc(-1 * (var(--space-lg) + var(--titlebar-h)));
+  }
+  .profile-bleed-hero {
+    padding-top: var(--titlebar-h);
+    min-height: calc(600px + var(--titlebar-h));
+  }
+  .community-profile-hero .ph-main,
+  .community-profile-hero .ph-mass {
+    padding-top: calc(40px + var(--titlebar-h));
+  }
+}
+@media (max-width: 900px) {
+  /* Narrow: topbar and tabs stay in flow under the bar, so
+     main begins below them and its scroll clip keeps heroes
+     from reaching the bar itself; they still bleed to the
+     top of main, copy unmoved. The bar floats translucent
+     over the quiet topbar ground. */
+  .topbar { padding-top: calc(var(--titlebar-h) + var(--space-sm)); }
+  .app-shell > main { padding-top: var(--space-md); }
+  .diary-hero, .profile-bleed-hero, .discover-poster.has-featured,
+  .community-profile-hero {
+    margin-top: calc(-1 * var(--space-md));
+  }
 }

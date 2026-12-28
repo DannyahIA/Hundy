@@ -9,8 +9,10 @@
   <link rel="stylesheet" href="layout.css">
   <link rel="stylesheet" href="system.css">
   <link rel="stylesheet" href="editorial.css">
+  <link rel="stylesheet" href="update.css">
   <script src="posthog-config.js"></script>
   <script src="accent.js"></script>
+  <script src="reduce-motion.js"></script>
   <script src="analytics.js" defer></script>
   <script src="motion.js" defer></script>
   <script src="score.js" defer></script>
@@ -20,6 +22,36 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <!-- Custom window chrome (main window only; src/window.js).
+       The window is undecorated, so this bar is the frame:
+       drag to move, double-click to maximize/restore. In a
+       plain browser window.js hides it. -->
+  <!-- Corner legibility feather for the window controls only:
+       the titlebar is a concept inside the layout, not a
+       translucent band (editorial.css). Purely visual, never
+       catches a click. -->
+  <div class="titlebar-floor" aria-hidden="true"></div>
+  <header class="titlebar" id="titlebar">
+    <div class="titlebar-brand" aria-hidden="true">
+      <span class="brand-mark titlebar-mark"></span>
+      <span class="titlebar-title">Savepoint</span>
+    </div>
+    <div class="titlebar-controls">
+      <button id="windowMinimize" class="titlebar-btn" type="button"
+              aria-label="Minimize" title="Minimize">
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg>
+      </button>
+      <button id="windowMaximize" class="titlebar-btn" type="button"
+              aria-label="Maximize" title="Maximize">
+        <svg class="icon-maximize" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg>
+        <svg class="icon-restore" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2.5 2.5v-2h7v7h-2" fill="none" stroke="currentColor" stroke-width="1"/><rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1"/></svg>
+      </button>
+      <button id="windowClose" class="titlebar-btn titlebar-btn-close" type="button"
+              aria-label="Close" title="Close">
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" stroke-width="1"/></svg>
+      </button>
+    </div>
+  </header>
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
@@ -338,16 +370,16 @@
       </section>
 
       <section id="settingsView" aria-labelledby="settingsHeading" hidden>
-        <div class="section-head">
+        <div class="set-head">
           <div>
-            <p class="eyebrow">Preferences</p>
-            <h2 id="settingsHeading" class="sr-only">Settings</h2>
-            <p class="section-subtitle">
-              How the quick-log modal appears and what happens to your clips.
-              Changes save automatically.
-            </p>
+            <p class="set-kicker">This PC + account</p>
+            <h2 id="settingsHeading" class="set-title">Settings</h2>
+            <p class="set-sub">Local settings apply right away and stay on this PC. Account settings sync while you are signed in.</p>
           </div>
-          <p id="settingsStatus" class="settings-status" role="status" aria-live="polite"></p>
+          <p id="settingsStatus" class="set-status" role="status" aria-live="polite">
+            <span class="set-status-dot" aria-hidden="true"></span>
+            <span id="settingsStatusText">Saved on this PC</span>
+          </p>
         </div>
 
         <div id="settingsNote" class="banner banner-warning settings-note" role="note" hidden>
@@ -358,291 +390,469 @@
           </span>
         </div>
 
-        <div class="settings-grid">
-          <div class="settings-card">
-            <h3>Accent colour</h3>
-            <p class="settings-card-text">
-              One accent carries score, recording and selection across
-              the whole app — overlay, toasts and the year card too.
-              Ultraviolet is the Savepoint default; pick another and
-              everything follows instantly.
-            </p>
-            <div id="accentOptions" class="accent-options" role="radiogroup"
-                 aria-label="Accent colour"></div>
+        <!-- Group 1: Account. account.js mounts the connected row or
+             the signed-out slab into #accountMount; the audience and
+             Discord-bot rows only exist while signed in. -->
+        <section class="set-group" aria-labelledby="setAccountTitle">
+          <div class="set-group-head">
+            <h3 id="setAccountTitle">Account</h3>
+            <p>Discord and default audience</p>
           </div>
+          <div id="accountMount"></div>
+          <div class="set-row" id="audienceRow" hidden>
+            <div class="set-copy">
+              <p class="set-label" id="audienceLabel">Default audience</p>
+              <p class="set-desc">Where an ending goes when you save without choosing. Friends is the default — public is always a deliberate choice, ending by ending. This governs auto-posting; sharing by hand can always override it, including out of Private.</p>
+            </div>
+            <div class="set-control">
+              <div class="set-segmented" role="radiogroup" aria-labelledby="audienceLabel">
+                <label class="set-segment">
+                  <input type="radio" name="shareAudience" value="offline" disabled>
+                  <span>Private</span>
+                </label>
+                <label class="set-segment">
+                  <input type="radio" name="shareAudience" value="friends" disabled>
+                  <span>Friends</span>
+                </label>
+                <label class="set-segment">
+                  <input type="radio" name="shareAudience" value="community" disabled>
+                  <span>Community</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="set-row" id="discordBotRow" hidden>
+            <div class="set-copy">
+              <p class="set-label">Discord bot</p>
+              <p class="set-desc">Add the Savepoint bot to your server and link a channel: endings you share can be announced there. Only what you share is sent — your private Diary, never.</p>
+            </div>
+            <div class="set-control set-control-wide">
+              <div id="discordBotMount"></div>
+            </div>
+          </div>
+        </section>
 
-          <div class="settings-card">
-            <h3>Default sharing audience</h3>
-            <p class="settings-card-text">
-              Where a finished game posts by default when you are
-              signed in. This governs auto-posting only: sharing by
-              hand from an entry can always override it, including
-              when the default is Offline.
-            </p>
-            <div class="status-picker" role="radiogroup" aria-label="Default sharing audience">
-              <label class="status-option">
-                <input type="radio" name="shareAudience" value="community" disabled>
-                <span class="status-box" aria-hidden="true"></span>
-                <span class="status-name">Community</span>
-              </label>
-              <label class="status-option">
-                <input type="radio" name="shareAudience" value="friends" disabled>
-                <span class="status-box" aria-hidden="true"></span>
-                <span class="status-name">Friends only</span>
-              </label>
-              <label class="status-option">
-                <input type="radio" name="shareAudience" value="offline" disabled>
-                <span class="status-box" aria-hidden="true"></span>
-                <span class="status-name">Offline only</span>
+        <!-- Group 2: Appearance. Language is omitted on purpose:
+             the app has no i18n yet, so no dead select. -->
+        <section class="set-group" aria-labelledby="setAppearanceTitle">
+          <div class="set-group-head">
+            <h3 id="setAppearanceTitle">Appearance</h3>
+            <p>Accent and reading</p>
+          </div>
+          <div class="set-row set-row-full">
+            <div class="set-copy">
+              <p class="set-label" id="accentLabel">Accent</p>
+              <p class="set-desc">One active colour at a time, with the same meaning in every one: score, recording and selection. It swaps instantly across the whole app, popup and overlay included.</p>
+            </div>
+            <div class="set-control set-control-full">
+              <div id="accentOptions" class="accent-options" role="radiogroup"
+                   aria-labelledby="accentLabel"></div>
+              <div class="set-accent-preview" aria-hidden="true">
+                <span class="set-preview-kicker">Preview</span>
+                <span class="set-preview-badge">11</span>
+                <span class="set-preview-btn">Save to diary</span>
+                <span class="set-preview-selected">Diary · selected</span>
+                <span class="set-preview-rec">● Rec</span>
+                <span class="set-preview-name" id="accentPreviewName">Ultraviolet · #B84BF0</span>
+              </div>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Reduce motion</p>
+              <p class="set-desc">Cuts stagger and animated celebration. The poster stays a poster, it just stops moving.</p>
+            </div>
+            <div class="set-control">
+              <label class="set-switch">
+                <input id="reduceMotionToggle" type="checkbox" aria-label="Reduce motion">
+                <span class="set-switch-track" aria-hidden="true"><span class="set-switch-knob"></span></span>
+                <span class="set-switch-word" aria-hidden="true"></span>
               </label>
             </div>
           </div>
+        </section>
 
-          <div class="settings-card">
-            <h3>Quick-log modal position</h3>
-            <p class="settings-card-text">
-              Where the score modal appears on screen when you press the
-              Savepoint hotkey.
-            </p>
-            <div class="modal-position-grid" role="radiogroup" aria-label="Quick-log modal position">
-              <label class="modal-position-cell" title="Left top">
-                <input type="radio" name="modalPosition" value="left-top" disabled aria-label="Left top">
-                <span aria-hidden="true"></span>
-              </label>
-              <label class="modal-position-cell" title="Center top">
-                <input type="radio" name="modalPosition" value="center-top" disabled aria-label="Center top">
-                <span aria-hidden="true"></span>
-              </label>
-              <label class="modal-position-cell" title="Right top">
-                <input type="radio" name="modalPosition" value="right-top" disabled aria-label="Right top">
-                <span aria-hidden="true"></span>
-              </label>
-              <label class="modal-position-cell" title="Left middle">
-                <input type="radio" name="modalPosition" value="left-middle" disabled aria-label="Left middle">
-                <span aria-hidden="true"></span>
-              </label>
-              <label class="modal-position-cell" title="Center">
-                <input type="radio" name="modalPosition" value="center" disabled aria-label="Center">
-                <span aria-hidden="true"></span>
-              </label>
-              <label class="modal-position-cell" title="Right middle">
-                <input type="radio" name="modalPosition" value="right-middle" disabled aria-label="Right middle">
-                <span aria-hidden="true"></span>
-              </label>
-              <label class="modal-position-cell" title="Left bottom">
-                <input type="radio" name="modalPosition" value="left-bottom" disabled aria-label="Left bottom">
-                <span aria-hidden="true"></span>
-              </label>
-              <label class="modal-position-cell" title="Center bottom">
-                <input type="radio" name="modalPosition" value="center-bottom" disabled aria-label="Center bottom">
-                <span aria-hidden="true"></span>
-              </label>
-              <label class="modal-position-cell" title="Right bottom">
-                <input type="radio" name="modalPosition" value="right-bottom" disabled aria-label="Right bottom">
-                <span aria-hidden="true"></span>
-              </label>
-            </div>
-            <p class="settings-card-text" id="modalPositionName">Left middle</p>
+        <!-- Group 3: Quick-log popup. The hotkey is configurable:
+             Change records a new combination, the shell registers
+             it globally before persisting, and a conflict keeps the
+             previous hotkey. Opening the popup when a game closes
+             does not exist. -->
+        <section class="set-group" aria-labelledby="setPopupTitle">
+          <div class="set-group-head">
+            <h3 id="setPopupTitle">Quick-log popup</h3>
+            <p>Position and hotkey</p>
           </div>
-
-          <div class="settings-card">
-            <h3>Score card on clips</h3>
-            <label class="settings-toggle">
-              <input id="watermarkToggle" type="checkbox" disabled>
-              <span>Burn a score card into saved clips</span>
-            </label>
-            <p class="settings-card-text">
-              When on, Savepoint burns an acrylic arc band across the
-              bottom of the clip — flat game cover, game name, your review
-              typing itself out, your signature and the score large on
-              the right, PlayStation trophy style. It re-encodes in the
-              background after you save, so the modal closes immediately.
-              If it fails, the entry still saves with the original clip.
-            </p>
-            <label class="settings-duration">
-              <span>Signed by</span>
-              <span class="settings-duration-control">
-                <input id="cardAuthor" type="text" maxlength="40" value="Player"
-                       autocomplete="off" disabled
-                       aria-label="Name signed under the review on the score card">
-              </span>
-            </label>
-            <label class="settings-duration">
-              <span>Card duration</span>
-              <span class="settings-duration-control">
-                <input id="watermarkDuration" type="number" min="2" max="15" step="1"
-                       value="5" inputmode="numeric" disabled
-                       aria-label="Score card duration in seconds, 2 to 15">
-                <span>seconds</span>
-              </span>
-            </label>
-          </div>
-
-          <div class="settings-card">
-            <h3>Clip audio</h3>
-            <p class="settings-card-text">
-              Which recorded layers make it into the final clip. You can
-              still change this per clip in the quick-log modal.
-            </p>
-            <div class="settings-options">
-              <label class="settings-toggle">
-                <input id="trackGameToggle" type="checkbox" disabled>
-                <span>Game audio</span>
-              </label>
-              <label class="settings-toggle">
-                <input id="trackDiscordToggle" type="checkbox" disabled>
-                <span>Discord voice</span>
-              </label>
-              <label class="settings-toggle">
-                <input id="trackMicToggle" type="checkbox" disabled>
-                <span>Microphone</span>
-              </label>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Popup position</p>
+              <p class="set-desc">Where the quick-log is born on screen. Eight positions pinned to the edge, centre free — the same grid as the popup prototype.</p>
             </div>
-            <p class="settings-card-text">
-              Game layer source: isolated captures only the detected
-              game's own sound (Chrome and notifications stay out);
-              system captures everything except Discord.
-            </p>
-            <div class="settings-options" role="radiogroup" aria-label="Game audio source">
-              <label class="settings-option">
-                <input type="radio" name="gameAudioMode" value="isolated" disabled>
-                <span class="settings-option-copy">
-                  <strong>Isolated game only</strong>
-                  <span>Only the detected game's process. Falls back to system until a game is detected.</span>
-                </span>
-              </label>
-              <label class="settings-option">
-                <input type="radio" name="gameAudioMode" value="system" disabled>
-                <span class="settings-option-copy">
-                  <strong>System minus Discord</strong>
-                  <span>Everything the PC plays except Discord voice.</span>
-                </span>
+            <div class="set-control set-control-stack">
+              <div class="modal-position-grid" role="radiogroup" aria-label="Quick-log popup position">
+                <label class="modal-position-cell" title="Left top">
+                  <input type="radio" name="modalPosition" value="left-top" disabled aria-label="Left top">
+                  <span aria-hidden="true"></span>
+                </label>
+                <label class="modal-position-cell" title="Center top">
+                  <input type="radio" name="modalPosition" value="center-top" disabled aria-label="Center top">
+                  <span aria-hidden="true"></span>
+                </label>
+                <label class="modal-position-cell" title="Right top">
+                  <input type="radio" name="modalPosition" value="right-top" disabled aria-label="Right top">
+                  <span aria-hidden="true"></span>
+                </label>
+                <label class="modal-position-cell" title="Left middle">
+                  <input type="radio" name="modalPosition" value="left-middle" disabled aria-label="Left middle">
+                  <span aria-hidden="true"></span>
+                </label>
+                <label class="modal-position-cell" title="Center">
+                  <input type="radio" name="modalPosition" value="center" disabled aria-label="Center">
+                  <span aria-hidden="true"></span>
+                </label>
+                <label class="modal-position-cell" title="Right middle">
+                  <input type="radio" name="modalPosition" value="right-middle" disabled aria-label="Right middle">
+                  <span aria-hidden="true"></span>
+                </label>
+                <label class="modal-position-cell" title="Left bottom">
+                  <input type="radio" name="modalPosition" value="left-bottom" disabled aria-label="Left bottom">
+                  <span aria-hidden="true"></span>
+                </label>
+                <label class="modal-position-cell" title="Center bottom">
+                  <input type="radio" name="modalPosition" value="center-bottom" disabled aria-label="Center bottom">
+                  <span aria-hidden="true"></span>
+                </label>
+                <label class="modal-position-cell" title="Right bottom">
+                  <input type="radio" name="modalPosition" value="right-bottom" disabled aria-label="Right bottom">
+                  <span aria-hidden="true"></span>
+                </label>
+              </div>
+              <p class="set-readout" id="modalPositionName">Selected · Left · middle</p>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Hotkey</p>
+              <p class="set-desc">The global shortcut, in any game: it opens the quick-log with the ending clip. Click Change and press a new combination — Ctrl, Alt or Win plus a key, or a function key. Esc cancels.</p>
+              <p class="set-readout set-hotkey-status" id="hotkeyStatus" role="status" aria-live="polite"></p>
+            </div>
+            <div class="set-control set-control-stack">
+              <p class="set-kbd-row" id="hotkeyKeys" aria-label="Ctrl plus Alt plus F9">
+                <kbd>Ctrl</kbd><span aria-hidden="true">+</span><kbd>Alt</kbd><span aria-hidden="true">+</span><kbd>F9</kbd>
+              </p>
+              <div class="set-hotkey-actions">
+                <button id="hotkeyChange" class="set-outline-btn" type="button" disabled>Change</button>
+                <button id="hotkeyReset" class="set-word-btn" type="button" disabled>Reset to Ctrl+Alt+F9</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Group 4: Capture &amp; audio. Clip quality and microphone
+             device do not exist yet, so they are omitted, not faked. -->
+        <section class="set-group" aria-labelledby="setCaptureTitle">
+          <div class="set-group-head">
+            <h3 id="setCaptureTitle">Capture &amp; audio</h3>
+            <p>What goes into the clip</p>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Capture game</p>
+              <p class="set-desc">Records the replay buffer while you play. It is the same state as Capture Game in the sidebar — turning it on or off here applies there, and vice versa.</p>
+            </div>
+            <div class="set-control">
+              <label class="set-switch">
+                <input id="captureGameToggle" type="checkbox" disabled aria-label="Capture game">
+                <span class="set-switch-track" aria-hidden="true"><span class="set-switch-knob"></span></span>
+                <span class="set-switch-word" aria-hidden="true"></span>
               </label>
             </div>
           </div>
-
-          <div class="settings-card">
-            <h3>Clips folder</h3>
-            <p class="settings-card-text">
-              Where saved ending clips are written. By default they go to
-              your Videos folder, in a Savepoint subfolder, so they are
-              easy to find and share. Changing this only affects new
-              clips — clips already saved stay where they are and keep
-              working in your diary.
-            </p>
-            <label class="settings-clips-label" for="clipsDirInput">Folder</label>
-            <div class="settings-clips-row">
-              <input id="clipsDirInput" type="text" spellcheck="false"
-                     autocomplete="off" disabled
-                     aria-label="Folder where saved clips are written">
-              <button id="clipsDirBrowse" class="btn btn-ghost btn-small" type="button" disabled>
-                Browse…
-              </button>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label" id="bufferLabel">Recording length</p>
+              <p class="set-desc">While Capture Game records, Savepoint keeps the last <span id="bufferMinutesText">5 minutes</span> on disk. The hotkey saves that whole window as the ending clip — you can trim it in the quick-log before saving. <span id="bufferEstimate" role="status"></span></p>
             </div>
-            <div class="settings-clips-row">
-              <button id="clipsDirDefault" class="btn btn-ghost btn-small" type="button" disabled>
-                Use default (Videos\Savepoint)
-              </button>
-            </div>
-          </div>
-
-          <div class="settings-card">
-            <h3>Startup</h3>
-            <label class="autostart-toggle settings-toggle">
-              <input id="autostartToggle" type="checkbox" disabled>
-              <span>Start with Windows</span>
-            </label>
-            <p class="settings-card-text">
-              Savepoint starts minimized to the system tray when Windows
-              starts, so the hotkey and game recording are ready before
-              you play.
-            </p>
-          </div>
-
-          <div class="settings-card">
-            <h3>Capture Game</h3>
-            <label class="settings-duration settings-buffer-field">
-              <span>Recording length</span>
-              <span class="settings-duration-control">
+            <div class="set-control set-control-stack">
+              <div class="set-segmented" role="radiogroup" aria-labelledby="bufferLabel">
+                <label class="set-segment">
+                  <input type="radio" name="bufferSegment" value="1" disabled>
+                  <span>1 min</span>
+                </label>
+                <label class="set-segment">
+                  <input type="radio" name="bufferSegment" value="5" disabled>
+                  <span>5 min</span>
+                </label>
+                <label class="set-segment">
+                  <input type="radio" name="bufferSegment" value="10" disabled>
+                  <span>10 min</span>
+                </label>
+                <label class="set-segment">
+                  <input type="radio" name="bufferSegment" value="15" disabled>
+                  <span>15 min</span>
+                </label>
+                <label class="set-segment" id="bufferCustomSegment" hidden>
+                  <input type="radio" name="bufferSegment" value="custom" disabled>
+                  <span id="bufferCustomSegmentText">Custom</span>
+                </label>
+              </div>
+              <label class="set-custom">
+                <span>Custom</span>
                 <input id="bufferMinutes" type="number" min="1" max="30" step="1"
                        value="5" inputmode="numeric" disabled
                        aria-label="Recording length in minutes, 1 to 30">
                 <span>minutes</span>
-              </span>
-            </label>
-            <p id="bufferEstimate" class="settings-card-text" role="status"></p>
-            <p class="settings-card-text">
-              While Capture Game is recording, Savepoint keeps the last
-              <span id="bufferMinutesText">5 minutes</span> recorded on disk.
-              Pressing the hotkey saves that whole window as your ending
-              clip — you can trim it down in the quick-log modal before
-              saving the entry. Longer buffers keep more of the ending,
-              and hold more disk while recording.
-            </p>
-          </div>
-
-          <div class="settings-card">
-            <h3>Usage stats</h3>
-            <label class="settings-toggle">
-              <input id="analyticsToggle" type="checkbox">
-              <span>Share anonymous usage events</span>
-            </label>
-            <p class="settings-card-text">
-              Off unless you turn it on. When on, Savepoint sends named
-              events only — which tabs and actions get used, whether a
-              log had a clip, a score range — so we can see where people
-              click and what to improve. Never game names, reviews,
-              clips, file paths or usernames, and no click tracking.
-              Turning it off stops collection immediately and deletes
-              anything queued on this PC.
-            </p>
-            <p id="analyticsNote" class="settings-card-text" hidden>
-              Not configured in this build (posthog-config.js is empty),
-              so nothing can be sent either way.
-            </p>
-          </div>
-
-          <div class="settings-card">
-            <h3>Game catalog (IGDB)</h3>
-            <p class="settings-card-text">
-              Search any game on any platform in Discover. IGDB needs a
-              free Twitch app key of your own — it stays on this PC and
-              is never sent anywhere except Twitch/IGDB. Without a key,
-              manual entry still works. How to get one: docs/CATALOG.md.
-            </p>
-            <label class="settings-clips-label" for="igdbClientId">Twitch Client ID</label>
-            <input id="igdbClientId" type="text" autocomplete="off" spellcheck="false">
-            <label class="settings-clips-label" for="igdbClientSecret">Twitch Client Secret</label>
-            <input id="igdbClientSecret" type="password" autocomplete="off" spellcheck="false">
-            <div class="settings-clips-row">
-              <button id="igdbSave" class="btn btn-ghost btn-small" type="button">Save key</button>
-              <button id="igdbClear" class="btn btn-ghost btn-small" type="button">Remove key</button>
-            </div>
-            <p id="igdbStatus" class="settings-card-text" role="status"></p>
-          </div>
-
-          <div class="settings-card">
-            <h3>Cover cache</h3>
-            <p class="settings-card-text">
-              Covers are cached on this PC as resized WebP thumbnails so
-              the diary, shelf and Discover open fast and work offline.
-            </p>
-            <p id="coverCacheStatus" class="settings-card-text" role="status">—</p>
-            <div class="settings-clips-row">
-              <button id="coverCacheClear" class="btn btn-ghost btn-small" type="button">Clear cover cache</button>
+              </label>
             </div>
           </div>
-
-          <div class="settings-card">
-            <h3>Discord bot</h3>
-            <p class="settings-card-text">
-              Add the Savepoint bot to your Discord server and link a
-              channel: endings you share can be announced there. Only
-              what you share is ever sent — your private diary never is.
-            </p>
-            <div id="discordBotMount"></div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Game audio</p>
+              <p class="set-desc">The game layer goes into the final clip. You can change it per clip in the quick-log.</p>
+            </div>
+            <div class="set-control">
+              <label class="set-switch">
+                <input id="trackGameToggle" type="checkbox" disabled aria-label="Game audio">
+                <span class="set-switch-track" aria-hidden="true"><span class="set-switch-knob"></span></span>
+                <span class="set-switch-word" aria-hidden="true"></span>
+              </label>
+            </div>
           </div>
-        </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Discord voice</p>
+              <p class="set-desc">Call voice goes in as its own layer in the final clip.</p>
+            </div>
+            <div class="set-control">
+              <label class="set-switch">
+                <input id="trackDiscordToggle" type="checkbox" disabled aria-label="Discord voice">
+                <span class="set-switch-track" aria-hidden="true"><span class="set-switch-knob"></span></span>
+                <span class="set-switch-word" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Microphone</p>
+              <p class="set-desc">Your microphone goes in as its own layer in the final clip.</p>
+            </div>
+            <div class="set-control">
+              <label class="set-switch">
+                <input id="trackMicToggle" type="checkbox" disabled aria-label="Microphone">
+                <span class="set-switch-track" aria-hidden="true"><span class="set-switch-knob"></span></span>
+                <span class="set-switch-word" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label" id="gameAudioSourceLabel">Game audio source</p>
+              <p class="set-desc">Isolated captures only the detected game sound (Chrome and notifications stay out); System captures everything except Discord.</p>
+            </div>
+            <div class="set-control">
+              <div class="set-segmented" role="radiogroup" aria-labelledby="gameAudioSourceLabel">
+                <label class="set-segment">
+                  <input type="radio" name="gameAudioMode" value="isolated" disabled>
+                  <span>Isolated game only</span>
+                </label>
+                <label class="set-segment">
+                  <input type="radio" name="gameAudioMode" value="system" disabled>
+                  <span>System minus Discord</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Start with Windows</p>
+              <p class="set-desc">Savepoint starts minimized in the tray when Windows boots, so the hotkey and recording are ready before you play.</p>
+            </div>
+            <div class="set-control">
+              <label class="set-switch">
+                <input id="autostartToggle" type="checkbox" disabled aria-label="Start with Windows">
+                <span class="set-switch-track" aria-hidden="true"><span class="set-switch-knob"></span></span>
+                <span class="set-switch-word" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Group 5: Clips &amp; storage. There is no storage limit
+             and no keep-originals switch in the app, so Storage used
+             is an honest readout, never a bar against a fake cap. -->
+        <section class="set-group" aria-labelledby="setClipsTitle">
+          <div class="set-group-head">
+            <h3 id="setClipsTitle">Clips &amp; storage</h3>
+            <p>Where endings live</p>
+          </div>
+          <div class="set-row set-row-full">
+            <div class="set-copy">
+              <p class="set-label">Clips folder</p>
+              <p class="set-desc">Where ending clips are written. The default is your Videos folder, in a Savepoint subfolder. Changing it applies to new clips only — saved ones stay where they are and keep working in the Diary.</p>
+            </div>
+            <div class="set-control set-control-full">
+              <div class="set-path-row">
+                <input id="clipsDirInput" class="set-path" type="text" spellcheck="false"
+                       autocomplete="off" disabled
+                       aria-label="Folder where saved clips are written">
+                <button id="clipsDirBrowse" class="set-outline-btn" type="button" disabled>Change</button>
+                <button id="clipsDirOpen" class="set-outline-btn" type="button" disabled>Open</button>
+              </div>
+              <button id="clipsDirDefault" class="set-word-btn" type="button" disabled>Use default (Videos\Savepoint)</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Storage used</p>
+              <p class="set-desc">What the clips folder takes up on this PC today. No invented limit: Savepoint never deletes a clip on its own.</p>
+            </div>
+            <div class="set-control set-control-stack">
+              <p class="set-readout set-readout-strong" id="clipsStorageUsed" role="status">Counting…</p>
+              <button id="clipsStorageRefresh" class="set-word-btn" type="button" disabled>Refresh</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Score card burn</p>
+              <p class="set-desc">Burns the score seal into the saved clip, bottom-left: the score as a solid mass (your accent for an 11), game name, finished date, your signature and the record barcode on a Night slab. It stamps in, holds, and leaves before the window ends. It re-encodes in the background after saving; if it fails, the entry keeps the original clip.</p>
+            </div>
+            <div class="set-control">
+              <label class="set-switch">
+                <input id="watermarkToggle" type="checkbox" disabled aria-label="Score card burn">
+                <span class="set-switch-track" aria-hidden="true"><span class="set-switch-knob"></span></span>
+                <span class="set-switch-word" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Signed by</p>
+              <p class="set-desc">The name signed on the seal, shown as @name next to the finished date.</p>
+            </div>
+            <div class="set-control">
+              <input id="cardAuthor" class="set-text-input" type="text" maxlength="40" value="Player"
+                     autocomplete="off" disabled
+                     aria-label="Name signed on the score seal, shown as @name">
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Card duration</p>
+              <p class="set-desc">How many seconds the seal window runs from the clip start: it stamps in at 0.4s and leaves over the last 0.8s, so the final frame is only the game.</p>
+            </div>
+            <div class="set-control">
+              <label class="set-custom">
+                <input id="watermarkDuration" type="number" min="2" max="15" step="1"
+                       value="5" inputmode="numeric" disabled
+                       aria-label="Score seal duration in seconds, 2 to 15">
+                <span>seconds</span>
+              </label>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Cover cache</p>
+              <p class="set-desc">Covers are cached on this PC as WebP thumbnails, so Diary, Shelf and Discover open fast and work offline.</p>
+            </div>
+            <div class="set-control set-control-stack">
+              <p class="set-readout" id="coverCacheStatus" role="status">—</p>
+              <button id="coverCacheClear" class="set-outline-btn" type="button">Clear cover cache</button>
+            </div>
+          </div>
+          <div class="set-row set-row-full">
+            <div class="set-copy">
+              <p class="set-label">Game catalog (IGDB)</p>
+              <p class="set-desc">Search any game, on any platform, in Discover. IGDB needs a free Twitch key that is yours — it stays on this PC and is only sent to Twitch/IGDB. Without a key, manual entry keeps working. How to get one: docs/CATALOG.md.</p>
+            </div>
+            <div class="set-control set-control-full">
+              <label class="set-field-label" for="igdbClientId">Twitch Client ID</label>
+              <input id="igdbClientId" class="set-text-input set-text-input-wide" type="text" autocomplete="off" spellcheck="false">
+              <label class="set-field-label" for="igdbClientSecret">Twitch Client Secret</label>
+              <input id="igdbClientSecret" class="set-text-input set-text-input-wide" type="password" autocomplete="off" spellcheck="false">
+              <div class="set-path-row">
+                <button id="igdbSave" class="set-outline-btn" type="button">Save key</button>
+                <button id="igdbClear" class="set-word-btn" type="button">Remove key</button>
+              </div>
+              <p id="igdbStatus" class="set-readout" role="status"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- The prototype Overlay group is omitted whole: there is
+             no configurable overlay or REC indicator in the app. -->
+
+        <!-- Group 6: Privacy &amp; data. privacy.js mounts Export and
+             the danger zone into their slots; signed out, the danger
+             zone is replaced by the note below. -->
+        <section class="set-group" aria-labelledby="setPrivacyTitle">
+          <div class="set-group-head">
+            <h3 id="setPrivacyTitle">Privacy &amp; data</h3>
+            <p>Your data, your call</p>
+          </div>
+          <p class="set-group-note">Local on this PC: clips, screenshots, settings and the replay buffer. Signed in, private sync uploads Diary and Shelf metadata (score and review included) to your account only — it publishes nothing. Uploaded when you share (or automatically, to the default audience you chose): the shared entry, a prepared 30s clip and/or screenshot, your Discord name/avatar, friends, kudos and Top 10. Usage statistics (random ID) stay off until you turn them on. Full policy: docs/PRIVACY.md in the repository.</p>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Anonymous analytics</p>
+              <p class="set-desc">Off until you turn it on. On, Savepoint sends only named events — which screens and actions are used, whether a log had a clip, a score band. Never a game name, review, clip, file path or username, and no click tracking. Turning it off stops it at once and erases whatever was queued on this PC.</p>
+              <p id="analyticsNote" class="set-desc" hidden>
+                Not configured in this build (posthog-config.js is empty),
+                so nothing can be sent either way.
+              </p>
+            </div>
+            <div class="set-control">
+              <label class="set-switch">
+                <input id="analyticsToggle" type="checkbox" aria-label="Anonymous analytics">
+                <span class="set-switch-track" aria-hidden="true"><span class="set-switch-knob"></span></span>
+                <span class="set-switch-word" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label">Export my data</p>
+              <p class="set-desc">One JSON with your Diary, Shelf and local settings — and, signed in, everything of yours on the server. Portability without opening a ticket.</p>
+            </div>
+            <div class="set-control set-control-stack">
+              <div id="privacyExportMount"></div>
+            </div>
+          </div>
+          <div id="privacyDangerMount"></div>
+          <p class="set-signed-out-note" id="privacySignedOutNote" hidden>Deleting your account lives inside the account: sign in to see the destructive zone. Export and analytics work signed out, because they belong to this PC.</p>
+        </section>
+
+        <!-- Group 7: About. -->
+        <section class="set-group" aria-labelledby="setAboutTitle">
+          <div class="set-group-head">
+            <h3 id="setAboutTitle">About</h3>
+            <p>Version and terms</p>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-about-version">Savepoint <span id="appVersion">—</span></p>
+              <p class="set-desc">Every ending, kept.</p>
+              <p class="set-readout" id="updateStatus" role="status"></p>
+            </div>
+            <div class="set-control">
+              <button id="checkUpdates" class="set-outline-btn" type="button">Check for updates</button>
+            </div>
+          </div>
+          <!-- Auto-update's synced home (src/update.js): the same
+               state and actions as the quiet corner card, always
+               reachable here even while the card is queued behind
+               Capture Game / the quick-log, postponed or dismissed. -->
+          <div id="updateAbout" class="update-about"></div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-legal-row">
+                <button id="openTerms" class="set-word-btn set-word-btn-strong" type="button">Terms of use</button>
+                <span aria-hidden="true">·</span>
+                <button id="openPrivacy" class="set-word-btn set-word-btn-strong" type="button">Privacy policy</button>
+              </p>
+            </div>
+            <div class="set-control">
+              <p class="set-made-by">Made by Daniel Tavares</p>
+            </div>
+          </div>
+        </section>
       </section>
     </main>
 
@@ -1035,16 +1245,22 @@
   </div>
 
   <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+  <!-- Auto-update quiet card (src/update.js): content corner,
+       never modal, never steals focus, queues while Capture Game
+       records or the quick-log is open. -->
+  <div id="updateCorner" class="update-corner" hidden></div>
   <script src="player.js" defer></script>
   <script src="community.js" defer></script>
   <script src="sync.js" defer></script>
   <script src="keyboard.js" defer></script>
   <script src="palette.js" defer></script>
+  <script src="window.js" defer></script>
   <script src="supabase-config.js"></script>
   <script src="terms.js"></script>
   <script src="account.js" defer></script>
   <script src="privacy.js" defer></script>
   <script src="drafts.js" defer></script>
   <script src="discord-bot.js" defer></script>
+  <script src="update.js" defer></script>
 </body>
 </html>

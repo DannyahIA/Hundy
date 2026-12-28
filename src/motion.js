@@ -22,9 +22,11 @@
     index();
   });
 
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   addEventListener('pointermove', (e) => {
     const card = e.target.closest?.('.card');
+    const still = window.SPMotion
+      ? window.SPMotion.reduced()
+      : matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!card || still) return;
     const r = card.getBoundingClientRect();
     card.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 10 + 'deg');

@@ -190,6 +190,29 @@
     clipsDirInput: $('clipsDirInput'),
     clipsDirBrowse: $('clipsDirBrowse'),
     clipsDirDefault: $('clipsDirDefault'),
+    settingsStatusText: $('settingsStatusText'),
+    audienceRow: $('audienceRow'),
+    discordBotRow: $('discordBotRow'),
+    accentPreviewName: $('accentPreviewName'),
+    hotkeyKeys: $('hotkeyKeys'),
+    hotkeyChange: $('hotkeyChange'),
+    hotkeyReset: $('hotkeyReset'),
+    hotkeyStatus: $('hotkeyStatus'),
+    reduceMotionToggle: $('reduceMotionToggle'),
+    captureGameToggle: $('captureGameToggle'),
+    bufferSegmentInputs: Array.from(
+      document.querySelectorAll('input[name="bufferSegment"]')
+    ),
+    bufferCustomSegment: $('bufferCustomSegment'),
+    bufferCustomSegmentText: $('bufferCustomSegmentText'),
+    clipsDirOpen: $('clipsDirOpen'),
+    clipsStorageUsed: $('clipsStorageUsed'),
+    clipsStorageRefresh: $('clipsStorageRefresh'),
+    appVersion: $('appVersion'),
+    checkUpdates: $('checkUpdates'),
+    updateStatus: $('updateStatus'),
+    openTerms: $('openTerms'),
+    openPrivacy: $('openPrivacy'),
     tabButtons: Array.from(document.querySelectorAll('.tab-button')),
   };
 
@@ -242,12 +265,14 @@
       accent_color: 'ultraviolet',
       share_audience: 'friends',
       share_audience_asked: false,
+      hotkey: 'ctrl+alt+f9',
     },
     // Resolved clips folder (picked folder or Videos\Savepoint),
     // shown in Settings; settings.clips_dir stays null for default.
     resolvedClipsDir: '',
     settingsKnown: false,
     settingsSeq: 0,
+    settingsStatusKind: 'saved',
     runningGame: null,
     selectedGame: null,
     gamePickerOpen: false,
@@ -360,7 +385,17 @@
   function showToast(message, kind) {
     const toast = document.createElement('div');
     toast.className = 'toast' + (kind ? ' is-' + kind : '');
-    toast.textContent = message;
+    /* Mono kicker + message (design system, Toast): the kicker
+       names the kind in words, so state never rides on the bar
+       colour alone. */
+    const kicker = document.createElement('span');
+    kicker.className = 'toast-kicker';
+    kicker.textContent = kind === 'celebrate' ? 'Kept'
+      : kind === 'warning' ? 'Heads up'
+      : kind === 'error' ? 'Error' : 'Savepoint';
+    const body = document.createElement('span');
+    body.textContent = message;
+    toast.append(kicker, body);
     els.toastRegion.appendChild(toast);
     // Exit is the inverse of the entrance (140ms in editorial.css),
     // never a one-frame vanish.
@@ -1124,14 +1159,35 @@
 
   /* Shareable year card (Wrapped-style): drawn on a local canvas,
      saved as PNG by the user. Nothing is uploaded. */
-  function downloadYearCard() {
+  async function downloadYearCard() {
     const st = yearStats(state.insightsYear || new Date().getFullYear());
+    /* Canvas does not wait for webfonts: without this the card
+       could bake the fallback face if Anton had not loaded yet
+       (it only loads when a display face first paints). */
+    try {
+      await Promise.all([
+        document.fonts.load('400 92px Anton'),
+        document.fonts.load('400 40px Inter'),
+      ]);
+    } catch (_) { /* fallback faces still draw a valid card */ }
     const canvas = document.createElement('canvas');
     canvas.width = 1080; canvas.height = 1350;
     const ctx = canvas.getContext('2d');
-    /* Editorial year card: outlined wordmark over a violet poster
-       year, mono annotations, small barcode ticket at the foot. */
+    /* Editorial year card: outlined wordmark over a poster year
+       in the chosen accent, mono annotations, blueprint grid as
+       seasoning, small barcode ticket at the foot. */
     ctx.fillStyle = '#050807'; ctx.fillRect(0, 0, 1080, 1350);
+    ctx.strokeStyle = 'rgb(244 242 236 / .035)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let gx = 54; gx < 1080; gx += 54) { ctx.moveTo(gx + .5, 0); ctx.lineTo(gx + .5, 1350); }
+    for (let gy = 54; gy < 1350; gy += 54) { ctx.moveTo(0, gy + .5); ctx.lineTo(1080, gy + .5); }
+    ctx.stroke();
+    ctx.fillStyle = '#7e877f';
+    ctx.font = '400 36px ui-monospace, Consolas, monospace';
+    ctx.fillText('+', 36, 60);
+    ctx.fillText('+', 1012, 60);
+    ctx.fillText('+', 36, 1326);
+    ctx.fillText('+', 1012, 1326);
     ctx.fillStyle = window.SPAccent.current().hex; ctx.fillRect(0, 0, 1080, 14);
     ctx.strokeStyle = '#f4f2ec'; ctx.lineWidth = 2;
     ctx.font = '400 92px Anton, Inter, sans-serif';
@@ -2306,9 +2362,15 @@
       menu.hidden = true;
       move.setAttribute('aria-expanded', 'false');
       document.removeEventListener('pointerdown', onOutside, true);
+      document.removeEventListener('scroll', onScroll, true);
     };
     const onOutside = (event) => {
       if (!moveWrap.contains(event.target)) closeMenu();
+    };
+    /* Scrolling the page or switching screens dismisses the menu
+       instead of leaving it floating over other cards. */
+    const onScroll = (event) => {
+      if (!menu.contains(event.target)) closeMenu();
     };
     [['want', 'Want'], ['playing', 'Playing'], ['abandoned', 'Abandoned']]
       .forEach(([status, label]) => {
@@ -2335,12 +2397,19 @@
       event.stopPropagation();
       const opening = menu.hidden;
       document.querySelectorAll('.shelf-move-menu:not([hidden])')
-        .forEach((m) => { m.hidden = true; });
+        .forEach((m) => {
+          m.hidden = true;
+          m.parentElement?.querySelector('.shelf-move')
+            ?.setAttribute('aria-expanded', 'false');
+        });
       menu.hidden = !opening;
       move.setAttribute('aria-expanded', String(opening));
       if (opening) {
         document.addEventListener('pointerdown', onOutside, true);
-        menu.querySelector('.is-current')?.focus();
+        document.addEventListener('scroll', onScroll, true);
+        menu.querySelector('.is-current')?.focus({ preventScroll: true });
+      } else {
+        closeMenu();
       }
     });
     menu.addEventListener('keydown', (event) => {
@@ -3025,6 +3094,12 @@
     els.captureToggle.setAttribute('aria-label', action);
     els.captureToggle.title = action;
     els.captureToggle.setAttribute('aria-pressed', String(running));
+    // Settings > Capture game is the same real state, mirrored.
+    if (els.captureGameToggle) {
+      els.captureGameToggle.checked = running;
+      els.captureGameToggle.disabled =
+        !isTauri || state.captureLoading || state.captureBusy;
+    }
     els.captureToggle.classList.toggle('is-running', running);
     if (els.captureSymbol) {
       els.captureSymbol.className =
@@ -3060,6 +3135,7 @@
     const command = state.capture.running ? 'stop_capture' : 'start_capture';
     state.captureBusy = true;
     updateCaptureUI();
+    setSettingsStatus('Saving…', 'saving');
     try {
       const data = await invoke(command);
       if (data && typeof data === 'object' && 'running' in data) {
@@ -3073,12 +3149,16 @@
         if (loadError) showError('Recording changed, but its status could not be refreshed: ' + loadError);
       }
       window.SPAnalytics?.track('capture_toggled', { running: state.capture.running });
+      setSettingsStatus('', 'saved');
       showToast(
         state.capture.running
           ? 'Capture Game is recording.'
           : 'Capture Game is not recording.'
       );
     } catch (err) {
+      setSettingsStatus(
+        'Could not ' + (command === 'start_capture' ? 'start' : 'stop') +
+          ' recording: ' + errorMessage(err), 'error');
       showToast(
         'Could not ' + (command === 'start_capture' ? 'start' : 'stop') +
           ' recording: ' + errorMessage(err),
@@ -3122,18 +3202,21 @@
     const want = els.autostartToggle.checked;
     state.autostart.busy = true;
     updateAutostartUI();
+    setSettingsStatus('Saving…', 'saving');
     try {
       // Trust the state Rust reports back, not the requested one.
       state.autostart.enabled = Boolean(
         await invoke('set_autostart', { enabled: want })
       );
       state.autostart.known = true;
+      setSettingsStatus('', 'saved');
       showToast(
         state.autostart.enabled
           ? 'Savepoint will start with Windows, minimized to the tray.'
           : 'Savepoint will no longer start with Windows.'
       );
     } catch (err) {
+      setSettingsStatus('Could not change autostart: ' + errorMessage(err), 'error');
       showToast('Could not change autostart: ' + errorMessage(err), 'error');
     } finally {
       state.autostart.busy = false;
@@ -3158,6 +3241,63 @@
     'left-bottom': 'Left bottom', 'center-bottom': 'Center bottom',
     'right-bottom': 'Right bottom',
   };
+
+
+  /* Hotkey canonical form mirrors core `canonical_hotkey`:
+     "ctrl+alt+f9". Ctrl/Alt/Win plus a key, or a function key
+     (alone or with Shift). Anything else would fire while typing
+     or cannot be registered globally. */
+  const HOTKEY_DEFAULT = 'ctrl+alt+f9';
+  const HOTKEY_KEYS = new Set([
+    'space', 'enter', 'tab', 'backspace', 'delete', 'insert',
+    'home', 'end', 'pageup', 'pagedown', 'arrowup', 'arrowdown',
+    'arrowleft', 'arrowright', 'minus', 'equal', 'bracketleft',
+    'bracketright', 'semicolon', 'quote', 'comma', 'period',
+    'slash', 'backslash', 'backquote',
+  ]);
+  function canonicalHotkey(raw) {
+    if (typeof raw !== 'string') return null;
+    const flags = { ctrl: false, alt: false, shift: false, meta: false };
+    let key = null;
+    for (const part of raw.split('+')) {
+      const token = part.trim().toLowerCase().replace(/[\s_-]/g, '');
+      if (!token) return null;
+      const alias = { control: 'ctrl', option: 'alt', win: 'meta',
+        windows: 'meta', cmd: 'meta', command: 'meta', super: 'meta' }[token];
+      const flag = flags[token] !== undefined ? token : alias;
+      if (flag) {
+        if (flags[flag]) return null;
+        flags[flag] = true;
+        continue;
+      }
+      const isKey = /^[a-z0-9]$/.test(token) || HOTKEY_KEYS.has(token) ||
+        (/^f([1-9]|1\d|2[0-4])$/.test(token));
+      if (!isKey || key) return null;
+      key = token;
+    }
+    if (!key) return null;
+    const functionKey = /^f\d+$/.test(key);
+    if (!flags.ctrl && !flags.alt && !flags.meta && !functionKey) return null;
+    return ['ctrl', 'alt', 'shift', 'meta'].filter((f) => flags[f])
+      .concat(key).join('+');
+  }
+  const HOTKEY_LABELS = {
+    ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', meta: 'Win',
+    pageup: 'PageUp', pagedown: 'PageDown', arrowup: 'Up',
+    arrowdown: 'Down', arrowleft: 'Left', arrowright: 'Right',
+    bracketleft: '[', bracketright: ']', semicolon: ';',
+    quote: "'", comma: ',', period: '.', slash: '/',
+    backslash: '\\', backquote: '`', minus: '-', equal: '=',
+  };
+  function hotkeyParts(canonical) {
+    return String(canonical || HOTKEY_DEFAULT).split('+').map((part) =>
+      HOTKEY_LABELS[part] ||
+      (part.length === 1 ? part.toUpperCase()
+        : part.charAt(0).toUpperCase() + part.slice(1)));
+  }
+  function hotkeyLabel(canonical) {
+    return hotkeyParts(canonical).join('+');
+  }
 
   function normalizeSettings(data) {
     const raw = data && typeof data === 'object'
@@ -3197,13 +3337,200 @@
         ? raw.share_audience
         : 'friends',
       share_audience_asked: Boolean(raw.share_audience_asked),
+      hotkey: canonicalHotkey(raw.hotkey) || HOTKEY_DEFAULT,
     };
   }
 
+  /* Session truth for Settings: signed in, account rows exist and
+     the status pill reads "All changes saved"; signed out, only
+     this PC is saved and the pill says so. account.js/privacy.js
+     announce login/logout/delete with savepoint:session-changed
+     so every Settings surface reacts without a reload. */
+  function settingsSession() {
+    try {
+      const session = JSON.parse(localStorage.getItem('savepoint.session'));
+      return session && typeof session.access === 'string' ? session : null;
+    } catch { return null; }
+  }
+
   function setSettingsStatus(text, kind) {
-    els.settingsStatus.textContent = text || '';
-    els.settingsStatus.className =
-      'settings-status' + (kind ? ' is-' + kind : '');
+    state.settingsStatusKind = kind || 'saved';
+    const label = text || (settingsSession()
+      ? 'All changes saved' : 'Saved on this PC');
+    if (els.settingsStatusText) els.settingsStatusText.textContent = label;
+    else if (els.settingsStatus) els.settingsStatus.textContent = label;
+    if (els.settingsStatus) {
+      els.settingsStatus.className =
+        'set-status' + (kind && kind !== 'saved' ? ' is-' + kind : '');
+    }
+  }
+
+  /* Shared with account.js, privacy.js, analytics.js and
+     discord-bot.js: every real change passes through Saving… and
+     lands back on the saved text that matches persistence. */
+  window.SPSettings = {
+    saving: () => setSettingsStatus('Saving…', 'saving'),
+    saved: () => setSettingsStatus('', 'saved'),
+    error: (message) => setSettingsStatus(message, 'error'),
+    refresh: () => {
+      if (state.settingsStatusKind === 'saved') setSettingsStatus('', 'saved');
+    },
+  };
+
+  function renderSettingsSession() {
+    const signedIn = Boolean(settingsSession());
+    if (els.audienceRow) els.audienceRow.hidden = !signedIn;
+    if (els.discordBotRow) els.discordBotRow.hidden = !signedIn;
+    window.SPSettings.refresh();
+  }
+
+
+  /* Hotkey recorder (Settings). Change suspends the global hotkey
+     in the shell, captures the next combination, validates it with
+     the same rules as core, then saves through set_settings --
+     which registers the new combination before persisting and
+     keeps the previous one on conflict. Esc, clicking elsewhere
+     or losing window focus cancels and resumes the old hotkey. */
+  let hotkeyRecording = false;
+  let hotkeyBusy = false;
+
+  function paintHotkey(parts, recording) {
+    if (!els.hotkeyKeys) return;
+    els.hotkeyKeys.textContent = '';
+    parts.forEach((part, index) => {
+      if (index) {
+        const plus = document.createElement('span');
+        plus.setAttribute('aria-hidden', 'true');
+        plus.textContent = '+';
+        els.hotkeyKeys.appendChild(plus);
+      }
+      const kbd = document.createElement('kbd');
+      kbd.textContent = part;
+      els.hotkeyKeys.appendChild(kbd);
+    });
+    els.hotkeyKeys.classList.toggle('is-recording', Boolean(recording));
+    els.hotkeyKeys.setAttribute('aria-label', parts.join(' plus '));
+  }
+
+  function setHotkeyStatus(text, isError) {
+    if (!els.hotkeyStatus) return;
+    els.hotkeyStatus.textContent = text || '';
+    els.hotkeyStatus.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function renderHotkey(editable) {
+    if (!hotkeyRecording) paintHotkey(hotkeyParts(state.settings.hotkey), false);
+    if (els.hotkeyChange) {
+      els.hotkeyChange.disabled = !editable || hotkeyBusy;
+      els.hotkeyChange.textContent = hotkeyRecording ? 'Press a combination…' : 'Change';
+    }
+    if (els.hotkeyReset) {
+      els.hotkeyReset.disabled = !editable || hotkeyBusy || hotkeyRecording ||
+        state.settings.hotkey === HOTKEY_DEFAULT;
+    }
+  }
+
+  async function resumeHotkey() {
+    if (!isTauri) return true;
+    try { await invoke('resume_hotkey'); return true; }
+    catch (err) { setHotkeyStatus(errorMessage(err), true); return false; }
+  }
+
+  async function cancelHotkeyRecording(message) {
+    if (!hotkeyRecording) return;
+    hotkeyRecording = false;
+    paintHotkey(hotkeyParts(state.settings.hotkey), false);
+    setHotkeyStatus(message || '');
+    renderSettings();
+    await resumeHotkey();
+  }
+
+  async function startHotkeyRecording() {
+    if (!isTauri || !state.settingsKnown || hotkeyRecording || hotkeyBusy) return;
+    hotkeyRecording = true;
+    setHotkeyStatus('Press the new combination. Esc cancels.');
+    renderSettings();
+    try { await invoke('suspend_hotkey'); }
+    catch { /* recording still works; the old hotkey may fire */ }
+  }
+
+  const HOTKEY_CODE_KEYS = {
+    Space: 'space', Enter: 'enter', NumpadEnter: 'enter', Tab: 'tab',
+    Backspace: 'backspace', Delete: 'delete', Insert: 'insert',
+    Home: 'home', End: 'end', PageUp: 'pageup', PageDown: 'pagedown',
+    ArrowUp: 'arrowup', ArrowDown: 'arrowdown',
+    ArrowLeft: 'arrowleft', ArrowRight: 'arrowright',
+    Minus: 'minus', Equal: 'equal', BracketLeft: 'bracketleft',
+    BracketRight: 'bracketright', Semicolon: 'semicolon',
+    Quote: 'quote', Comma: 'comma', Period: 'period', Slash: 'slash',
+    Backslash: 'backslash', Backquote: 'backquote',
+  };
+  function hotkeyKeyFromEvent(event) {
+    const code = event.code || '';
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (/^F([1-9]|1\d|2[0-4])$/.test(code)) return code.toLowerCase();
+    return HOTKEY_CODE_KEYS[code] || null;
+  }
+
+  async function onHotkeyRecordKey(event) {
+    if (!hotkeyRecording) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    if (event.code === 'Escape') {
+      await cancelHotkeyRecording('Cancelled — ' +
+        hotkeyLabel(state.settings.hotkey) + ' is still your hotkey.');
+      return;
+    }
+    const modifiers = [];
+    if (event.ctrlKey) modifiers.push('ctrl');
+    if (event.altKey) modifiers.push('alt');
+    if (event.shiftKey) modifiers.push('shift');
+    if (event.metaKey) modifiers.push('meta');
+    const key = hotkeyKeyFromEvent(event);
+    if (!key) {
+      const modifierOnly = ['ControlLeft', 'ControlRight', 'AltLeft',
+        'AltRight', 'ShiftLeft', 'ShiftRight', 'MetaLeft', 'MetaRight']
+        .includes(event.code);
+      if (modifierOnly) {
+        paintHotkey(hotkeyParts(modifiers.join('+') + '+…'), true);
+        setHotkeyStatus('Press the new combination. Esc cancels.');
+      } else {
+        setHotkeyStatus('That key cannot be part of a global hotkey. ' +
+          'Try a letter, number, function or navigation key. Esc cancels.', true);
+      }
+      return;
+    }
+    const candidate = modifiers.concat(key).join('+');
+    const canonical = canonicalHotkey(candidate);
+    if (!canonical) {
+      setHotkeyStatus(hotkeyLabel(candidate) + ' would fire while typing. ' +
+        'Add Ctrl, Alt or Win — or use a function key. Esc cancels.', true);
+      paintHotkey(hotkeyParts(candidate), true);
+      return;
+    }
+    hotkeyRecording = false;
+    hotkeyBusy = true;
+    paintHotkey(hotkeyParts(canonical), false);
+    setHotkeyStatus('Registering ' + hotkeyLabel(canonical) + '…');
+    renderSettings();
+    const saved = await saveSettings({ ...state.settings, hotkey: canonical });
+    hotkeyBusy = false;
+    if (saved) {
+      /* Re-recording the same combination never re-registered it
+         (it was suspended); resume covers that, and is a no-op
+         when the shell already registered the new one. */
+      if (await resumeHotkey()) {
+        setHotkeyStatus(hotkeyLabel(state.settings.hotkey) + ' is your hotkey now.');
+      }
+    } else {
+      await resumeHotkey();
+      setHotkeyStatus('That hotkey could not be registered — another app ' +
+        'may already use it. ' + hotkeyLabel(state.settings.hotkey) +
+        ' is still your hotkey.', true);
+    }
+    renderSettings();
   }
 
   function renderSettings() {
@@ -3224,9 +3551,36 @@
     });
     const positionName = document.getElementById('modalPositionName');
     if (positionName) {
-      positionName.textContent =
-        MODAL_POSITION_NAMES[state.settings.modal_position] || '';
+      const name = MODAL_POSITION_NAMES[state.settings.modal_position] || '';
+      const parts = name.split(' ');
+      positionName.textContent = 'Selected · ' + parts[0] +
+        (parts.length > 1 ? ' · ' + parts.slice(1).join(' ').toLowerCase() : '');
     }
+    if (els.accentPreviewName) {
+      const accent = window.SPAccent.byId(state.settings.accent_color);
+      els.accentPreviewName.textContent =
+        accent.name + ' · ' + accent.hex.toUpperCase();
+    }
+    if (els.reduceMotionToggle) {
+      els.reduceMotionToggle.checked = Boolean(window.SPMotion?.chosen());
+    }
+    // Recording length: segmented presets, with a custom value
+    // outside the set kept as its own checked segment, never
+    // silently rounded to a preset.
+    const bufferValue = state.settings.buffer_minutes;
+    const isPreset = [1, 5, 10, 15].includes(bufferValue);
+    if (els.bufferCustomSegment) {
+      els.bufferCustomSegment.hidden = isPreset;
+      if (!isPreset && els.bufferCustomSegmentText) {
+        els.bufferCustomSegmentText.textContent = bufferValue + ' min';
+      }
+    }
+    els.bufferSegmentInputs.forEach((input) => {
+      input.checked = isPreset
+        ? Number(input.value) === bufferValue
+        : input.value === 'custom';
+      input.disabled = !editable || input.value === 'custom';
+    });
     els.watermarkToggle.checked = state.settings.watermark_enabled;
     els.watermarkToggle.disabled = !editable;
     els.watermarkDuration.value = String(state.settings.watermark_duration_secs);
@@ -3258,7 +3612,11 @@
     els.clipsDirInput.disabled = !editable;
     els.clipsDirBrowse.disabled = !editable;
     els.clipsDirDefault.disabled = !editable || !state.settings.clips_dir;
+    if (els.clipsDirOpen) els.clipsDirOpen.disabled = !editable;
+    if (els.clipsStorageRefresh) els.clipsStorageRefresh.disabled = !editable;
+    renderHotkey(editable);
     els.settingsNote.hidden = isTauri;
+    renderSettingsSession();
     // Buffer length shows up in the capture panel and the log
     // form's clip copy too; keep every surface in step.
     updateCaptureUI();
@@ -3286,7 +3644,8 @@
       state.settings = normalizeSettings(await invoke('get_settings'));
       state.resolvedClipsDir = String(await invoke('get_clips_dir') || '');
       state.settingsKnown = true;
-      setSettingsStatus('');
+      setSettingsStatus('', 'saved');
+      loadClipsStorage();
     } catch (err) {
       state.settingsKnown = false;
       setSettingsStatus('Could not load settings: ' + errorMessage(err), 'error');
@@ -3295,7 +3654,7 @@
   }
 
   async function saveSettings(next) {
-    if (!isTauri || !state.settingsKnown) return;
+    if (!isTauri || !state.settingsKnown) return false;
     const previous = state.settings;
     const seq = ++state.settingsSeq;
     state.settings = normalizeSettings(next);
@@ -3303,7 +3662,7 @@
     setSettingsStatus('Saving…');
     try {
       const saved = await invoke('set_settings', { settings: state.settings });
-      if (seq !== state.settingsSeq) return; // a newer change superseded this one
+      if (seq !== state.settingsSeq) return false; // a newer change superseded this one
       const changed = Object.keys(state.settings).filter((k) =>
         JSON.stringify(state.settings[k]) !== JSON.stringify(previous[k]));
       state.settings = normalizeSettings(saved);
@@ -3312,13 +3671,113 @@
         state.resolvedClipsDir = String(await invoke('get_clips_dir') || '');
       } catch (ignored) { /* display refresh only */ }
       renderSettings();
-      setSettingsStatus('Saved', 'saved');
+      setSettingsStatus('', 'saved');
+      if (changed.includes('clips_dir')) loadClipsStorage();
+      return true;
     } catch (err) {
-      if (seq !== state.settingsSeq) return;
+      if (seq !== state.settingsSeq) return false;
       state.settings = previous;
       renderSettings();
       setSettingsStatus('Could not save: ' + errorMessage(err), 'error');
+      return false;
     }
+  }
+
+  /* Storage used: real count + bytes of the clips folder from
+     Rust. There is no storage limit in the app, so this stays an
+     honest readout -- no bar against an invented cap. */
+  function formatBytes(bytes) {
+    const value = Number(bytes);
+    if (!Number.isFinite(value) || value <= 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let size = value, unit = 0;
+    while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }
+    return (unit === 0 ? String(Math.round(size)) : size.toFixed(1)) + ' ' + units[unit];
+  }
+
+  let clipsStorageSeq = 0;
+  async function loadClipsStorage() {
+    if (!els.clipsStorageUsed) return;
+    if (!isTauri) {
+      els.clipsStorageUsed.textContent = 'Desktop app only.';
+      return;
+    }
+    const seq = ++clipsStorageSeq;
+    els.clipsStorageUsed.textContent = 'Counting…';
+    try {
+      const usage = await invoke('clips_storage_usage');
+      if (seq !== clipsStorageSeq) return;
+      const files = Number(usage?.files) || 0;
+      els.clipsStorageUsed.textContent =
+        formatBytes(usage?.bytes) + ' · ' + files +
+        (files === 1 ? ' file' : ' files');
+      if (usage?.path) els.clipsStorageUsed.title = String(usage.path);
+    } catch (err) {
+      if (seq !== clipsStorageSeq) return;
+      els.clipsStorageUsed.textContent =
+        'Could not count the clips folder: ' + errorMessage(err);
+    }
+  }
+
+  /* About: real version, real update check, real legal texts.
+     Terms come from terms.js (same text as the consent gate);
+     the privacy summary below mirrors docs/PRIVACY.md. */
+  function showLegalDialog(title, paragraphs) {
+    const d = document.createElement('dialog');
+    d.className = 'legal';
+    const h = document.createElement('h2');
+    h.textContent = title;
+    d.append(h);
+    paragraphs.forEach(([head, body]) => {
+      const p = document.createElement('p');
+      if (head) {
+        const b = document.createElement('strong');
+        b.textContent = head + '. ';
+        p.append(b, body);
+      } else p.textContent = body;
+      d.append(p);
+    });
+    const form = document.createElement('form');
+    form.method = 'dialog';
+    form.innerHTML = '<button class="btn btn-ghost" value="close">Close</button>';
+    d.append(form);
+    d.onclose = () => d.remove();
+    document.body.append(d);
+    d.showModal();
+  }
+
+  const PRIVACY_SUMMARY = [
+    ['Who runs it', 'Savepoint is maintained by Daniel Tavares, an individual. Data contact: danieltavares.mata@gmail.com.'],
+    ['Local first', 'Signed out, your diary, shelf, clips, screenshots and settings stay only on this PC and nothing uploads.'],
+    ['Account sync', 'Signing in with Discord turns on private sync automatically: diary and shelf metadata (game, rating, review, dates, platform) upload to your account on Supabase and merge across your devices. Clip and screenshot files and their local paths never sync. The synced copy is private, only you can read it; syncing publishes nothing.'],
+    ['Switching accounts', 'The local diary belongs to this PC, and signing out does not erase it. Signing in with a different account here warns first: continuing merges this PC\u2019s diary and shelf into that account.'],
+    ['Sharing', 'The community only receives what you share, including automatic sharing under the default audience you chose: the shared entry, a prepared 30s clip and/or screenshot, your Discord username/avatar, friends, kudos and Top 10. If you link a Discord channel, the bot posts only shared entries there; messages already posted to Discord are not recalled when you delete a post or account. Public posts also feed game-page averages and counts, computed from public posts only.'],
+    ['IGDB catalog', 'Optional catalog search uses your own free Twitch/IGDB keys, stored only on this PC and sent only to Twitch/IGDB with your search terms.'],
+    ['Usage statistics', 'Anonymous named events tied to a random ID are off unless you turn them on in Settings. Never game names, reviews, clips or files; ratings only as a range. Turning it off stops collection immediately and deletes the local ID and queue.'],
+    ['No sale, no ads, no email', 'Your data is not sold, there is no targeted advertising, and sign-in asks Discord only to identify you (username/avatar, no email scope).'],
+    ['Export and delete', 'Settings can export your local diary plus everything of yours on the server as one JSON file, and delete your account and server data. Your local diary and clips stay on this PC either way.'],
+    ['', 'Full policy: docs/PRIVACY.md in the repository.'],
+  ];
+
+  function setupAbout() {
+    (async () => {
+      let version = '';
+      try {
+        version = String(await window.__TAURI__?.app?.getVersion?.() || '');
+      } catch { /* fall through to the Rust command */ }
+      if (!version && isTauri) {
+        try { version = String(await invoke('app_version') || ''); }
+        catch { /* honest dash below */ }
+      }
+      if (els.appVersion) els.appVersion.textContent = version || '—';
+    })();
+    /* Check for updates + the quiet update card live in
+       src/update.js (same state in the corner and in About). */
+    els.openTerms?.addEventListener('click', () => {
+      if (window.SPTerms?.show) window.SPTerms.show();
+    });
+    els.openPrivacy?.addEventListener('click', () =>
+      showLegalDialog('Privacy policy', PRIVACY_SUMMARY));
   }
 
   /* ---------------- Now playing ---------------- */
@@ -3512,6 +3971,13 @@
 
   function switchView(view) {
     state.view = view;
+    /* No popover survives a screen switch. */
+    document.querySelectorAll('.shelf-move-menu:not([hidden])')
+      .forEach((m) => {
+        m.hidden = true;
+        m.parentElement?.querySelector('.shelf-move')
+          ?.setAttribute('aria-expanded', 'false');
+      });
     window.SPAnalytics?.track('tab_viewed', { tab: view });
     // Each tab starts at its heading; keeping the old scroll offset
     // slid the new heading under the sticky topbar (clipped title).
@@ -3541,6 +4007,10 @@
     const communityView = document.getElementById('communityView');
     if (communityView) communityView.hidden = true;
     renderSidebarUser();
+    if (view === 'settings') {
+      renderSettingsSession();
+      if (state.settingsKnown) loadClipsStorage();
+    }
     if (view === 'wishlist') renderWishlist();
     if (view === 'profile') renderProfile();
     if (view === 'discover') {
@@ -4011,7 +4481,9 @@
   /* Closing slides out on the same 220ms curve the shell reflows
      on, then hides. Reduced motion hides at once. */
   function hidePanel(overlay, done) {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = window.SPMotion
+      ? window.SPMotion.reduced()
+      : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced || overlay.hidden) { overlay.hidden = true; done(); return; }
     overlay.classList.add('is-closing');
     syncModalOpenClass(true);
@@ -4732,6 +5204,40 @@
         }
       });
     });
+    els.hotkeyChange?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (hotkeyRecording) {
+        cancelHotkeyRecording('Cancelled — ' +
+          hotkeyLabel(state.settings.hotkey) + ' is still your hotkey.');
+      } else startHotkeyRecording();
+    });
+    els.hotkeyReset?.addEventListener('click', async () => {
+      if (hotkeyRecording || hotkeyBusy) return;
+      hotkeyBusy = true;
+      renderSettings();
+      const saved = await saveSettings(
+        { ...state.settings, hotkey: HOTKEY_DEFAULT });
+      hotkeyBusy = false;
+      setHotkeyStatus(saved
+        ? hotkeyLabel(HOTKEY_DEFAULT) + ' is your hotkey now.'
+        : 'That hotkey could not be registered — another app may ' +
+          'already use it. ' + hotkeyLabel(state.settings.hotkey) +
+          ' is still your hotkey.', !saved);
+      renderSettings();
+    });
+    document.addEventListener('keydown', onHotkeyRecordKey, true);
+    document.addEventListener('click', (event) => {
+      if (hotkeyRecording && !event.target.closest('#hotkeyChange')) {
+        cancelHotkeyRecording('Cancelled — ' +
+          hotkeyLabel(state.settings.hotkey) + ' is still your hotkey.');
+      }
+    });
+    window.addEventListener('blur', () => {
+      if (hotkeyRecording) {
+        cancelHotkeyRecording('Cancelled — ' +
+          hotkeyLabel(state.settings.hotkey) + ' is still your hotkey.');
+      }
+    });
     window.SPAccent.list.forEach((accent) => {
       const label = document.createElement('label');
       label.className = 'accent-option';
@@ -4741,13 +5247,29 @@
       input.name = 'accentColor';
       input.value = accent.id;
       input.disabled = true;
-      const swatch = document.createElement('span');
-      swatch.className = 'accent-swatch';
-      swatch.setAttribute('aria-hidden', 'true');
+      input.setAttribute('aria-label', accent.name + ' ' + accent.hex.toUpperCase());
+      const mass = document.createElement('span');
+      mass.className = 'set-accent-mass';
+      mass.setAttribute('aria-hidden', 'true');
+      const top = document.createElement('span');
       const name = document.createElement('span');
-      name.className = 'accent-name';
+      name.className = 'set-accent-name';
       name.textContent = accent.name;
-      label.append(input, swatch, name);
+      const hex = document.createElement('span');
+      hex.className = 'set-accent-hex';
+      hex.textContent = accent.hex.toUpperCase();
+      top.append(name, hex);
+      if (accent.id === window.SPAccent.defaultId) {
+        const tag = document.createElement('span');
+        tag.className = 'set-accent-tag';
+        tag.textContent = 'Default';
+        top.append(tag);
+      }
+      const active = document.createElement('span');
+      active.className = 'set-accent-active';
+      active.textContent = '● Active';
+      mass.append(top, active);
+      label.append(input, mass);
       input.addEventListener('change', () => {
         if (!input.checked) return;
         // Instant feedback; renderSettings re-applies the saved
@@ -4829,6 +5351,49 @@
     els.clipsDirDefault.addEventListener('click', () => {
       saveSettings({ ...state.settings, clips_dir: null });
     });
+    els.clipsDirOpen?.addEventListener('click', async () => {
+      if (!isTauri || !state.settingsKnown) return;
+      try {
+        await invoke('open_clips_dir');
+      } catch (err) {
+        setSettingsStatus('Could not open the clips folder: ' + errorMessage(err), 'error');
+      }
+    });
+    els.clipsStorageRefresh?.addEventListener('click', loadClipsStorage);
+    els.captureGameToggle?.addEventListener('change', () => {
+      // Same start/stop as the sidebar; updateCaptureUI repaints
+      // the switch from real state, including on failure.
+      toggleCapture();
+    });
+    els.reduceMotionToggle?.addEventListener('change', () => {
+      const on = els.reduceMotionToggle.checked;
+      setSettingsStatus('Saving…', 'saving');
+      const persisted = window.SPMotion ? window.SPMotion.set(on) : false;
+      window.SPAnalytics?.track('settings_changed', { setting: 'reduce_motion' });
+      if (persisted) setSettingsStatus('', 'saved');
+      else {
+        setSettingsStatus(
+          'Reduce motion applies now, but could not be saved on this PC.', 'error');
+      }
+    });
+    els.bufferSegmentInputs.forEach((input) => {
+      input.addEventListener('change', () => {
+        if (!input.checked || input.value === 'custom') return;
+        saveSettings({
+          ...state.settings,
+          buffer_minutes: Number(input.value),
+        });
+      });
+    });
+    /* Login/logout/delete announce themselves; Settings rows, the
+       status pill, the sidebar card and the Discord bot mount all
+       react in place, no reload. */
+    document.addEventListener('savepoint:session-changed', () => {
+      renderSettingsSession();
+      renderSidebarUser();
+      window.SPDiscordBot?.mount?.();
+    });
+    window.addEventListener('focus', renderSettingsSession);
     els.retryButton.addEventListener('click', loadAll);
     els.dismissError.addEventListener('click', clearError);
     els.nowPlayingLog.addEventListener('click', () => openLogFromRunning(state.runningGame));
@@ -5034,16 +5599,26 @@
         if (status) status.textContent = 'Paste both the Client ID and the Client Secret.';
         return;
       }
+      setSettingsStatus('Saving…', 'saving');
       window.SPCatalog?.setCreds?.(id, secret);
       if (secretInput) secretInput.value = '';
       paintCreds();
-      showToast('Catalog key saved on this PC.');
+      if (window.SPCatalog?.hasCreds?.()) {
+        setSettingsStatus('', 'saved');
+        showToast('Catalog key saved on this PC.');
+      } else {
+        setSettingsStatus('Catalog key could not be saved on this PC.', 'error');
+      }
     });
     document.getElementById('igdbClear')?.addEventListener('click', () => {
+      setSettingsStatus('Saving…', 'saving');
       window.SPCatalog?.clearCreds?.();
       if (idInput) idInput.value = '';
       if (secretInput) secretInput.value = '';
       paintCreds();
+      if (window.SPCatalog?.hasCreds?.()) {
+        setSettingsStatus('Catalog key could not be removed.', 'error');
+      } else setSettingsStatus('', 'saved');
     });
     paintCreds();
 
@@ -5057,24 +5632,13 @@
       } catch { cacheStatus.textContent = 'Cover cache unavailable in this webview.'; }
     };
     document.getElementById('coverCacheClear')?.addEventListener('click', async () => {
+      setSettingsStatus('Saving…', 'saving');
       await window.SPCoverCache?.clear?.().catch(() => {});
       paintCache();
+      setSettingsStatus('', 'saved');
       showToast('Cover cache cleared.');
     });
     paintCache();
-  }
-
-  /* Auto-update asks first (Rust dialog); these events only feed
-     the opt-in analytics taxonomy — no version string leaves. */
-  function setupUpdateEvents() {
-    const listen = window.__TAURI__?.event?.listen;
-    if (!listen) return;
-    listen('savepoint://update-offered', () =>
-      window.SPAnalytics?.track('update_offered')).catch(() => {});
-    listen('savepoint://update-accepted', () =>
-      window.SPAnalytics?.track('update_accepted')).catch(() => {});
-    listen('savepoint://update-postponed', () =>
-      window.SPAnalytics?.track('update_postponed')).catch(() => {});
   }
 
   function init() {
@@ -5108,7 +5672,7 @@
     step('clip', () => updateClipUI('No clip attached yet.'));
     step('hotkey', setupHotkey);
     step('catalog', setupCatalog);
-    step('update events', setupUpdateEvents);
+    step('about', setupAbout);
     loadAll();
     loadAutostart();
     loadSettings();

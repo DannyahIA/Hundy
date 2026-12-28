@@ -1,29 +1,121 @@
-/* Optional Discord sign-in (PKCE). The diary never depends on this file. */
+/* Optional Discord sign-in (PKCE). The diary never depends on this
+   file. Mounts into the Settings Account group slot: connected row
+   while signed in, the approved signed-out slab otherwise. Login
+   and logout announce savepoint:session-changed so the audience
+   row, Discord bot row, danger zone, status pill and sidebar card
+   react without a reload. */
 (() => {
   const cfg = window.SUPABASE, api = window.__TAURI__;
-  const view = document.getElementById('settingsView');
-  if (!api || !view) return;
-  if (!cfg?.url || !cfg.key) {
-    const card = document.createElement('section');
-    card.className = 'account-card';
-    card.innerHTML = '<div><h3>Account</h3><p>Community is not configured yet (supabase-config.js is empty). Your diary keeps working offline without it.</p></div>';
-    view.append(card);
-    return;
-  }
+  const mount = document.getElementById('accountMount');
+  if (!mount) return;
   const KEY = 'savepoint.session', redirect = 'http://127.0.0.1:43821';
-  const card = document.createElement('section');
-  card.className = 'account-card';
-  card.innerHTML = '<div><h3>Account</h3><p></p></div><button class="btn btn-ghost" type="button"></button>';
-  view.append(card);
-  const text = card.querySelector('p'), button = card.querySelector('button');
+  const configured = Boolean(cfg?.url && cfg.key);
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+  const el = (tag, text, cls) => Object.assign(document.createElement(tag),
+    { textContent: text || '', className: cls || '' });
+  const announce = () =>
+    document.dispatchEvent(new CustomEvent('savepoint:session-changed'));
 
-  function render(note) {
-    const session = load();
-    text.textContent = note || (session ? 'Signed in as ' + (session.name || 'player') + '.' :
-      'Optional. Your diary keeps working offline without it.');
-    button.textContent = session ? 'Sign out' : 'Sign in with Discord';
+  let busy = false;
+  let note = '';
+
+  function avatarNode(session) {
+    const box = el('span', '', 'set-account-avatar');
+    box.setAttribute('aria-hidden', 'true');
+    const name = session?.name || 'Player';
+    const initial = (name.match(/\p{L}/u)?.[0] || 'P').toUpperCase();
+    let url = null;
+    try {
+      const parsed = new URL(session?.avatar || '');
+      if (['cdn.discordapp.com', 'media.discordapp.net'].includes(parsed.hostname) &&
+          parsed.protocol === 'https:') url = parsed.href;
+    } catch { /* monogram fallback */ }
+    if (url) {
+      const img = document.createElement('img');
+      img.src = url; img.alt = ''; img.referrerPolicy = 'no-referrer';
+      img.onerror = () => { img.remove(); box.textContent = initial; };
+      box.append(img);
+    } else box.textContent = initial;
+    return box;
   }
+
+  function render() {
+    const session = load();
+    mount.textContent = '';
+    if (session) {
+      const row = el('div', '', 'set-account-row');
+      const left = el('div');
+      const idRow = el('div', '', 'set-account-id');
+      const copy = el('div');
+      const label = el('p', 'Connected account', 'set-label');
+      const chip = el('span', 'Connected', 'set-connected-chip');
+      label.append(chip);
+      const name = session.name || 'player';
+      const handle = session.username || name;
+      copy.append(label, el('p', name, 'set-account-meta'),
+        el('p', 'Discord · @' + handle, 'set-account-meta'));
+      idRow.append(avatarNode(session), copy);
+      left.append(idRow,
+        el('p', 'Signed in with Discord. Your local Diary syncs to your account and comes back on any PC.', 'set-desc'));
+      if (note) left.append(el('p', note, 'set-account-note'));
+      if (!configured) {
+        left.append(el('p',
+          'Community is not configured in this build (supabase-config.js is empty), so sync is off. Disconnect still erases the local session.',
+          'set-account-note'));
+      }
+      const actions = el('div', '', 'set-account-actions');
+      const disconnect = el('button', 'Disconnect', 'set-word-btn set-disconnect');
+      disconnect.type = 'button';
+      disconnect.disabled = busy;
+      disconnect.onclick = () => act('out');
+      actions.append(disconnect);
+      row.append(left, actions);
+      mount.append(row);
+      return;
+    }
+    /* Signed out: the approved slab. Everything local below keeps
+       working on this PC; the account is for sync, publishing and
+       the circle. Create account is the same Discord flow, named
+       as such -- there is no separate registration. */
+    const slab = el('div', '', 'set-account-slab');
+    slab.append(el('p', 'Account · signed out', 'set-kicker'));
+    const title = el('h4', '', 'set-account-slab-title');
+    title.append(el('span', 'Your endings,', 'is-outlined'),
+      document.createTextNode(' synced'));
+    slab.append(title);
+    slab.append(el('p',
+      'Without an account, everything below keeps working on this PC — accent, popup, capture, clips. The account is for syncing, publishing and your circle: default audience and account deletion live in there.',
+      'set-account-slab-text'));
+    if (!configured) {
+      slab.append(el('p',
+        'Community is not configured yet (supabase-config.js is empty). Your diary keeps working offline without it.',
+        'set-account-note'));
+    } else if (!api) {
+      slab.append(el('p',
+        'Sign-in needs the desktop app. Your diary keeps working offline without it.',
+        'set-account-note'));
+    }
+    if (note) slab.append(el('p', note, 'set-account-note'));
+    const actions = el('div', '', 'set-account-slab-actions');
+    const signIn = el('button', 'Sign in with Discord', 'set-primary-btn');
+    signIn.type = 'button';
+    signIn.disabled = busy || !configured || !api;
+    signIn.onclick = () => act('in');
+    const create = el('button', 'Create account →', 'set-ghost-btn');
+    create.type = 'button';
+    create.disabled = busy || !configured || !api;
+    create.title = 'Same Discord sign-in: the account is created on first login.';
+    create.onclick = () => act('in');
+    actions.append(signIn, create);
+    slab.append(actions);
+    if (configured && api) {
+      slab.append(el('p',
+        'Create account uses the same Discord sign-in: the account is created on first login, with no separate registration.',
+        'set-account-note'));
+    }
+    mount.append(slab);
+  }
+
   const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
   async function signIn() {
@@ -53,20 +145,28 @@
     }));
   }
 
-  button.onclick = async () => {
+  async function act(kind) {
+    if (busy) return;
     const session = load();
     let signinStarted = false;
-    button.disabled = true;
+    busy = true;
+    note = '';
     try {
-      if (session) {
+      if (kind === 'out' && session) {
+        window.SPSettings?.saving();
         localStorage.removeItem(KEY); // local sign-out works offline
         /* savepoint.sync-owner is kept on purpose: sync.js compares
            it against the next sign-in to gate account switches. */
         window.SPAnalytics?.track('account_signed_out');
-        fetch(cfg.url + '/auth/v1/logout?scope=local', {
-          method: 'POST', headers: { apikey: cfg.key, Authorization: 'Bearer ' + session.access },
-        }).catch(() => {});
-      } else {
+        if (configured) {
+          fetch(cfg.url + '/auth/v1/logout?scope=local', {
+            method: 'POST', headers: { apikey: cfg.key, Authorization: 'Bearer ' + session.access },
+          }).catch(() => {});
+        }
+        note = '';
+        announce();
+        window.SPSettings?.saved();
+      } else if (kind === 'in' && !session) {
         /* Consent summary before anything uploads: signing in
            creates a community profile with Discord username/avatar
            and turns on private sync of diary/shelf metadata. */
@@ -79,11 +179,12 @@
           'PC, and sync publishes nothing — entries reach other people only ' +
           'when you share them.\n\n' +
           'Full policy: docs/PRIVACY.md')) {
-          render('Sign-in cancelled. Your diary keeps working offline.');
+          note = 'Sign-in cancelled. Your diary keeps working offline.';
+          window.SPSettings?.saved();
           return;
         }
         if (window.SPTerms && !(await window.SPTerms.ask(true))) {
-          render();
+          window.SPSettings?.saved();
           return;
         }
         /* Started only once the confirm + terms gates passed and the
@@ -91,20 +192,32 @@
            attempt. */
         signinStarted = true;
         window.SPAnalytics?.track('account_signin_started', { provider: 'discord' });
-        render('Finish signing in in your browser…');
+        note = 'Finish signing in in your browser…';
+        window.SPSettings?.saving();
+        render();
         await signIn();
         window.SPAnalytics?.track('account_signin_completed', { provider: 'discord' });
+        note = '';
+        announce();
+        window.SPSettings?.saved();
         /* Sync now rather than on the next focus/interval tick, so
            a different account over existing local data is asked
            before anything merges/uploads (gate lives in sync.js).
            Not awaited: the confirm, if any, follows the render. */
         window.SPSync?.run();
       }
-      render();
     } catch (err) {
       console.warn('[account]', err);
-      if (signinStarted) {
-        const msg = String(err?.message || err);
+      const msg = String(err?.message || err);
+      /* Cancelling at Discord (the loopback's access_denied) is a
+         choice, not a failure: no failed event, no error state --
+         the same note as cancelling the confirm above. The return
+         page sends every other error's code here, sanitized by the
+         loopback to a bounded token, so the note below is where
+         that code lives (the page itself never shows it). */
+      const cancelled = /sign-in cancelled/i.test(msg);
+      const code = msg.match(/sign-in failed \(([a-z0-9_.-]+)\)/i)?.[1];
+      if (signinStarted && !cancelled) {
         window.SPAnalytics?.track('account_signin_failed', {
           provider: 'discord',
           reason_bucket: /refused/i.test(msg) ? 'refused'
@@ -113,12 +226,30 @@
               ? 'network' : 'other',
         });
       }
-      render(/refused/i.test(String(err?.message || err))
-        ? 'Discord sign-in was refused. Check the Supabase Discord provider setup and try again.'
-        : 'Sign-in did not finish. Your diary keeps working offline; try again when ready.');
+      note = cancelled
+        ? 'Sign-in cancelled. Your diary keeps working offline.'
+        : /refused/i.test(msg)
+          ? 'Discord sign-in was refused. Check the Supabase Discord provider setup and try again.'
+          : 'Sign-in did not finish' + (code ? ' (' + code + ')' : '') +
+            '. Your diary keeps working offline; try again when ready.';
+      if (cancelled) window.SPSettings?.saved();
+      else window.SPSettings?.error(note);
     } finally {
-      button.disabled = false;
+      busy = false;
+      render();
     }
-  };
+  }
+
+  document.addEventListener('savepoint:session-changed', render);
+  let lastSignature = null;
+  window.addEventListener('focus', () => {
+    const session = load();
+    const signature = session
+      ? [session.name, session.username, session.avatar].join('|') : '';
+    if (signature !== lastSignature) { lastSignature = signature; render(); }
+  });
   render();
+  const initial = load();
+  lastSignature = initial
+    ? [initial.name, initial.username, initial.avatar].join('|') : '';
 })();

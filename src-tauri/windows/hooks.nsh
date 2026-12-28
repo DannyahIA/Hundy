@@ -1,35 +1,159 @@
 ; Savepoint NSIS installer hooks (wired in tauri.conf.json:
 ; bundle.windows.nsis.installerHooks).
 ;
-; Why this exists: the capture buffer auto-starts with the app, so a
-; bundled ffmpeg.exe is normally running out of $INSTDIR\ffmpeg and
-; holding its DLLs (avcodec-*.dll etc.) open. The auto-updater
-; closes Savepoint itself, but versions before this hook did not
-; stop the ffmpeg child on that path, and Windows does not kill
-; children when a parent exits. The orphaned ffmpeg then made the
-; installer fail with "Error opening file for writing:
-; ...\Savepoint\ffmpeg\avcodec-62.dll" even though the app was
-; visibly closed.
+; Two jobs live here:
 ;
-; The app now stops capture before updating and on every exit
-; (src-tauri/src/lib.rs: stop_capture_for_exit), but the installer
-; is the only piece that can rescue an update *from* an older,
-; already-installed version, an orphan left by a crash, or a
-; one-shot ffmpeg job (clip assembly, share compression) still
-; running when the installer starts. So before copying or removing
-; any file, terminate Savepoint and ffmpeg processes whose image
-; lives under $INSTDIR. Path-scoping matters: an unrelated ffmpeg
-; (another app's render, a user's own job) is never touched.
-; Savepoint goes first so its buffer guard cannot revive ffmpeg in
-; the gap between the two kills.
+; 1. Kill locking processes (the original reason for this file).
+;    The capture buffer auto-starts with the app, so a bundled
+;    ffmpeg.exe is normally running out of $INSTDIR\ffmpeg and
+;    holding its DLLs (avcodec-*.dll etc.) open. The auto-updater
+;    closes Savepoint itself, but versions before this hook did not
+;    stop the ffmpeg child on that path, and Windows does not kill
+;    children when a parent exits. The orphaned ffmpeg then made the
+;    installer fail with "Error opening file for writing:
+;    ...\Savepoint\ffmpeg\avcodec-62.dll" even though the app was
+;    visibly closed.
 ;
-; Known limit: the install path is interpolated into a PowerShell
-; single-quoted string, so a path containing an apostrophe (e.g. a
-; Windows username like O'Brien) makes the PowerShell command fail
-; silently and the hook becomes a no-op, falling back to the
-; app-side stop. The MSI installer has no equivalent hook; manual
-; MSI installs rely on the app-side exit stop plus Windows
-; Installer's own close-the-app prompt.
+;    The app now stops capture before updating and on every exit
+;    (src-tauri/src/lib.rs: stop_capture_for_exit), but the installer
+;    is the only piece that can rescue an update *from* an older,
+;    already-installed version, an orphan left by a crash, or a
+;    one-shot ffmpeg job (clip assembly, share compression) still
+;    running when the installer starts. So before copying or removing
+;    any file, terminate Savepoint and ffmpeg processes whose image
+;    lives under $INSTDIR. Path-scoping matters: an unrelated ffmpeg
+;    (another app's render, a user's own job) is never touched.
+;    Savepoint goes first so its buffer guard cannot revive ffmpeg in
+;    the gap between the two kills.
+;
+;    Known limit: the install path is interpolated into a PowerShell
+;    single-quoted string, so a path containing an apostrophe (e.g. a
+;    Windows username like O'Brien) makes the PowerShell command fail
+;    silently and the hook becomes a no-op, falling back to the
+;    app-side stop. The MSI installer has no equivalent hook; manual
+;    MSI installs rely on the app-side exit stop plus Windows
+;    Installer's own close-the-app prompt.
+;
+; 2. The approved installer prototype (design system, "3 - Installer")
+;    as far as stock Tauri NSIS allows WITHOUT forking Tauri's whole
+;    installer.nsi template. A forked template must be re-synced with
+;    every tauri-bundler release and owns the silent/passive/update
+;    argument handling; breaking the updater for poster type is a bad
+;    trade, and it cannot be compile-tested off Windows. So:
+;    - Welcome/finish posters: sidebar.bmp (bundle.windows.nsis.
+;      sidebarImage) + the MUI page texts defined below. Tauri
+;      includes this hooks file before its page definitions, so
+;      top-level MUI_* defines here are the ones MUI2 sees; each is
+;      guarded with !undef so a future template that defines the
+;      same name first cannot fail the build with "already defined".
+;    - Terms step: bundle.licenseFile (windows/LICENSE.txt, generated
+;      verbatim from docs/TERMS.md + docs/PRIVACY.md by
+;      scripts/generate-installer-license.py). NSIS shows it as the
+;      license page right after Welcome; the only way forward is the
+;      "I Agree" button, before the folder page and before any file
+;      is copied. Silent/passive updater runs skip pages, as before.
+;    - Folder & options: the stock directory page (text below) plus
+;      the finish page's own checkboxes -- "Open Savepoint when done"
+;      (MUI_FINISHPAGE_RUN, text set in NSIS_HOOK_PREFINISHPAGE) and
+;      Tauri's desktop-shortcut checkbox. "Start with Windows" is
+;      deliberately NOT switched on here: the app owns that choice
+;      (tray/Settings, off by default, Run key is the source of
+;      truth), and stock NSIS has no options page to ask on. The
+;      finish text says where to turn it on instead of faking a
+;      switch. A Start Menu shortcut is always created by Tauri.
+;    - Installing: native MUI progress + DetailPrint lines. The
+;      prototype's lighting squares and Anton percentage need a
+;      custom page (forked template); the squares live in the
+;      sidebar/header art instead. Named limit, not faked.
+;    - Uninstall data question: Tauri's uninstall confirm page
+;      already carries an unchecked-by-default "Delete the
+;      application data" checkbox -- unchecked is the prototype's
+;      "Keep my endings" default, checked deletes
+;      $APPDATA\dev.dannyahia.savepoint (diary, shelf, settings,
+;      capture ring, legacy clips). Finished clips live outside app
+;      data (Videos\Savepoint, or the folder chosen in Settings), so
+;      POSTUNINSTALL asks about that folder separately, only when
+;      app data was actually deleted, defaulting to keep. Silent
+;      uninstalls never delete clips; /DELETEAPPDATA covers app
+;      data only. The confirm-page text below spells both choices
+;      out in the prototype's words.
+;
+; Data locations (src-tauri/src/lib.rs): diary/wishlist/settings/ring
+; in %APPDATA%\dev.dannyahia.savepoint; finished clips in
+; %USERPROFILE%\Videos\Savepoint unless Settings clips_dir overrides.
+
+; --- Page texts (prototype wording) ---------------------------------
+; Bone ground, Night ink: a Night ground would leave the finish
+; page's native checkboxes black-on-black (MUI_TEXTCOLOR does not
+; reach them). The poster darkness is in the sidebar bitmap.
+
+!ifdef MUI_BGCOLOR
+  !undef MUI_BGCOLOR
+!endif
+!define MUI_BGCOLOR F4F2EC
+!ifdef MUI_TEXTCOLOR
+  !undef MUI_TEXTCOLOR
+!endif
+!define MUI_TEXTCOLOR 050807
+
+!ifdef MUI_WELCOMEPAGE_TITLE
+  !undef MUI_WELCOMEPAGE_TITLE
+!endif
+!define MUI_WELCOMEPAGE_TITLE "Every ending, kept."
+!define MUI_WELCOMEPAGE_TITLE_3LINES
+!ifdef MUI_WELCOMEPAGE_TEXT
+  !undef MUI_WELCOMEPAGE_TEXT
+!endif
+!define MUI_WELCOMEPAGE_TEXT "Savepoint keeps the moment you finish a game - score, review and the ending clip - in a diary that's yours. This installs it on this PC, for you only.\r\n\r\nAccount: Optional - later, in Settings. No admin needed.\r\n\r\nNext is the Terms of Use and Privacy Policy: installing means you accept them.\r\n\r\nFree - by Daniel Tavares"
+
+!ifdef MUI_LICENSEPAGE_TEXT_TOP
+  !undef MUI_LICENSEPAGE_TEXT_TOP
+!endif
+!define MUI_LICENSEPAGE_TEXT_TOP "Terms of Use and Privacy Policy. Please read both - the Portuguese text is the main one, English mirrors it."
+!ifdef MUI_LICENSEPAGE_TEXT_BOTTOM
+  !undef MUI_LICENSEPAGE_TEXT_BOTTOM
+!endif
+!define MUI_LICENSEPAGE_TEXT_BOTTOM "Click I Agree to accept the Terms of Use and Privacy Policy and continue. If you do not agree, click Cancel - nothing has been installed yet."
+
+!ifdef MUI_DIRECTORYPAGE_TEXT_TOP
+  !undef MUI_DIRECTORYPAGE_TEXT_TOP
+!endif
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Folder & options. Just the app goes here: your diary and clips live separately, under your user folder - reinstalling never touches them. No admin needed, this installs for you only. Shortcuts and opening Savepoint when done are choices on the last page; Start with Windows lives in Settings (capture has to be running before the ending happens)."
+!ifdef MUI_DIRECTORYPAGE_TEXT_DESTINATION
+  !undef MUI_DIRECTORYPAGE_TEXT_DESTINATION
+!endif
+!define MUI_DIRECTORYPAGE_TEXT_DESTINATION "Install folder"
+
+!ifdef MUI_INSTFILESPAGE_FINISHHEADER_TEXT
+  !undef MUI_INSTFILESPAGE_FINISHHEADER_TEXT
+!endif
+!define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "Installed"
+!ifdef MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT
+  !undef MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT
+!endif
+!define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "Every ending, kept. Your diary was not touched by this."
+
+!ifdef MUI_UNCONFIRMPAGE_TEXT_TOP
+  !undef MUI_UNCONFIRMPAGE_TEXT_TOP
+!endif
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "Remove Savepoint? The app goes either way. Your endings are a separate question - diary, scores and clips on this PC. Leave the delete-application-data box unchecked to keep my endings: diary, scores and clips stay, reinstall any time and they're back. Check it to delete everything: app, diary and every clip on this PC (you will be asked about the clips folder). Synced posts stay on your account until you delete them there. Keeping your endings is the default."
+!ifdef MUI_UNCONFIRMPAGE_TEXT_LOCATION
+  !undef MUI_UNCONFIRMPAGE_TEXT_LOCATION
+!endif
+!define MUI_UNCONFIRMPAGE_TEXT_LOCATION "Savepoint is installed in:"
+
+!ifdef MUI_UNFINISHPAGE_TITLE
+  !undef MUI_UNFINISHPAGE_TITLE
+!endif
+!define MUI_UNFINISHPAGE_TITLE "Savepoint removed."
+!ifdef MUI_UNFINISHPAGE_TEXT
+  !undef MUI_UNFINISHPAGE_TEXT
+!endif
+!define MUI_UNFINISHPAGE_TEXT "The app is gone from this PC. Your endings were kept unless you chose to delete them - reinstall any time and they're back.\r\n\r\nEvery ending, kept."
+
+; Clips folder captured in PREUNINSTALL (settings.json is deleted
+; with app data before POSTUNINSTALL could read it).
+Var SavepointClipsDir
 
 !macro SAVEPOINT_KILL_LOCKING_PROCESSES
   DetailPrint "Stopping Savepoint capture processes..."
@@ -41,9 +165,91 @@
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
+  DetailPrint "Installing Savepoint - your diary is not touched by this"
   !insertmacro SAVEPOINT_KILL_LOCKING_PROCESSES
 !macroend
 
+!macro NSIS_HOOK_POSTINSTALL
+  DetailPrint "Installed. Capture arms when Savepoint opens - press Ctrl+Alt+F9 at the ending."
+  DetailPrint "Start with Windows is off until you turn it on in Settings or the tray menu."
+!macroend
+
+; Inserted right before the finish page is created (tauri-bundler
+; >= 2.11; on older bundlers this macro is simply never inserted and
+; the stock finish texts show). Only title/text/run-label are
+; redefined -- the Run and desktop-shortcut checkboxes themselves,
+; and their defaults, stay Tauri's.
+!macro NSIS_HOOK_PREFINISHPAGE
+  !ifdef MUI_FINISHPAGE_TITLE
+    !undef MUI_FINISHPAGE_TITLE
+  !endif
+  !define MUI_FINISHPAGE_TITLE "You're kept."
+  !ifdef MUI_FINISHPAGE_TEXT
+    !undef MUI_FINISHPAGE_TEXT
+  !endif
+  !define MUI_FINISHPAGE_TEXT "Savepoint is on this PC. Finish something - press Ctrl+Alt+F9 at the ending and keep it forever.\r\n\r\nCapture: armed once Savepoint is open. Hotkey: Ctrl+Alt+F9. Account: later, in Settings.\r\n\r\nRecommended: turn on Start with Windows in Settings - capture has to be running before the ending happens."
+  !ifdef MUI_FINISHPAGE_RUN_TEXT
+    !undef MUI_FINISHPAGE_RUN_TEXT
+  !endif
+  !define MUI_FINISHPAGE_RUN_TEXT "Open Savepoint when done - straight into your diary"
+!macroend
+
 !macro NSIS_HOOK_PREUNINSTALL
+  ; Remember where finished clips live before anything is removed:
+  ; the folder chosen in Settings (settings.json clips_dir), else
+  ; the default Videos\Savepoint. Same apostrophe limit as the kill
+  ; hook: on failure this falls back to the default folder.
+  StrCpy $SavepointClipsDir ""
+  Delete "$TEMP\savepoint-clips-dir.txt"
+  nsExec::ExecToLog `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { $s = Get-Content -Raw -LiteralPath '$APPDATA\dev.dannyahia.savepoint\settings.json' | ConvertFrom-Json; if ($s.clips_dir) { [IO.File]::WriteAllText('$TEMP\savepoint-clips-dir.txt', [string]$s.clips_dir) } } catch {}"`
+  Pop $0
+  ${If} ${FileExists} "$TEMP\savepoint-clips-dir.txt"
+    FileOpen $1 "$TEMP\savepoint-clips-dir.txt" r
+    FileRead $1 $SavepointClipsDir
+    FileClose $1
+    Delete "$TEMP\savepoint-clips-dir.txt"
+  ${EndIf}
+  ${If} $SavepointClipsDir == ""
+    StrCpy $SavepointClipsDir "$VIDEOS\Savepoint"
+  ${EndIf}
   !insertmacro SAVEPOINT_KILL_LOCKING_PROCESSES
+!macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ; Drop the "Start with Windows" Run entry if it points into the
+  ; folder just removed, so Windows does not keep launching a ghost.
+  ; Path-scoped like the kill hook; an entry pointing elsewhere (a
+  ; second install) is left alone.
+  nsExec::ExecToLog `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { $v = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Savepoint -ErrorAction Stop).Savepoint; if ($v -like '*$INSTDIR*') { Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Savepoint } } catch {}"`
+  Pop $0
+  ; The clips question. Only reached as a question when the user
+  ; checked "Delete the application data" on the confirm page (app
+  ; data is gone) -- keeping endings, the default, asks nothing and
+  ; deletes nothing. Finished clips sit outside app data, so they
+  ; get their own explicit Yes, defaulting to No. Silent uninstalls
+  ; never delete clips. Guards refuse broad folders outright: a
+  ; custom clips_dir of e.g. the whole Videos folder is never
+  ; recursively deleted from here.
+  ${IfNot} ${FileExists} "$APPDATA\dev.dannyahia.savepoint\*.*"
+    ${If} ${FileExists} "$SavepointClipsDir\*.*"
+    ${AndIf} $SavepointClipsDir != $PROFILE
+    ${AndIf} $SavepointClipsDir != $VIDEOS
+    ${AndIf} $SavepointClipsDir != $DOCUMENTS
+    ${AndIf} $SavepointClipsDir != $INSTDIR
+      StrLen $2 $SavepointClipsDir
+      ${If} $2 > 3
+        ${If} ${Silent}
+          DetailPrint "Clips kept at $SavepointClipsDir (silent uninstall never deletes clips)."
+        ${Else}
+          MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONEXCLAMATION "Delete everything?$\n$\nApp, diary and every clip on this PC. Synced posts stay on your account until you delete them there.$\n$\nYour clips folder is outside the app data:$\n$SavepointClipsDir$\n$\nYes deletes that folder too. No keeps my endings - clips stay, reinstall any time and they're back.$\n$\nKeeping your endings is the default." IDYES savepoint_delete_clips
+          DetailPrint "Clips kept at $SavepointClipsDir."
+          Goto savepoint_clips_done
+          savepoint_delete_clips:
+            DetailPrint "Deleting clips folder $SavepointClipsDir..."
+            RMDir /r "$SavepointClipsDir"
+          savepoint_clips_done:
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
 !macroend

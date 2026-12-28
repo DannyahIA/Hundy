@@ -8,8 +8,8 @@
    see the header there for origin and for what stayed Steam/G Hub
    (cyan = selection/live/score/burn edge). This card is the raised
    popover layer: --popover fill, hairline, 16px radius, elevation.
-   The burn-* preview mirrors the burned score card and keeps its own
-   colours/geometry on purpose; do not retokenize it. */
+   The burn seal preview mirrors the burned seal (prototype
+   geometry in cqw, token colours). */
 
 
 * { box-sizing: border-box; }
@@ -644,7 +644,7 @@ body {
 
 .toast-check-card { margin-left: auto; color: var(--accent); }
 
-/* ---------- Preview player + burn banner mirror ---------- */
+/* ---------- Preview player + burn seal mirror ---------- */
 
 .toast-preview-wrap {
   position: relative;
@@ -662,138 +662,90 @@ body {
   background: #000;
 }
 
-/* Acrylic faceted arc: taller at the edges, diagonal down, flat
-   middle, diagonal up — same polygon as the burned card. */
-.burn-band {
+/* Score seal, identical to the approved prototype (docs/
+   DESIGN-SYSTEM.md "Card burn") and to the burned clip: score
+   mass (accent for an 11, bone otherwise) with the diagonal
+   notch, solid Night slab with bone hairline, mono kicker,
+   Anton uppercase title, mono meta, contained barcode.
+   Bottom-left. Prototype CSS px are scaled by container width
+   (specimen frame read at 960px, so 1 prototype px = 0.104cqw;
+   the burn composes the same geometry at 2x on a 1920 reference).
+   The solid slab is the legibility plan on light/dark frames.
+   Opacity/transform are set per frame from playback time in
+   toast.js (stamp-in 0.4..0.64s at scale 1.5 -> 1, exit fade +
+   drop over the window's last 0.8s). */
+.burn-seal {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 31.5%;
-  clip-path: polygon(0 17.6%, 28.1% 50%, 71.9% 50%, 100% 17.6%, 100% 100%, 0 100%);
-  background: linear-gradient(180deg, rgba(10, 19, 15, 0.62), rgba(0, 15, 8, 0.82));
-  backdrop-filter: blur(14px) saturate(0.6) brightness(0.72);
-  -webkit-backdrop-filter: blur(14px) saturate(0.6) brightness(0.72);
-  transform: translateY(9%);
-  opacity: 0;
+  left: 1.667cqw;
+  bottom: 1.667cqw;
+  z-index: 4;
+  display: flex;
+  align-items: stretch;
+  max-width: calc(100% - 3.333cqw);
   pointer-events: none;
+  will-change: transform, opacity;
 }
 
-.burn-band.is-in {
-  transform: translateY(0);
-  opacity: 1;
-  transition: transform 450ms var(--ease), opacity 450ms var(--ease);
+.seal-score {
+  background: var(--bone);
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-size: 5cqw;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  padding: 1.667cqw;
+  min-width: 9.167cqw;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 1.458cqw 100%, 0 calc(100% - 1.458cqw));
 }
 
-.burn-band.is-out {
-  transform: translateY(9%);
-  opacity: 0;
-  transition: transform 450ms var(--ease), opacity 450ms var(--ease);
-}
+.seal-score.eleven { background: var(--accent); }
 
-.burn-edge {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.burn-box {
-  position: absolute;
-  left: 2.9%;
-  bottom: 7%;
-  height: 76%;
-  aspect-ratio: 2 / 3;
-  filter: drop-shadow(6px 8px 10px rgba(0, 0, 0, 0.55));
-}
-
-/* Flat 2D cover: straight art, no box, spine or sway. */
-.burn-cover {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.burn-copy {
-  position: absolute;
-  left: 13.6%;
-  right: 21%;
-  bottom: 6%;
+.seal-card {
+  background: var(--night);
+  color: var(--bone);
+  outline: 1px solid rgb(244 242 236 / .28);
+  outline-offset: -1px;
+  padding: 1.667cqw 2.5cqw;
   display: flex;
   flex-direction: column;
-  gap: 0.15cqw;
+  justify-content: center;
+  gap: 0.417cqw;
   min-width: 0;
 }
 
-.burn-title {
-  font-size: 1.65cqw;
-  font-weight: 700;
-  line-height: 1.15;
-  color: #9fd8f7;
+.seal-card .s-kicker {
+  font-family: var(--font-mono);
+  font-size: 1.042cqw;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--accent-bright);
+  white-space: nowrap;
+}
+
+.seal-card .s-title {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-size: 2.5cqw;
+  line-height: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 
-.burn-review {
-  font-size: 1.67cqw;
-  font-weight: 700;
-  line-height: 1.18;
-  color: #fff;
-  white-space: pre-line;
-  min-height: 3.54em;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+.seal-card .s-meta {
+  font-family: var(--font-mono);
+  font-size: 1.25cqw;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  white-space: nowrap;
 }
 
-.burn-cursor {
-  display: inline-block;
-  width: 0.22cqw;
-  height: 0.95em;
-  margin-left: 2px;
-  vertical-align: -0.12em;
-  background: var(--accent);
-  animation: burn-cursor-blink 0.8s steps(1) infinite;
-}
-
-@keyframes burn-cursor-blink { 50% { opacity: 0; } }
-
-.burn-author {
-  font-size: 1.35cqw;
-  font-weight: 700;
-  color: var(--accent);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
-}
-
-.burn-eyebrow {
-  position: absolute;
-  right: 3.3%;
-  top: 30%;
-  font-size: 1.15cqw;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  color: var(--accent);
-}
-
-.burn-score {
-  position: absolute;
-  right: 3.3%;
-  bottom: 16%;
-  display: flex;
-  align-items: baseline;
-  gap: 0.5cqw;
-  font-size: 5cqw;
-  font-weight: 800;
-  color: #ffd166;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
-}
-
-.burn-score-scale {
-  font-size: 1.75cqw;
-  font-weight: 700;
-  color: var(--muted);
+.seal-card .s-barcode {
+  width: 13.333cqw;
+  height: 1.458cqw;
+  margin-top: 0.417cqw;
 }
 
 /* Player controls: play/pause, scrub timeline with trim region +

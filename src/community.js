@@ -277,6 +277,7 @@
     const region = document.getElementById('toastRegion');
     if (!region) return;
     const toast = el('div', '', 'toast toast-undo');
+    toast.append(el('span', 'Removed', 'toast-kicker'));
     toast.append(el('span',
       'Removed “' + (entry.game_name || 'that ending') + '” from the community. ' +
       'Your local diary entry stays. Restorable for 7 days in Profile.'));
@@ -288,7 +289,11 @@
     }, 'post-action toast-undo-btn');
     toast.append(undo);
     region.append(toast);
-    setTimeout(() => toast.remove(), 12000);
+    /* Exit is the inverse of the entrance, never a vanish. */
+    setTimeout(() => {
+      toast.classList.add('is-leaving');
+      setTimeout(() => toast.remove(), 160);
+    }, 12000);
   }
 
   /* Community clip rule (Dan, 2026-12-26): the FIRST 30 s, 720p,
@@ -1067,7 +1072,8 @@
           /* Muted hover preview; click is the sound-on play. While
              previewing, a click unmutes instead of pausing. */
           const finePointer = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
-          const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+          const reduced = window.SPMotion ? window.SPMotion.reduced()
+            : window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
           let previewing = false, userStarted = false;
           if (finePointer && !reduced) {
             box.addEventListener('mouseenter', () => {

@@ -1,11 +1,16 @@
-/* Privacy controls (LGPD): what is local vs what uploads, export,
-   delete account/server data, sign out. See docs/PRIVACY.md and
-   docs/DATA-INVENTORY.md. Local diary is never touched by server
-   deletion — that separation is the product. */
+/* Privacy controls (LGPD): export, delete account/server data.
+   Mounts into the Settings Privacy & data slots: Export in its
+   row, the orange danger zone (type DELETE to confirm) only while
+   signed in, and the signed-out note otherwise. The local-vs-
+   server summary lives in index.html above these rows. Local
+   diary is never touched by server deletion — that separation is
+   the product. See docs/PRIVACY.md and docs/DATA-INVENTORY.md. */
 (() => {
   const api = window.__TAURI__, cfg = window.SUPABASE || {};
-  const view = document.getElementById('settingsView');
-  if (!api || !view) return;
+  const exportMount = document.getElementById('privacyExportMount');
+  const dangerMount = document.getElementById('privacyDangerMount');
+  const signedOutNote = document.getElementById('privacySignedOutNote');
+  if (!exportMount || !dangerMount) return;
   const el = (tag, text, cls) => Object.assign(document.createElement(tag),
     { textContent: text || '', className: cls || '' });
   const load = () => {
@@ -35,39 +40,15 @@
   }
   const rows = (v) => (Array.isArray(v) ? v : []);
 
-  const card = el('section', '', 'account-card privacy-card');
-  card.append(el('h3', 'Privacy — local vs server'));
-  const summary = el('p',
-    'Local on this PC: clips, screenshots, settings and the replay buffer. ' +
-    'While signed in, private sync uploads your diary and shelf metadata ' +
-    '(ratings and reviews included) to your account only — it publishes ' +
-    'nothing. Uploaded when you share (or auto-share under your chosen ' +
-    'default audience): the shared entry, a 30s prepared clip and/or screenshot, ' +
-    'your Discord username/avatar, friends, kudos and Top 10. Usage statistics (random ID) are ' +
-    'off unless you turn them on. Full policy: docs/PRIVACY.md in the repository.');
-  card.append(summary);
-  const status = el('p', '', 'settings-card-text');
-  const row = el('div', '', 'privacy-actions');
-
-  const button = (text, run) => {
-    const b = el('button', text, 'btn btn-ghost');
-    b.type = 'button';
-    b.onclick = async () => {
-      if (b.disabled) return;
-      b.disabled = true;
-      try { status.textContent = await run(b) || ''; }
-      catch (e) {
-        console.warn('[privacy]', e);
-        status.textContent = 'That did not finish: ' + (e.message || e) +
-          '. Nothing local was changed.';
-      } finally { b.disabled = false; }
-    };
-    return b;
-  };
+  const status = el('p', '', 'set-readout set-privacy-status');
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
 
   /* Export: local diary/shelf/settings + everything of yours on the
-     server, one JSON download. Portability without a support ticket. */
-  row.append(button('Export my data', async () => {
+     server, one JSON download. Portability without a support ticket.
+     Works signed out too (local only), because it is this PC's data. */
+  async function exportData() {
+    if (!api) throw new Error('Export needs the desktop app.');
     const [entries, wishlist, settings] = await Promise.all([
       api.core.invoke('list_entries').catch(() => []),
       api.core.invoke('list_wishlist').catch(() => []),
@@ -118,22 +99,16 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     return 'Exported savepoint-my-data.json (local diary' +
       (data.server ? ' + server data' : '; not signed in, so local only') + ').';
-  }));
+  }
 
   /* Delete account + server data. Storage objects first through the
      Storage API (SQL cannot remove files), then the
      delete_my_account RPC (007) cascades profile/entries/friends/
      kudos/favorites and the auth user. Local diary stays. */
-  let armed = false;
-  row.append(button('Delete account and server data', async (b) => {
+  async function deleteAccount() {
     const s = load(), me = s && claims(s)?.sub;
-    if (!me || !cfg.url) return 'You are not signed in; there is no server account to delete. Your local diary is untouched.';
-    if (!armed) {
-      armed = true;
-      b.textContent = 'Click again to permanently delete';
-      return 'This permanently deletes your community account, shared entries, ' +
-        'uploaded clips/screenshots, friends, kudos and favorites. Your local ' +
-        'diary and clips on this PC stay. Click again to confirm.';
+    if (!me || !cfg.url) {
+      return 'You are not signed in; there is no server account to delete. Your local diary is untouched.';
     }
     /* Files first, paginated, and a cleanup failure ABORTS the
        account delete: deleting the account anyway would orphan
@@ -154,8 +129,6 @@
     try {
       await call('/rest/v1/rpc/delete_my_account', { method: 'POST', body: {} });
     } catch (e) {
-      armed = false;
-      b.textContent = 'Delete account and server data';
       if (e.code === 'PGRST202' || /function|not found/i.test(e.message)) {
         return 'Uploaded files were removed, but account deletion needs ' +
           'supabase/007_identity_privacy.sql run in the Supabase SQL editor first. ' +
@@ -164,22 +137,124 @@
       throw e;
     }
     localStorage.removeItem('savepoint.session');
-    armed = false;
-    b.textContent = 'Delete account and server data';
+    document.dispatchEvent(new CustomEvent('savepoint:session-changed'));
     return 'Account and server data deleted. Your local diary and clips are still on this PC.';
-  }));
+  }
 
-  row.append(button('Sign out (erase local session)', async () => {
-    const s = load();
-    localStorage.removeItem('savepoint.session');
-    if (s && cfg.url) {
-      fetch(cfg.url + '/auth/v1/logout?scope=local', {
-        method: 'POST', headers: { apikey: cfg.key, Authorization: 'Bearer ' + s.access },
-      }).catch(() => {});
-    }
-    return 'Signed out. The session tokens were erased from this PC.';
-  }));
+  let lastSignedIn = null;
+  function render(force) {
+    const signedIn = Boolean(load());
+    /* Focus re-renders only on a real login/logout flip, so a
+       typed DELETE confirmation survives an alt-tab. */
+    if (!force && signedIn === lastSignedIn) return;
+    lastSignedIn = signedIn;
+    exportMount.textContent = '';
+    dangerMount.textContent = '';
+    if (signedOutNote) signedOutNote.hidden = signedIn;
 
-  card.append(row, status);
-  view.append(card);
+    const exportBtn = el('button', 'Export data', 'set-outline-btn');
+    exportBtn.type = 'button';
+    exportBtn.onclick = async () => {
+      if (exportBtn.disabled) return;
+      exportBtn.disabled = true;
+      status.textContent = 'Exporting…';
+      try { status.textContent = await exportData(); }
+      catch (e) {
+        console.warn('[privacy]', e);
+        status.textContent = 'That did not finish: ' + (e.message || e) +
+          '. Nothing local was changed.';
+      } finally { exportBtn.disabled = false; }
+    };
+    exportMount.append(exportBtn, status);
+
+    if (!signedIn) return;
+
+    const zone = el('div', '', 'set-danger');
+    zone.append(el('h4', 'Danger zone · delete account', 'set-danger-title'));
+    zone.append(el('p',
+      'Permanently deletes your community account, shared entries, uploaded clips and screenshots, friends, kudos and favorites. Your Diary and clips on this PC stay. There is no undo.',
+      'set-danger-text'));
+    const openBtn = el('button', 'Delete account', 'set-danger-btn');
+    openBtn.type = 'button';
+    const confirm = el('div', '', 'set-danger-confirm');
+    confirm.hidden = true;
+    const label = el('label', 'Type DELETE to confirm');
+    label.htmlFor = 'deleteConfirmInput';
+    const input = document.createElement('input');
+    input.id = 'deleteConfirmInput';
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.setAttribute('aria-label', 'Type DELETE to confirm account deletion');
+    const actions = el('div', '', 'set-danger-actions');
+    const foreverBtn = el('button', 'Delete forever', 'set-danger-btn');
+    foreverBtn.type = 'button';
+    foreverBtn.disabled = true;
+    const cancelBtn = el('button', 'Cancel', 'set-word-btn');
+    cancelBtn.type = 'button';
+    actions.append(foreverBtn, cancelBtn);
+    confirm.append(label, input, actions);
+    zone.append(openBtn, confirm);
+    dangerMount.append(zone);
+
+    openBtn.onclick = () => {
+      confirm.hidden = false;
+      openBtn.hidden = true;
+      input.value = '';
+      foreverBtn.disabled = true;
+      input.focus();
+    };
+    cancelBtn.onclick = () => {
+      confirm.hidden = true;
+      openBtn.hidden = false;
+      input.value = '';
+      foreverBtn.disabled = true;
+      openBtn.focus();
+    };
+    input.addEventListener('input', () => {
+      foreverBtn.disabled = input.value !== 'DELETE';
+    });
+    foreverBtn.onclick = async () => {
+      if (input.value !== 'DELETE' || foreverBtn.disabled) return;
+      foreverBtn.disabled = true;
+      cancelBtn.disabled = true;
+      input.disabled = true;
+      window.SPSettings?.saving();
+      status.textContent = 'Deleting account…';
+      try {
+        const message = await deleteAccount();
+        status.textContent = message;
+        /* deleteAccount announced the session change, which
+           re-rendered this zone away when it succeeded; the status
+           line lives in the export row and survives. When the
+           account still exists (migration missing), reset the
+           confirmation so the user can retry deliberately. */
+        if (load()) {
+          confirm.hidden = true;
+          openBtn.hidden = false;
+          input.value = '';
+          window.SPSettings?.error(message);
+        } else {
+          window.SPSettings?.saved();
+        }
+      } catch (e) {
+        console.warn('[privacy]', e);
+        const message = 'That did not finish: ' + (e.message || e) +
+          '. Nothing local was changed.';
+        status.textContent = message;
+        window.SPSettings?.error(message);
+        confirm.hidden = true;
+        openBtn.hidden = false;
+        input.value = '';
+      } finally {
+        cancelBtn.disabled = false;
+        input.disabled = false;
+        foreverBtn.disabled = input.value !== 'DELETE';
+      }
+    };
+  }
+
+  document.addEventListener('savepoint:session-changed', () => render(true));
+  window.addEventListener('focus', () => render(false));
+  render(true);
 })();

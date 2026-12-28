@@ -5,12 +5,12 @@ use capture::Capture;
 use running::RunningGame;
 use savepoint_core::{
     attached_clip_file_name, attached_image_file_name, clean_igdb_id, build_track_select_args, build_trim_args, build_watermark_args,
-    card_edge_mask_pgm, card_mask_pgm, clip_path_within_roots, default_steam_roots,
+    clip_path_within_roots, default_steam_roots,
     modal_position_xy, parse_clip_audio_tracks, parse_store_item_covers, parse_store_popular,
     parse_store_search, prepend_cover_candidates, resolve_clips_dir, scan_steam_libraries,
     store_items_url, store_popular_url, store_search_url,
-    validate_finished_on, validate_rating, validate_rating_value, wrap_card_review,
-    AudioTrackKind, AudioTrackSelection, DiaryEntry, DiaryStore, EntryStatus, GameAudioMode,
+    canonical_hotkey, seal_display_title, seal_meta, seal_score_text, validate_finished_on, validate_rating, validate_rating_value,
+    AccentColor, AudioTrackKind, AudioTrackSelection, DiaryEntry, DiaryStore, EntryStatus, GameAudioMode,
     InstalledGame, ModalPosition, Settings, SettingsStore, StoreGame, TrimRange, WatermarkCard,
     ShelfStatus, WishlistAdd, WishlistEntry, WishlistStore, ATTACHABLE_CLIP_EXTENSIONS, ATTACHABLE_IMAGE_EXTENSIONS, ATTACH_CLIP_MAX_BYTES, ATTACH_IMAGE_MAX_BYTES, DEFAULT_BUFFER_MINUTES,
     STORE_POPULAR_LIMIT, STORE_SEARCH_LIMIT,
@@ -45,9 +45,112 @@ const TOAST_EXPANDED_WIDTH: f64 = 640.0;
 const TOAST_EXPANDED_HEIGHT: f64 = 640.0;
 
 /// The one hotkey that matters: "I just finished this game."
-/// Ctrl+Alt+F9 for Savepoint. Configurable hotkeys are post-MVP.
-fn savepoint_shortcut() -> Shortcut {
-    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::F9)
+/// Ctrl+Alt+F9 by default, configurable in Settings; the canonical
+/// string lives in core settings (`canonical_hotkey` validates it).
+fn parse_shortcut(canonical: &str) -> Option<Shortcut> {
+    let canonical = canonical_hotkey(canonical)?;
+    let mut modifiers = Modifiers::empty();
+    let mut code = None;
+    for part in canonical.split('+') {
+        match part {
+            "ctrl" => modifiers |= Modifiers::CONTROL,
+            "alt" => modifiers |= Modifiers::ALT,
+            "shift" => modifiers |= Modifiers::SHIFT,
+            "meta" => modifiers |= Modifiers::META,
+            key => code = hotkey_code(key),
+        }
+    }
+    Some(Shortcut::new(
+        if modifiers.is_empty() { None } else { Some(modifiers) },
+        code?,
+    ))
+}
+
+fn hotkey_code(key: &str) -> Option<Code> {
+    Some(match key {
+        "a" => Code::KeyA, "b" => Code::KeyB, "c" => Code::KeyC,
+        "d" => Code::KeyD, "e" => Code::KeyE, "f" => Code::KeyF,
+        "g" => Code::KeyG, "h" => Code::KeyH, "i" => Code::KeyI,
+        "j" => Code::KeyJ, "k" => Code::KeyK, "l" => Code::KeyL,
+        "m" => Code::KeyM, "n" => Code::KeyN, "o" => Code::KeyO,
+        "p" => Code::KeyP, "q" => Code::KeyQ, "r" => Code::KeyR,
+        "s" => Code::KeyS, "t" => Code::KeyT, "u" => Code::KeyU,
+        "v" => Code::KeyV, "w" => Code::KeyW, "x" => Code::KeyX,
+        "y" => Code::KeyY, "z" => Code::KeyZ,
+        "0" => Code::Digit0, "1" => Code::Digit1, "2" => Code::Digit2,
+        "3" => Code::Digit3, "4" => Code::Digit4, "5" => Code::Digit5,
+        "6" => Code::Digit6, "7" => Code::Digit7, "8" => Code::Digit8,
+        "9" => Code::Digit9,
+        "f1" => Code::F1, "f2" => Code::F2, "f3" => Code::F3,
+        "f4" => Code::F4, "f5" => Code::F5, "f6" => Code::F6,
+        "f7" => Code::F7, "f8" => Code::F8, "f9" => Code::F9,
+        "f10" => Code::F10, "f11" => Code::F11, "f12" => Code::F12,
+        "f13" => Code::F13, "f14" => Code::F14, "f15" => Code::F15,
+        "f16" => Code::F16, "f17" => Code::F17, "f18" => Code::F18,
+        "f19" => Code::F19, "f20" => Code::F20, "f21" => Code::F21,
+        "f22" => Code::F22, "f23" => Code::F23, "f24" => Code::F24,
+        "space" => Code::Space,
+        "enter" => Code::Enter,
+        "tab" => Code::Tab,
+        "backspace" => Code::Backspace,
+        "delete" => Code::Delete,
+        "insert" => Code::Insert,
+        "home" => Code::Home,
+        "end" => Code::End,
+        "pageup" => Code::PageUp,
+        "pagedown" => Code::PageDown,
+        "arrowup" => Code::ArrowUp,
+        "arrowdown" => Code::ArrowDown,
+        "arrowleft" => Code::ArrowLeft,
+        "arrowright" => Code::ArrowRight,
+        "minus" => Code::Minus,
+        "equal" => Code::Equal,
+        "bracketleft" => Code::BracketLeft,
+        "bracketright" => Code::BracketRight,
+        "semicolon" => Code::Semicolon,
+        "quote" => Code::Quote,
+        "comma" => Code::Comma,
+        "period" => Code::Period,
+        "slash" => Code::Slash,
+        "backslash" => Code::Backslash,
+        "backquote" => Code::Backquote,
+        _ => return None,
+    })
+}
+
+/// Display label for a canonical hotkey ("ctrl+alt+f9" -> "Ctrl+Alt+F9").
+fn hotkey_label(canonical: &str) -> String {
+    canonical
+        .split('+')
+        .map(|part| match part {
+            "ctrl" => "Ctrl".to_owned(),
+            "alt" => "Alt".to_owned(),
+            "shift" => "Shift".to_owned(),
+            "meta" => "Win".to_owned(),
+            "pageup" => "PageUp".to_owned(),
+            "pagedown" => "PageDown".to_owned(),
+            "arrowup" => "Up".to_owned(),
+            "arrowdown" => "Down".to_owned(),
+            "arrowleft" => "Left".to_owned(),
+            "arrowright" => "Right".to_owned(),
+            other => {
+                let mut chars = other.chars();
+                match chars.next() {
+                    Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(),
+                    None => String::new(),
+                }
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+fn current_hotkey(state: &AppState) -> String {
+    state
+        .current_hotkey
+        .lock()
+        .map(|hotkey| hotkey.clone())
+        .unwrap_or_else(|_| "ctrl+alt+f9".to_owned())
 }
 
 struct AppState {
@@ -87,6 +190,15 @@ struct AppState {
     /// True while the quick-log modal is up, so a background-save
     /// completion notification never stomps a live modal.
     toast_open: Arc<AtomicBool>,
+    /// Canonical quick-log hotkey currently registered (or meant to
+    /// be, if registration failed at startup). Settings swaps it
+    /// transactionally in `set_settings`.
+    current_hotkey: Arc<Mutex<String>>,
+    /// Auto-update slot: the update the checker found, and its
+    /// downloaded installer bytes once the user asked for them.
+    /// Checking is automatic; downloading and installing only ever
+    /// happen from an explicit user action (src/update.js).
+    update: Arc<Mutex<UpdateSlot>>,
 }
 
 /// How long a fetched popular list is served without touching the
@@ -767,10 +879,304 @@ async fn prepare_share_clip(app: tauri::AppHandle, path: String) -> Result<Strin
     .map_err(|e| e.to_string())?
 }
 
+/// Which face the Discord sign-in return page wears. Decided by the
+/// loopback callback alone: a `code` means success, `error=
+/// access_denied` means the person cancelled at Discord, any other
+/// `error`/`error_code` means the handshake failed.
+#[derive(Clone, Copy, PartialEq)]
+enum LoginReturn {
+    Success,
+    Cancelled,
+    Failed,
+}
+
+/// Standard base64, for embedding the bundled fonts in the return
+/// page. Hand-rolled so this one page does not pull a crate in.
+fn base64_encode(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = u32::from(b[0]) << 16 | u32::from(b[1]) << 8 | u32::from(b[2]);
+        out.push(ALPHABET[(n >> 18) as usize & 63] as char);
+        out.push(ALPHABET[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { ALPHABET[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { ALPHABET[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
+/// The standalone page the browser lands on after Discord OAuth,
+/// identical to the approved design-system prototype (brand, ghost
+/// SP, Anton state, one instruction, honest close note). It is a
+/// single self-contained document: the app's bundled Anton/Inter
+/// latin woff2 ride along as data URIs, because the listener closes
+/// the moment the callback is answered -- separate font requests
+/// would race the return to the app -- and the page must never
+/// depend on the network. The page wears the accent chosen in
+/// Settings (Dan, 2026-12-28): the loopback reads it from the
+/// settings store in-process and hands the page only the enum,
+/// validated against the seven official colours by construction
+/// -- no user string ever reaches the document.
+///
+/// Nothing from the callback is interpolated into the page: no code,
+/// no token, no `error_description`. The connected-account row from
+/// the prototype is omitted on purpose -- at callback time this
+/// process holds only the one-time code, and identity exists only
+/// after `account.js` exchanges it (PKCE verifier never leaves the
+/// app). Inventing a handle here would be a lie; Settings ->
+/// Account shows the real connected row once the exchange lands.
+fn login_return_page(state: LoginReturn, accent: AccentColor) -> String {
+    let (title, main) = match state {
+        LoginReturn::Success => (
+            "You&rsquo;re in &middot; Savepoint",
+            r##"<div class="lp-main">
+            <span class="lp-kicker">Signed in &middot; Discord</span>
+            <h1 class="lp-title"><span class="o">You're</span> <span class="a">in.</span></h1>
+            <p class="lp-body"><strong>Return to Savepoint</strong> &mdash; your endings are syncing to this account now. Nothing else to do here.</p>
+            <div class="lp-actions"><button class="scr-cta" type="button" data-close>Close this tab</button><span class="mono faint">Savepoint already has you</span></div>
+            <div class="lp-count" aria-hidden="true">
+              <div class="bar"><i id="lpCountBar"></i></div>
+              <div class="cap"><span id="lpCountCap">Trying to close this tab</span><span id="lpCountNum">5</span></div>
+            </div>
+            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. Savepoint already has you.">If your browser keeps this tab open, close it by hand &mdash; browsers only auto-close tabs the sign-in flow opened.</p>
+          </div>"##,
+        ),
+        LoginReturn::Cancelled => (
+            "Sign-in cancelled &middot; Savepoint",
+            r##"<div class="lp-main">
+            <span class="lp-kicker">Sign-in cancelled</span>
+            <h1 class="lp-title"><span class="o">No hard</span> feelings.</h1>
+            <p class="lp-body">You closed the Discord window before finishing. <strong>Nothing changed on this PC</strong> &mdash; your diary, clips and settings are exactly where you left them.</p>
+            <div class="lp-actions"><button class="scr-cta" type="button" data-close>Close this tab</button><span class="mono faint">Try again from Savepoint, any time</span></div>
+            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. Signing in is only for sync, publishing and your circle. Savepoint works fully without an account.">Signing in is only for sync, publishing and your circle. Savepoint works fully without an account.</p>
+          </div>"##,
+        ),
+        LoginReturn::Failed => (
+            "Sign-in failed &middot; Savepoint",
+            r##"<div class="lp-main">
+            <span class="lp-kicker bad">Sign-in failed</span>
+            <h1 class="lp-title"><span class="o">That didn't</span> land.</h1>
+            <p class="lp-body">Discord answered, but Savepoint couldn't finish the handshake &mdash; usually an expired link or a clock out of sync. <strong>Your endings on this PC are safe.</strong></p>
+            <div class="lp-actions"><button class="scr-cta" type="button" data-close>Close this tab</button><span class="mono faint">Then sign in again from Settings</span></div>
+            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. If it keeps failing, check this PC's date and time, then retry. Still stuck? The error code is in Savepoint, under Settings &rarr; Account.">If it keeps failing, check this PC's date and time, then retry. Still stuck? The error code is in Savepoint, under Settings &rarr; Account.</p>
+          </div>"##,
+        ),
+    };
+    let head = LOGIN_RETURN_HEAD
+        .replace("__TITLE__", title)
+        .replace("__ACCENT_BRIGHT__", &accent.bright_hex())
+        .replace("__ACCENT_NOHASH__", &accent.hex()[1..])
+        .replace("__ACCENT__", accent.hex())
+        .replace(
+            "__ANTON_FONT__",
+            &base64_encode(include_bytes!("../../src/fonts/anton-latin.woff2")),
+        )
+        .replace(
+            "__INTER_FONT__",
+            &base64_encode(include_bytes!("../../src/fonts/inter-latin.woff2")),
+        );
+    let mut page = String::with_capacity(head.len() + main.len() + LOGIN_RETURN_TAIL.len());
+    page.push_str(&head);
+    page.push_str(main);
+    page.push_str(LOGIN_RETURN_TAIL);
+    page
+}
+
+/// Head + brand of the return page, up to the state block. Token
+/// values are the prototype's own (its space scale included); the
+/// accent tokens are filled from the Settings accent.
+const LOGIN_RETURN_HEAD: &str = r##"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23__ACCENT_NOHASH__'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%230A0510' transform='rotate(45 16 16)'/%3E%3C/svg%3E">
+<title>__TITLE__</title>
+<style>
+@font-face{font-family:"Anton";src:url(data:font/woff2;base64,__ANTON_FONT__) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Inter";src:url(data:font/woff2;base64,__INTER_FONT__) format("woff2");font-weight:100 900;font-display:swap}
+:root{
+  --night:#050807; --surface-1:#0C100E; --surface-2:#141A16; --surface-3:#1B221D;
+  --bone:#F4F2EC; --muted:#A8B0A9; --faint:#7E877F;
+  --accent:__ACCENT__; --accent-bright:__ACCENT_BRIGHT__; --accent-ink:#0A0510;
+  --destructive:#FF9F43; --radius-control:2px;
+  --space-half:4px; --space-1:8px; --space-2:16px; --space-3:24px; --space-4:32px;
+  --space-5:40px; --space-6:48px; --space-8:64px;
+  --text-meta:12px; --leading-meta:16px;
+  --text-sm:14px; --leading-sm:24px;
+  --text-body:16px; --leading-body:24px;
+  --text-lead:20px; --leading-lead:32px;
+  --text-title-sm:24px;
+  --text-poster-sm:64px; --text-poster-xl:128px; --text-ghost:320px;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --display:"Anton",Impact,sans-serif; --ui:"Inter",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+body{margin:0;background:var(--night);color:var(--bone);font-family:var(--ui);font-size:var(--text-body);line-height:var(--leading-body)}
+::selection{background:var(--accent);color:var(--accent-ink)}
+:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
+button{font:inherit;cursor:pointer;min-height:40px}
+.mono{font-family:var(--mono);font-size:var(--text-meta);line-height:var(--leading-meta);letter-spacing:.1em;text-transform:uppercase}
+.faint{color:var(--faint)}
+.login-page{position:relative;padding:clamp(var(--space-3),5vw,var(--space-8));overflow:hidden;min-height:100svh;display:flex;flex-direction:column}
+.login-page .lp-ghost{position:absolute;right:-.18em;top:-.22em;font-family:var(--display);font-size:clamp(var(--text-poster-xl),26vw,var(--text-ghost));line-height:.8;color:transparent;-webkit-text-stroke:1px rgba(244,242,236,.12);pointer-events:none;user-select:none}
+.lp-top{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2) var(--space-4);align-items:center;margin-bottom:var(--space-6)}
+.lp-brand{display:flex;gap:var(--space-2);align-items:center}
+.lp-brand .mark{width:32px;height:32px;background:var(--accent);display:grid;place-items:center;flex:none}
+.lp-brand .mark i{width:14px;height:14px;background:var(--accent-ink);transform:rotate(45deg);display:block}
+.lp-brand b{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:var(--text-title-sm);line-height:1;display:block}
+.lp-brand span{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.lp-top .mono{color:var(--faint)}
+.lp-main{position:relative;max-width:720px;margin-bottom:var(--space-6)}
+.lp-kicker{font-family:var(--mono);font-size:var(--text-meta);letter-spacing:.12em;text-transform:uppercase;color:var(--accent-bright)}
+.lp-kicker.bad{color:var(--destructive)}
+.lp-title{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(var(--text-poster-sm),11vw,var(--text-poster-xl));line-height:.9;margin:var(--space-2) 0}
+.lp-title .o{color:transparent;-webkit-text-stroke:2px var(--bone)}
+.lp-title .a{color:var(--accent)}
+.lp-body{color:var(--muted);font-size:var(--text-lead);line-height:var(--leading-lead);margin:0 0 var(--space-4);max-width:560px}
+.lp-body strong{color:var(--bone)}
+.lp-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.scr-cta{background:var(--accent);color:var(--accent-ink);border:0;font-weight:700;padding:var(--space-2) var(--space-3);min-height:48px;flex:none;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
+.scr-cta:hover{background:var(--accent-bright)}
+.lp-count{margin-top:var(--space-4);max-width:560px}
+.lp-count .bar{height:8px;background:var(--surface-2);position:relative;overflow:hidden}
+.lp-count .bar i{position:absolute;inset:0 auto 0 0;width:100%;background:var(--accent)}
+.lp-count .cap{display:flex;justify-content:space-between;gap:var(--space-2);margin-top:var(--space-1);font-family:var(--mono);font-size:var(--text-meta);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.lp-note{color:var(--faint);font-size:var(--text-sm);line-height:var(--leading-sm);margin:var(--space-3) 0 0;max-width:560px}
+.lp-foot{position:relative;margin-top:auto;border-top:1px solid rgba(255,255,255,.14);padding-top:var(--space-2);display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);justify-content:space-between}
+.lp-foot .mono{color:var(--faint)}
+</style>
+</head>
+<body>
+<div class="login-page">
+  <span class="lp-ghost" aria-hidden="true">SP</span>
+  <div class="lp-top">
+    <span class="lp-brand"><span class="mark" aria-hidden="true"><i></i></span><span><b>Savepoint</b><span>Every ending, kept.</span></span></span>
+    <span class="mono">Discord sign-in</span>
+  </div>
+  "##;
+
+/// Foot + behaviour of the return page. The script first strips the
+/// callback query (the one-time code, or the error) out of the
+/// address bar and history entry, then runs the success countdown:
+/// five seconds, then it makes a real close attempt. Honest limit
+/// (Dan hit it, 2026-12-28): the tab was opened by the shell in the
+/// default browser and then navigated Discord -> loopback, so it
+/// is not script-opened and Chrome/Brave refuse window.close();
+/// the self-open trick below is the one extra attempt some
+/// browsers still honour. If the tab is still here after the
+/// attempt, the countdown caption stops promising and the note
+/// says the browser kept it, with Ctrl+W as the way out. Reduced
+/// motion stops the countdown entirely, as in the prototype; the
+/// close button stays. Cancelled and error pages never auto-close.
+const LOGIN_RETURN_TAIL: &str = r##"
+  <div class="lp-foot"><span class="mono">Savepoint &middot; local sign-in page</span><span class="mono">No password ever touches this page</span></div>
+</div>
+<script>
+(function(){
+  try{ history.replaceState(null,"",location.pathname); }catch(e){}
+  var note=document.getElementById("lpNote");
+  function attemptClose(){
+    try{ window.open("","_self"); }catch(e){}
+    window.close();
+    setTimeout(function(){
+      var cap=document.getElementById("lpCountCap");
+      if(cap) cap.textContent="Close this tab when you're ready";
+      var num2=document.getElementById("lpCountNum");
+      if(num2) num2.textContent="\u2014";
+      if(note&&note.dataset.stuck) note.textContent=note.dataset.stuck;
+    },350);
+  }
+  document.querySelectorAll("[data-close]").forEach(function(b){
+    b.addEventListener("click",attemptClose);
+  });
+  var bar=document.getElementById("lpCountBar");
+  var num=document.getElementById("lpCountNum");
+  if(!bar||!num) return;
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    num.textContent="\u2014"; bar.style.width="0"; return;
+  }
+  var left=5;
+  num.textContent=left;
+  requestAnimationFrame(function(){
+    bar.style.transition="width 5s linear"; bar.style.width="0%";
+  });
+  var timer=setInterval(function(){
+    left-=1;
+    if(left<=0){ clearInterval(timer); num.textContent="0"; attemptClose(); }
+    else{ num.textContent=left; }
+  },1000);
+})();
+</script>
+</body>
+</html>
+"##;
+
+/// Writes the return page as the whole HTTP response. No-store and
+/// no-referrer: the callback URL carried a one-time code, and
+/// nothing about this exchange belongs in a cache or a Referer.
+fn write_login_return(stream: &mut std::net::TcpStream, state: LoginReturn, accent: AccentColor) {
+    use std::io::Write as _;
+    let page = login_return_page(state, accent);
+    let header = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'\r\nConnection: close\r\n\r\n",
+        page.len()
+    );
+    let _ = stream.write_all(header.as_bytes());
+    let _ = stream.write_all(page.as_bytes());
+    let _ = stream.flush();
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+}
+
+/// One query parameter, percent-decoded. `+` stays a plus: a PKCE
+/// code is not form data, and decoding it to a space would corrupt
+/// a code that legitimately carried one.
+fn query_param(query: &str, name: &str) -> Option<String> {
+    query.split('&').find_map(|pair| {
+        let (key, value) = pair.split_once('=')?;
+        if key != name {
+            return None;
+        }
+        let bytes = value.as_bytes();
+        let mut decoded = Vec::with_capacity(bytes.len());
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i] == b'%' && i + 2 < bytes.len() {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok()?;
+                decoded.push(u8::from_str_radix(hex, 16).ok()?);
+                i += 3;
+            } else {
+                decoded.push(bytes[i]);
+                i += 1;
+            }
+        }
+        Some(String::from_utf8_lossy(&decoded).into_owned())
+    })
+}
+
 /// Opens the sign-in page and waits (2 min) for the loopback redirect.
 /// Returns the one-time code; useless without the PKCE verifier.
+/// The browser is answered with the standalone return page for the
+/// state the callback carries -- success, cancelled
+/// (`error=access_denied`) or failed (any other error) -- and the
+/// two failure states return an error the Account note can show:
+/// the sanitized error code travels to the app only, never onto
+/// the page. Requests with neither code nor error (a stray hit on
+/// the port) get a bare 404 and the wait continues.
 #[tauri::command]
-async fn oauth_loopback(url: String) -> Result<String, String> {
+async fn oauth_loopback(state: State<'_, AppState>, url: String) -> Result<String, String> {
+    // The return page mirrors the accent chosen in Settings. Read
+    // it here, in-process: only the validated enum crosses into
+    // the page, never a user-supplied string.
+    let accent = state
+        .settings
+        .lock()
+        .map(|store| store.get().accent_color)
+        .unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
         use std::io::{Read, Write};
         if !url.starts_with("https://") {
@@ -792,18 +1198,58 @@ async fn oauth_loopback(url: String) -> Result<String, String> {
             };
             let _ = stream.set_nonblocking(false);
             let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-            let mut buffer = [0u8; 4096];
-            let read = stream.read(&mut buffer).unwrap_or(0);
-            let request = String::from_utf8_lossy(&buffer[..read]);
-            let code = request
+            // Read the whole header block, not one packet: a long
+            // error_description must not push `code`/`error` past
+            // the first read.
+            let mut request = Vec::new();
+            let mut chunk = [0u8; 4096];
+            while request.len() < 16384
+                && !request.windows(4).any(|w| w == b"\r\n\r\n")
+            {
+                match stream.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => request.extend_from_slice(&chunk[..n]),
+                }
+            }
+            let request = String::from_utf8_lossy(&request);
+            let query = request
                 .split_whitespace()
                 .nth(1)
-                .and_then(|path| path.split("code=").nth(1))
-                .map(|rest| rest.split('&').next().unwrap_or("").to_owned());
-            if let Some(code) = code {
-                let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nDone. Return to Savepoint.");
+                .and_then(|path| path.split_once('?'))
+                .map(|(_, query)| query)
+                .unwrap_or("");
+            let code = query_param(query, "code").filter(|code| !code.is_empty());
+            let error = query_param(query, "error")
+                .filter(|error| !error.is_empty())
+                .or_else(|| query_param(query, "error_code").filter(|e| !e.is_empty()));
+            if let Some(code) = code.filter(|_| error.is_none()) {
+                write_login_return(&mut stream, LoginReturn::Success, accent);
                 return Ok(code);
             }
+            if let Some(error) = error {
+                if error == "access_denied" {
+                    write_login_return(&mut stream, LoginReturn::Cancelled, accent);
+                    return Err("Sign-in cancelled".into());
+                }
+                write_login_return(&mut stream, LoginReturn::Failed, accent);
+                // The code, sanitized to a bounded token, is for
+                // Settings -> Account only (the page points there);
+                // the raw error_description never leaves this fn.
+                let shown: String = error
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+                    .take(64)
+                    .collect();
+                let shown = if shown.is_empty() {
+                    "unknown".to_owned()
+                } else {
+                    shown
+                };
+                return Err(format!("Sign-in failed ({shown})"));
+            }
+            let _ = stream.write_all(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
         }
         Err("Sign-in timed out".into())
     })
@@ -1582,6 +2028,83 @@ async fn pick_clips_dir(app: tauri::AppHandle) -> Result<Option<String>, String>
     .map_err(|e| e.to_string())
 }
 
+/// App version for Settings > About, from the crate version so it
+/// can never drift from the shipped build.
+#[tauri::command]
+fn app_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+/// Open the current clips folder in the OS file manager. The
+/// folder is created first so Open never points at a missing path.
+/// Explorer exits non-zero even on success, so only spawn errors
+/// are reported.
+#[tauri::command]
+fn open_clips_dir(state: State<'_, AppState>) -> Result<(), String> {
+    let dir = current_clips_dir(&state);
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| format!("cannot use clips folder {}: {e}", dir.display()))?;
+    #[cfg(target_os = "windows")]
+    let spawned = std::process::Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let spawned = std::process::Command::new("open").arg(&dir).spawn();
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    let spawned = std::process::Command::new("xdg-open").arg(&dir).spawn();
+    spawned
+        .map(|_| ())
+        .map_err(|e| format!("cannot open clips folder {}: {e}", dir.display()))
+}
+
+/// Real usage of the clips folder for Settings > Storage used:
+/// file count and total bytes, walked recursively on a blocking
+/// thread. There is no storage limit in the app; this only counts.
+/// Symlinks are not followed, and the walk caps out so a pathological
+/// folder cannot hang Settings.
+#[derive(Serialize)]
+struct ClipsStorageUsage {
+    files: u64,
+    bytes: u64,
+    path: String,
+}
+
+#[tauri::command]
+async fn clips_storage_usage(
+    state: State<'_, AppState>,
+) -> Result<ClipsStorageUsage, String> {
+    let dir = current_clips_dir(&state);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut files: u64 = 0;
+        let mut bytes: u64 = 0;
+        let mut stack = vec![dir.clone()];
+        while let Some(current) = stack.pop() {
+            if files > 200_000 {
+                break;
+            }
+            let Ok(entries) = std::fs::read_dir(&current) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let Ok(kind) = entry.file_type() else { continue };
+                if kind.is_dir() {
+                    stack.push(entry.path());
+                } else if kind.is_file() {
+                    files += 1;
+                    if let Ok(meta) = entry.metadata() {
+                        bytes = bytes.saturating_add(meta.len());
+                    }
+                }
+            }
+        }
+        ClipsStorageUsage {
+            files,
+            bytes,
+            path: dir.to_string_lossy().into_owned(),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 /// Persist new settings (sanitized by the store) and broadcast them
 /// so the main window and the toast stay in sync. Returns the
 /// settings as stored.
@@ -1599,6 +2122,14 @@ fn set_settings(
     state: State<'_, AppState>,
     settings: Settings,
 ) -> Result<Settings, String> {
+    // A hotkey the user just recorded must be valid as sent, never
+    // silently sanitized back to the default behind their back.
+    if canonical_hotkey(&settings.hotkey).is_none() {
+        return Err(format!(
+            "\"{}\" is not a valid hotkey. Use Ctrl, Alt or Win plus a key, or a function key.",
+            settings.hotkey
+        ));
+    }
     let settings = settings.sanitized();
     let video_dir = app.path().video_dir().ok();
     let resolved = resolve_clips_dir(
@@ -1617,11 +2148,59 @@ fn set_settings(
     })?;
     let _ = std::fs::remove_file(&probe);
 
-    let saved = state
+    // Hotkey swap is transactional: register the new combination
+    // before persisting, and only then drop the old one for good.
+    // A conflict (another app owns it) re-registers the previous
+    // hotkey and rejects the whole update, so Settings never shows
+    // a hotkey that does not actually fire. While Settings records
+    // a new combination the old one is suspended, so unregistering
+    // it here may already be done -- that is not an error.
+    let previous_hotkey = current_hotkey(&state);
+    let requested_hotkey = settings.hotkey.clone();
+    let hotkey_changed = settings.hotkey != previous_hotkey;
+    if hotkey_changed {
+        let new_shortcut = parse_shortcut(&settings.hotkey)
+            .ok_or_else(|| "That hotkey is not valid.".to_owned())?;
+        if let Some(old_shortcut) = parse_shortcut(&previous_hotkey) {
+            let _ = app.global_shortcut().unregister(old_shortcut);
+        }
+        if let Err(e) = app.global_shortcut().register(new_shortcut) {
+            if let Some(old_shortcut) = parse_shortcut(&previous_hotkey) {
+                let _ = app.global_shortcut().register(old_shortcut);
+            }
+            return Err(format!(
+                "Could not register {} — another app may already use it. \
+                 Your previous hotkey ({}) is still active. ({e})",
+                hotkey_label(&settings.hotkey),
+                hotkey_label(&previous_hotkey)
+            ));
+        }
+    }
+    let saved = match state
         .settings
         .lock()
-        .map_err(|_| "settings lock poisoned")?
-        .update(settings)?;
+        .map_err(|_| "settings lock poisoned".to_owned())
+        .and_then(|mut store| store.update(settings))
+    {
+        Ok(saved) => saved,
+        Err(e) => {
+            if hotkey_changed {
+                if let Some(new_shortcut) = parse_shortcut(&requested_hotkey) {
+                    let _ = app.global_shortcut().unregister(new_shortcut);
+                }
+                if let Some(old_shortcut) = parse_shortcut(&previous_hotkey) {
+                    let _ = app.global_shortcut().register(old_shortcut);
+                }
+            }
+            return Err(e);
+        }
+    };
+    if hotkey_changed {
+        if let Ok(mut current) = state.current_hotkey.lock() {
+            *current = saved.hotkey.clone();
+        }
+        refresh_tray(&app);
+    }
     if let Ok(mut dir) = state.clips_dir.lock() {
         *dir = resolved.clone();
     }
@@ -1644,6 +2223,38 @@ fn set_settings(
         publish_capture(&app, &status);
     }
     Ok(saved)
+}
+
+
+/// Suspend the global hotkey while Settings records a new
+/// combination, so pressing the current one to re-record it does
+/// not open the quick-log over the recording UI.
+#[tauri::command]
+fn suspend_hotkey(app: tauri::AppHandle, state: State<'_, AppState>) {
+    if let Some(shortcut) = parse_shortcut(&current_hotkey(&state)) {
+        let _ = app.global_shortcut().unregister(shortcut);
+    }
+}
+
+/// Re-register the current hotkey after recording is cancelled (or
+/// a save failed and the previous combination is still the truth).
+/// Registering an already-registered shortcut is a no-op here.
+#[tauri::command]
+fn resume_hotkey(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let hotkey = current_hotkey(&state);
+    let shortcut = parse_shortcut(&hotkey)
+        .ok_or_else(|| "The saved hotkey is not valid.".to_owned())?;
+    if app.global_shortcut().is_registered(shortcut) {
+        return Ok(());
+    }
+    app.global_shortcut()
+        .register(shortcut)
+        .map_err(|e| {
+            format!(
+                "Could not register {} — another app may already use it. ({e})",
+                hotkey_label(&hotkey)
+            )
+        })
 }
 
 /// Snapshot of the clips roots a clip path may live under: the
@@ -1817,58 +2428,53 @@ async fn trim_clip(
     .map_err(|e| e.to_string())?
 }
 
-/// Download cover art to `dest` (8 s timeout, size-capped). Any
-/// failure returns `false` — the card is drawn without a cover
-/// rather than failing the whole watermark.
-fn download_cover(url: &str, dest: &std::path::Path) -> bool {
-    use std::io::Read;
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return false;
-    }
-    let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(8))
-        .user_agent("Savepoint/0.1 (local game diary)")
-        .build();
-    let Ok(response) = agent.get(url).call() else {
-        return false;
-    };
-    let mut bytes = Vec::new();
-    // Cover art is a few hundred KB; cap at 10 MB so a wrong URL
-    // cannot fill the disk.
-    if response
-        .into_reader()
-        .take(10 * 1024 * 1024)
-        .read_to_end(&mut bytes)
-        .is_err()
-        || bytes.is_empty()
-    {
-        return false;
-    }
-    std::fs::write(dest, bytes).is_ok()
-}
-
-/// First usable TTF for drawtext on this platform, bold first (the
-/// lower-third is display type). `None` lets ffmpeg fall back to
-/// its default font.
-fn card_fontfile() -> Option<PathBuf> {
+/// First usable display TTF for the seal's score/title. Anton when
+/// the PC has it installed, then Impact — the prototype's own
+/// fallback stack (`"Anton", Impact, sans-serif`). The bundled
+/// Anton is woff2 for the webview; ffmpeg's drawtext cannot read
+/// woff2, so the burn never pretends to embed it. `None` lets
+/// ffmpeg fall back to its default font.
+fn seal_display_fontfile() -> Option<PathBuf> {
     [
-        r"C:\Windows\Fonts\segoeuib.ttf",
-        r"C:\Windows\Fonts\segoeui.ttf",
+        r"C:\Windows\Fonts\Anton-Regular.ttf",
+        r"C:\Windows\Fonts\anton.ttf",
+        r"C:\Windows\Fonts\impact.ttf",
         r"C:\Windows\Fonts\arialbd.ttf",
-        r"C:\Windows\Fonts\arial.ttf",
+        "/usr/share/fonts/truetype/anton/Anton-Regular.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     ]
     .iter()
     .map(PathBuf::from)
     .find(|path| path.exists())
 }
 
-/// Burn the animated lower-third score card into the first seconds
-/// of a saved clip. Full re-encode (see core
-/// `build_watermark_args`), generous ffmpeg deadline; the original
-/// clip is preserved and a cover that cannot be downloaded is
-/// simply omitted, never an error.
+/// First usable mono TTF for the seal's kicker/meta (the
+/// prototype's `--mono` stack: Cascadia Mono, Consolas).
+fn seal_mono_fontfile() -> Option<PathBuf> {
+    [
+        r"C:\Windows\Fonts\CascadiaMono.ttf",
+        r"C:\Windows\Fonts\consola.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .find(|path| path.exists())
+}
+
+/// Burn the score seal into the first seconds of a saved clip:
+/// score mass, Night slab, title, date/signature meta and the
+/// record barcode, bottom-left (see core `build_watermark_args`
+/// for geometry/timing). Full re-encode, generous ffmpeg
+/// deadline; the original clip is preserved and a failed burn
+/// keeps it — the caller reports the warning, the entry stays.
+///
+/// `finished_at` is the entry's finished date when the caller has
+/// one (the background save passes the saved entry's, which is
+/// the form's date or today); anything unparseable falls back to
+/// today rather than printing a guessed date. The signature is
+/// Settings' "Signed by", printed as `@name`.
 #[allow(clippy::too_many_arguments)]
 fn burn_watermark_file(
     clips_dir: &std::path::Path,
@@ -1877,16 +2483,15 @@ fn burn_watermark_file(
     clip_path: &str,
     game_name: &str,
     rating: f32,
-    review: &str,
-    cover_url: Option<&str>,
+    finished_at: Option<&str>,
 ) -> Result<PathBuf, String> {
     let rating = validate_rating(rating)?;
     let input = validated_clip_path(roots, clip_path)?;
     std::fs::create_dir_all(clips_dir).map_err(|e| e.to_string())?;
     let titles = audio_titles(&probe_audio_tracks(&input));
 
-    // Text/cover inputs for the filtergraph live in a private
-    // temp directory, removed whatever happens below.
+    // Text inputs for the filtergraph live in a private temp
+    // directory, removed whatever happens below.
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
@@ -1903,52 +2508,48 @@ fn burn_watermark_file(
         } else {
             title
         };
+        let score = seal_score_text(rating);
+        // Entry date when it parses, today otherwise; the barcode
+        // code carries the same date the meta line prints.
+        let today = finished_at_or_now(None);
+        let (meta, date_iso) = finished_at
+            .and_then(|date| {
+                let date = date.trim();
+                seal_meta(date, &settings.card_author)
+                    .map(|meta| (meta, date[..10].to_owned()))
+            })
+            .unwrap_or_else(|| {
+                (
+                    seal_meta(&today, &settings.card_author).unwrap_or_default(),
+                    today[..10].to_owned(),
+                )
+            });
+        let barcode_code = format!("{title}|{score}|{date_iso}");
+        let display_title = seal_display_title(&title);
         let title_file = temp_dir.join("title.txt");
         let score_file = temp_dir.join("score.txt");
-        std::fs::write(&title_file, title).map_err(|e| e.to_string())?;
-        // Just the number; the filter draws "/ 10" beside it.
-        std::fs::write(&score_file, if rating >= 10.0 { format!("{rating:.0}") } else { format!("{rating:.1}") })
-            .map_err(|e| e.to_string())?;
-        // Review lines as separate files with char counts, for the
-        // typewriter timing in the core filter builder.
-        let mut review_lines: Vec<(PathBuf, usize)> = Vec::new();
-        if !review.trim().is_empty() {
-            for (i, line) in wrap_card_review(review).lines().enumerate() {
-                let path = temp_dir.join(format!("review{i}.txt"));
-                std::fs::write(&path, line).map_err(|e| e.to_string())?;
-                review_lines.push((path, line.chars().count()));
-            }
-        }
-        let author_file = temp_dir.join("author.txt");
-        std::fs::write(&author_file, format!("\u{2014} {}", settings.card_author))
-            .map_err(|e| e.to_string())?;
-        let mask_file = temp_dir.join("mask.pgm");
-        std::fs::write(&mask_file, card_mask_pgm()).map_err(|e| e.to_string())?;
-        let edge_mask_file = temp_dir.join("edge.pgm");
-        std::fs::write(&edge_mask_file, card_edge_mask_pgm())
-            .map_err(|e| e.to_string())?;
-        let cover_file = cover_url
-            .map(str::trim)
-            .filter(|url| !url.is_empty())
-            .and_then(|url| {
-                let path = temp_dir.join("cover.jpg");
-                download_cover(url, &path).then_some(path)
-            });
+        let meta_file = temp_dir.join("meta.txt");
+        std::fs::write(&title_file, &display_title).map_err(|e| e.to_string())?;
+        std::fs::write(&score_file, &score).map_err(|e| e.to_string())?;
+        std::fs::write(&meta_file, &meta).map_err(|e| e.to_string())?;
         let encoder = capture::available_encoders()
             .into_iter()
             .next()
             .unwrap_or(savepoint_core::VideoEncoder::OpenH264);
         let out = derived_clip_path(clips_dir, "card");
-        let fontfile = card_fontfile();
+        let display_fontfile = seal_display_fontfile();
+        let mono_fontfile = seal_mono_fontfile();
         let card = WatermarkCard {
-            cover: cover_file.as_deref(),
+            title: &display_title,
             title_file: &title_file,
+            score: &score,
             score_file: &score_file,
-            review_lines: &review_lines,
-            author_file: Some(&author_file),
-            mask_file: &mask_file,
-            edge_mask_file: &edge_mask_file,
-            fontfile: fontfile.as_deref(),
+            is_eleven: rating >= 11.0,
+            meta: &meta,
+            meta_file: &meta_file,
+            barcode_code: &barcode_code,
+            display_fontfile: display_fontfile.as_deref(),
+            mono_fontfile: mono_fontfile.as_deref(),
             duration_secs: settings.watermark_duration_secs,
             accent: settings.accent_color,
             encoder,
@@ -1980,8 +2581,7 @@ async fn apply_watermark(
     clip_path: String,
     game_name: String,
     rating: f32,
-    review: String,
-    cover_url: Option<String>,
+    finished_at: Option<String>,
 ) -> Result<String, String> {
     let clips_dir = current_clips_dir(&state);
     let roots = clip_roots(&state);
@@ -1998,8 +2598,7 @@ async fn apply_watermark(
             &clip_path,
             &game_name,
             rating,
-            &review,
-            cover_url.as_deref(),
+            finished_at.as_deref(),
         )
         .map(|out| out.to_string_lossy().into_owned())
     })
@@ -2154,6 +2753,10 @@ fn save_entry_background(
 
     let entry_id = saved.id.clone();
     let job_entry_id = entry_id.clone();
+    // The seal prints the entry's finished date (the form's date,
+    // or today when the form left it blank) — the saved entry is
+    // where that decision already landed.
+    let job_finished_at = saved.finished_at.clone();
     let job_diary = diary.clone();
     let job_app = app.clone();
     let spawned = std::thread::Builder::new()
@@ -2203,8 +2806,7 @@ fn save_entry_background(
                         &clip,
                         &job.entry.game_name,
                         job.entry.rating,
-                        &job.entry.review,
-                        job.entry.cover_url.as_deref(),
+                        Some(&job_finished_at),
                     ) {
                         Ok(out) => {
                             clip_path = Some(out.to_string_lossy().into_owned())
@@ -2323,6 +2925,9 @@ fn hide_toast(app: tauri::AppHandle) {
     if let Some(toast) = app.get_webview_window("toast") {
         let _ = toast.hide();
     }
+    // The update card queues while the quick-log is up and surfaces
+    // after it closes (src/update.js).
+    let _ = app.emit("savepoint://quick-log", serde_json::json!({ "open": false }));
 }
 
 /// Toast asked for the full log form: bring the main window forward and
@@ -2415,11 +3020,16 @@ fn refresh_tray(app: &tauri::AppHandle) {
         });
     }
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let _ = tray.set_tooltip(Some(if running {
-            "Savepoint — recording (Ctrl+Alt+F9)"
+        let tooltip = if running {
+            let label = app
+                .try_state::<AppState>()
+                .map(|state| hotkey_label(&current_hotkey(&state)))
+                .unwrap_or_else(|| "Ctrl+Alt+F9".to_owned());
+            format!("Savepoint — recording ({label})")
         } else {
-            "Savepoint — not recording"
-        }));
+            "Savepoint — not recording".to_owned()
+        };
+        let _ = tray.set_tooltip(Some(tooltip.as_str()));
     }
 }
 
@@ -2726,6 +3336,7 @@ fn show_toast(app: &tauri::AppHandle) {
     if let Some(toast) = app.get_webview_window("toast") {
         let _ = toast.show();
     }
+    let _ = app.emit("savepoint://quick-log", serde_json::json!({ "open": true }));
 }
 
 #[derive(Clone, Serialize)]
@@ -2819,56 +3430,310 @@ fn spawn_game_audio_watcher(app: tauri::AppHandle) {
         .ok();
 }
 
-/// Starts the buffer with the app, then every 5 s prunes the ring and
-/// revives a dead ffmpeg. Never publishes while holding the lock.
-/// Asks before installing; any failure (offline, no release) is silent.
-fn spawn_update_check(app: tauri::AppHandle) {
-    tauri::async_runtime::spawn(async move {
-        use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-        use tauri_plugin_updater::UpdaterExt;
-        let Ok(updater) = app.updater() else { return };
-        let Ok(Some(update)) = updater.check().await else { return };
-        let _ = app.emit("savepoint://update-offered", ());
-        let accepted = app
-            .dialog()
-            .message(format!("Savepoint {} is available. Install and restart now?", update.version))
-            .title("Update")
-            .buttons(MessageDialogButtons::OkCancel)
-            .blocking_show();
-        let _ = app.emit(
-            if accepted { "savepoint://update-accepted" } else { "savepoint://update-postponed" },
-            (),
-        );
-        if !accepted {
-            return;
-        }
-        // Stop capture BEFORE the installer runs: the buffer's
-        // ffmpeg holds the bundled DLLs in the install directory
-        // open, and the installer closing/restarting the app does
-        // not kill that child (see stop_capture_for_exit). Generous
-        // lock wait so an in-flight clip save can finish first.
-        let app_for_stop = app.clone();
-        let was_wanted = tauri::async_runtime::spawn_blocking(move || {
-            stop_capture_for_exit(&app_for_stop, Duration::from_secs(20))
-        })
-        .await
-        .unwrap_or(false);
-        match update.download_and_install(|_, _| {}, || {}).await {
-            Ok(()) => app.restart(),
-            Err(_) => {
-                // Install failed and we are still the old version:
-                // bring the buffer back instead of leaving capture
-                // silently off until the next launch.
-                let app_for_resume = app.clone();
-                let _ = tauri::async_runtime::spawn_blocking(move || {
-                    resume_capture_after_failed_update(&app_for_resume, was_wanted)
-                })
-                .await;
-            }
-        }
-    });
+/// Auto-update (v0.4.0): checking is automatic (the frontend checks
+/// on launch, every 6 hours, and when the window regains focus after
+/// an hour — src/update.js), but downloading and installing only
+/// ever happen from an explicit user action in the quiet corner
+/// card or Settings > About. The old blocking native dialog that
+/// downloaded, installed and restarted in one step is gone.
+///
+/// State machine, owned here so the two surfaces can never disagree:
+/// idle -> available -> downloading -> ready -> installing ->
+/// (restart). A failed download returns to available; a failed
+/// install returns to ready with capture resumed. Downloaded bytes
+/// are persisted next to the diary (`pending-update.bin` +
+/// `pending-update.json`) so "next launch" is real: after a relaunch
+/// the checker finds the same version, re-attaches the bytes, and
+/// the card comes back as ready without a second download. The
+/// plugin verifies the minisign signature during `download()`;
+/// persisted bytes are trusted as local app data (same-user
+/// writable, like settings.json) and their length is checked
+/// against the sidecar before reuse.
+struct UpdateSlot {
+    /// "idle" | "available" | "downloading" | "ready" | "installing"
+    phase: &'static str,
+    pending: Option<PendingUpdate>,
+    /// Whether the ready bytes also exist on disk (next-launch
+    /// promise). False when persisting failed: ready still works
+    /// this session, the UI says so honestly.
+    persisted: bool,
 }
 
+struct PendingUpdate {
+    update: tauri_plugin_updater::Update,
+    bytes: Option<Vec<u8>>,
+}
+
+impl Default for UpdateSlot {
+    fn default() -> Self {
+        Self { phase: "idle", pending: None, persisted: false }
+    }
+}
+
+/// What the frontend renders. `state` mirrors the slot phase, plus
+/// "up-to-date" for a check that found nothing.
+#[derive(Clone, Serialize)]
+struct UpdateInfo {
+    state: String,
+    version: Option<String>,
+    current_version: String,
+    notes: Option<String>,
+    persisted: bool,
+}
+
+#[derive(Clone, Serialize)]
+struct UpdateProgress {
+    downloaded: u64,
+    total: Option<u64>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct PendingUpdateSidecar {
+    version: String,
+    bytes_len: u64,
+}
+
+fn pending_update_paths(data_dir: &std::path::Path) -> (PathBuf, PathBuf) {
+    (
+        data_dir.join("pending-update.bin"),
+        data_dir.join("pending-update.json"),
+    )
+}
+
+fn clear_persisted_update(data_dir: &std::path::Path) {
+    let (bin, json) = pending_update_paths(data_dir);
+    let _ = std::fs::remove_file(bin);
+    let _ = std::fs::remove_file(json);
+}
+
+/// Bytes downloaded in an earlier session for exactly this version,
+/// or None (and the stale files removed) when they do not match.
+fn load_persisted_update(data_dir: &std::path::Path, version: &str) -> Option<Vec<u8>> {
+    let (bin, json) = pending_update_paths(data_dir);
+    let sidecar: Option<PendingUpdateSidecar> = std::fs::read_to_string(&json)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok());
+    let Some(sidecar) = sidecar else {
+        clear_persisted_update(data_dir);
+        return None;
+    };
+    if sidecar.version != version {
+        clear_persisted_update(data_dir);
+        return None;
+    }
+    match std::fs::read(&bin) {
+        Ok(bytes) if bytes.len() as u64 == sidecar.bytes_len && !bytes.is_empty() => {
+            Some(bytes)
+        }
+        _ => {
+            clear_persisted_update(data_dir);
+            None
+        }
+    }
+}
+
+fn persist_update(data_dir: &std::path::Path, version: &str, bytes: &[u8]) -> bool {
+    let (bin, json) = pending_update_paths(data_dir);
+    let sidecar = PendingUpdateSidecar {
+        version: version.to_owned(),
+        bytes_len: bytes.len() as u64,
+    };
+    let Ok(text) = serde_json::to_string(&sidecar) else {
+        return false;
+    };
+    // Bytes first, sidecar second: a crash between the two leaves a
+    // length/version mismatch that load_persisted_update discards,
+    // never a sidecar vouching for a partial installer.
+    std::fs::write(&bin, bytes).is_ok() && std::fs::write(&json, text).is_ok()
+}
+
+fn update_info(slot: &UpdateSlot, state: &str) -> UpdateInfo {
+    let pending = slot.pending.as_ref();
+    UpdateInfo {
+        state: state.to_owned(),
+        version: pending.map(|p| p.update.version.clone()),
+        current_version: pending
+            .map(|p| p.update.current_version.clone())
+            .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned()),
+        notes: pending.and_then(|p| p.update.body.clone()),
+        persisted: slot.persisted,
+    }
+}
+
+/// Check only. Never downloads, never installs, never dialogs.
+/// While a download/install is in flight, or an update is already
+/// downloaded and waiting, this reports that state instead of
+/// starting a parallel check.
+#[tauri::command]
+async fn check_for_updates(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<UpdateInfo, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    {
+        let slot = state.update.lock().map_err(|_| "update lock poisoned")?;
+        if matches!(slot.phase, "downloading" | "installing" | "ready") {
+            return Ok(update_info(&slot, slot.phase));
+        }
+    }
+    let updater = app
+        .updater()
+        .map_err(|_| "updates are not configured in this build".to_string())?;
+    let found = updater.check().await.map_err(|e| e.to_string())?;
+    let data_dir = state.data_dir.clone();
+    let mut slot = state.update.lock().map_err(|_| "update lock poisoned")?;
+    // A download may have started while the check was in flight;
+    // never stomp it with the checker's older news.
+    if matches!(slot.phase, "downloading" | "installing" | "ready") {
+        return Ok(update_info(&slot, slot.phase));
+    }
+    match found {
+        None => {
+            slot.phase = "idle";
+            slot.pending = None;
+            slot.persisted = false;
+            // Nothing newer exists, so any persisted installer is
+            // for a version we already run (or older): stale.
+            clear_persisted_update(&data_dir);
+            Ok(update_info(&slot, "up-to-date"))
+        }
+        Some(update) => {
+            let bytes = load_persisted_update(&data_dir, &update.version);
+            slot.persisted = bytes.is_some();
+            slot.phase = if bytes.is_some() { "ready" } else { "available" };
+            slot.pending = Some(PendingUpdate { update, bytes });
+            Ok(update_info(&slot, slot.phase))
+        }
+    }
+}
+
+/// Download the pending update. User action only — the frontend
+/// calls this from the card / About button, never on a timer.
+/// Progress rides `savepoint://update-progress` (throttled to whole
+/// percent changes; the plugin's chunk callback is the real count,
+/// and `total` is None when the server sends no content length).
+#[tauri::command]
+async fn download_update(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<UpdateInfo, String> {
+    let update = {
+        let mut slot = state.update.lock().map_err(|_| "update lock poisoned")?;
+        match slot.phase {
+            "ready" => return Ok(update_info(&slot, "ready")),
+            "available" => {}
+            _ => return Err("no update is waiting to download".to_string()),
+        }
+        slot.phase = "downloading";
+        slot.pending
+            .as_ref()
+            .map(|p| p.update.clone())
+            .ok_or_else(|| "no update is waiting to download".to_string())?
+    };
+    let mut downloaded: u64 = 0;
+    let mut last_percent: i64 = -1;
+    let app_for_progress = app.clone();
+    let result = update
+        .download(
+            |chunk_length, content_length| {
+                downloaded += chunk_length as u64;
+                let percent = match content_length {
+                    Some(total) if total > 0 => {
+                        ((downloaded.min(total) * 100) / total) as i64
+                    }
+                    _ => -1,
+                };
+                // Whole-percent steps (or every chunk when the
+                // total is unknown, so the MB readout still moves).
+                if percent != last_percent || percent < 0 {
+                    last_percent = percent;
+                    let _ = app_for_progress.emit(
+                        "savepoint://update-progress",
+                        UpdateProgress { downloaded, total: content_length },
+                    );
+                }
+            },
+            || {},
+        )
+        .await;
+    let data_dir = state.data_dir.clone();
+    let mut slot = state.update.lock().map_err(|_| "update lock poisoned")?;
+    match result {
+        Ok(bytes) => {
+            let version = update.version.clone();
+            slot.persisted = persist_update(&data_dir, &version, &bytes);
+            slot.phase = "ready";
+            if let Some(pending) = slot.pending.as_mut() {
+                pending.bytes = Some(bytes);
+            }
+            Ok(update_info(&slot, "ready"))
+        }
+        Err(e) => {
+            // Nothing was installed; the offer stands for a retry.
+            slot.phase = "available";
+            Err(e.to_string())
+        }
+    }
+}
+
+/// Install the downloaded update and restart. User action only.
+/// Capture stops first (see stop_capture_for_exit) and resumes if
+/// the install fails, so a failed update never leaves recording
+/// silently off.
+#[tauri::command]
+async fn install_update(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let (update, bytes) = {
+        let mut slot = state.update.lock().map_err(|_| "update lock poisoned")?;
+        if slot.phase != "ready" {
+            return Err("no downloaded update is ready to install".to_string());
+        }
+        let pending = slot
+            .pending
+            .as_ref()
+            .ok_or_else(|| "no downloaded update is ready to install".to_string())?;
+        let bytes = pending
+            .bytes
+            .clone()
+            .ok_or_else(|| "the downloaded update is missing; download it again".to_string())?;
+        let update = pending.update.clone();
+        slot.phase = "installing";
+        (update, bytes)
+    };
+    // Stop capture BEFORE the installer runs: the buffer's ffmpeg
+    // holds the bundled DLLs in the install directory open, and the
+    // installer closing/restarting the app does not kill that child
+    // (see stop_capture_for_exit). Generous lock wait so an
+    // in-flight clip save can finish first.
+    let app_for_stop = app.clone();
+    let was_wanted = tauri::async_runtime::spawn_blocking(move || {
+        stop_capture_for_exit(&app_for_stop, Duration::from_secs(20))
+    })
+    .await
+    .unwrap_or(false);
+    match update.install(&bytes) {
+        Ok(()) => {
+            clear_persisted_update(&state.data_dir);
+            app.restart();
+        }
+        Err(e) => {
+            if let Ok(mut slot) = state.update.lock() {
+                slot.phase = "ready";
+            }
+            let app_for_resume = app.clone();
+            let _ = tauri::async_runtime::spawn_blocking(move || {
+                resume_capture_after_failed_update(&app_for_resume, was_wanted)
+            })
+            .await;
+            Err(e.to_string())
+        }
+    }
+}
+
+/// Starts the buffer with the app, then every 5 s prunes the ring and
+/// revives a dead ffmpeg. Never publishes while holding the lock.
 fn spawn_buffer_guard(app: tauri::AppHandle) {
     std::thread::spawn(move || {
         // Ticks until the next start/revive attempt after a failure, so a
@@ -3072,6 +3937,7 @@ pub fn run() {
     );
     std::fs::create_dir_all(&clips_dir).ok();
     let initial_buffer_minutes = settings_store.get().buffer_minutes;
+    let initial_hotkey = settings_store.get().hotkey;
     let settings_arc = Arc::new(Mutex::new(settings_store));
     let clips_arc = Arc::new(Mutex::new(clips_dir.clone()));
     let mut capture = Capture::new(data_dir.join("ring"), clips_dir);
@@ -3100,6 +3966,8 @@ pub fn run() {
             igdb_token: Arc::new(Mutex::new(None)),
             saving_clip: Arc::new(AtomicBool::new(false)),
             toast_open: Arc::new(AtomicBool::new(false)),
+            current_hotkey: Arc::new(Mutex::new(initial_hotkey)),
+            update: Arc::new(Mutex::new(UpdateSlot::default())),
         })
         .plugin(tauri_plugin_dialog::init())
         // Registered with --minimized: when Windows autostarts Savepoint
@@ -3128,28 +3996,43 @@ pub fn run() {
             // app's whole life (show_toast/hide_toast/resize_toast all
             // look it up by label and no-op when it is gone). Letting
             // it actually close (Alt+F4 while it has focus) would
-            // silently kill every future Ctrl+Alt+F9 modal until
+            // silently kill every future quick-log modal until
             // restart, so close means hide, exactly like hide_toast.
             if window.label() == "toast" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
                     let _ = window.hide();
+                    // Close-as-hide must clear the modal flags too,
+                    // or the hotkey and the update queue would think
+                    // the quick-log is up forever.
+                    if let Some(state) = window.try_state::<AppState>() {
+                        state.toast_open.store(false, Ordering::SeqCst);
+                    }
+                    MODAL_UP.store(false, Ordering::SeqCst);
+                    let _ = window.emit(
+                        "savepoint://quick-log",
+                        serde_json::json!({ "open": false }),
+                    );
                 }
             }
         })
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
-                    if event.state != ShortcutState::Pressed
-                        || shortcut != &savepoint_shortcut()
-                    {
+                    if event.state != ShortcutState::Pressed {
+                        return;
+                    }
+                    let expected = app
+                        .try_state::<AppState>()
+                        .and_then(|state| parse_shortcut(&current_hotkey(&state)));
+                    if expected.as_ref() != Some(shortcut) {
                         return;
                     }
                     // Snapshot the foreground window NOW, synchronously and
                     // cheaply, before any Savepoint window appears. All
                     // heavy work (library scan, matching, ffmpeg concat)
                     // runs on a background thread: doing it here, on the
-                    // event loop, is what froze the app on Ctrl+Alt+F9.
+                    // event loop, is what froze the app on the hotkey.
                     if MODAL_UP.load(Ordering::SeqCst) {
                         if let Some(toast) = app.get_webview_window("toast") {
                             let _ = toast.set_focus();
@@ -3226,7 +4109,11 @@ pub fn run() {
         .setup(move |app| {
             if app.config().plugins.0.contains_key("updater") {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
-                spawn_update_check(app.handle().clone());
+                // No startup dialog and no Rust-side check: the
+                // frontend checks on launch and surfaces the quiet
+                // card when idle (src/update.js). Builds without
+                // the updater config simply report "not configured"
+                // to a manual check.
             }
             if let Some(message) = diary_warning.take() {
                 use tauri_plugin_dialog::DialogExt;
@@ -3293,8 +4180,17 @@ pub fn run() {
             }
             // Registration failure (shortcut taken by another app) must not
             // kill the app; the log button still works.
-            if let Err(e) = app.global_shortcut().register(savepoint_shortcut()) {
-                eprintln!("Savepoint: could not register Ctrl+Alt+F9: {e}");
+            let startup_hotkey = app
+                .try_state::<AppState>()
+                .map(|state| current_hotkey(&state))
+                .unwrap_or_else(|| "ctrl+alt+f9".to_owned());
+            if let Some(shortcut) = parse_shortcut(&startup_hotkey) {
+                if let Err(e) = app.global_shortcut().register(shortcut) {
+                    eprintln!(
+                        "Savepoint: could not register {}: {e}",
+                        hotkey_label(&startup_hotkey)
+                    );
+                }
             }
             // System tray: Savepoint is a background app now. Failure
             // must not kill it either — it just runs windowed, and
@@ -3345,8 +4241,16 @@ pub fn run() {
             save_clip,
             get_settings,
             set_settings,
+            suspend_hotkey,
+            resume_hotkey,
             get_clips_dir,
             pick_clips_dir,
+            app_version,
+            open_clips_dir,
+            clips_storage_usage,
+            check_for_updates,
+            download_update,
+            install_update,
             resize_toast,
             trim_clip,
             apply_watermark,

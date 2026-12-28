@@ -57,11 +57,9 @@
     trackMic: $('trackMic'),
     watermark: $('toastWatermark'),
     burnBand: $('toastBurnPreview'),
-    burnCover: $('burnCover'),
     burnTitle: $('burnTitle'),
-    burnReview: $('burnReview'),
-    burnCursor: $('burnCursor'),
-    burnAuthor: $('burnAuthor'),
+    burnMeta: $('burnMeta'),
+    burnBarcode: $('burnBarcode'),
     burnScore: $('burnScore'),
     screenshot: $('toastScreenshot'),
     screenshotPreview: $('toastScreenshotPreview'),
@@ -97,6 +95,7 @@
     clipError: null,
     trim: { open: false, start: 0, end: 0 }, // pending cut, applied on save
     previewing: false,
+    burnRaf: 0,        // seal preview rAF token while playing
     previewOpen: false, // preview pane expanded beside the form
     previewExtra: 0,    // current expansion width (animated)
     previewStacked: false, // work area too narrow: pane overlays
@@ -400,7 +399,7 @@
       hudAnims.push(anim);
     };
     els.card.style.pointerEvents = show ? 'auto' : 'none';
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if ((window.SPMotion ? window.SPMotion.reduced() : window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       els.layer.style.clipPath = 'none';
       [els.layer, els.rails].forEach((el) => go(el, [{ opacity: 0 }, { opacity: 1 }], 120));
       return;
@@ -424,72 +423,111 @@
     };
   }
 
-  /* Burn preview + preview player: HTML mirror of the acrylic arc
-     card burned into the clip — same polygon, layout, typewriter
-     timing and flat 2D cover; font rendering and blur are the
-     browser's approximation. The player is plain HTML5 video with
-     this overlay synced on timeupdate: no re-encode to preview,
-     the real burn renders in the background on save. */
+  /* Burn preview + preview player: HTML mirror of the score seal
+     burned into the clip — same geometry, texts, barcode and
+     timing as the prototype and the ffmpeg burn (core
+     build_watermark_args); only font rendering is the browser's.
+     The player is plain HTML5 video with this overlay synced to
+     playback: no re-encode to preview, the real burn renders in
+     the background on save. */
 
-  /* Mirrors wrap_card_review in the core: 3 lines of 44, then "…". */
-  function wrapReviewLines(text) {
-    let rest = String(text || '').split(/\s+/).filter(Boolean).join(' ');
-    const lines = [];
-    while (rest && lines.length < 3) {
-      let cut = rest.length;
-      if (cut > 44) {
-        cut = rest.lastIndexOf(' ', 44);
-        if (cut <= 0) cut = 44;
-      }
-      lines.push(rest.slice(0, cut));
-      rest = rest.slice(cut).trimStart();
-    }
-    if (rest) lines[2] = lines[2].slice(0, 43).trimEnd() + '…';
-    return lines;
+  /* Score as the seal prints it: "11"/"10" bare, else one
+     decimal ("9.0"). Mirrors seal_score_text in the core. */
+  function sealScoreText(rating) {
+    if (rating === null) return '–';
+    return rating >= 10 ? String(Math.round(rating)) : rating.toFixed(1);
   }
 
-  /* Same plan as the core: typing starts at 0.55s, lines sequential,
-     pace fits the card duration with a beat to spare. */
-  function typewriterVisible(lines, cardDuration, t) {
-    const total = lines.reduce((sum, line) => sum + line.length, 0);
-    if (!total) return { text: '', typing: false };
-    const cps = Math.max(16, total / Math.max(0.6, cardDuration - 1.35));
-    let start = 0.55;
-    const shown = [];
-    let typing = false;
-    for (const line of lines) {
-      const duration = line.length / cps;
-      const visible = t <= start
-        ? 0
-        : Math.min(line.length, Math.floor((t - start) * cps));
-      if (t > start && t < start + duration) typing = true;
-      shown.push(line.slice(0, visible));
-      start += duration;
+  /* Meta line: "Dec 27, 2026 · @signature" (CSS uppercases it).
+     The quick log always finishes today, so the preview dates
+     today; the burn prints the saved entry's finished date,
+     which is the same day on this path. Signature is Settings'
+     "Signed by", @-prefixed once. */
+  function sealMetaText() {
+    const now = new Date();
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    let meta = months[now.getMonth()] + ' ' + now.getDate() + ', ' +
+      now.getFullYear();
+    const signature = String(state.settings.card_author || '').trim();
+    if (signature) {
+      meta += ' · ' + (signature.startsWith('@') ? signature : '@' + signature);
     }
-    return { text: shown.join('\n'), typing };
+    const iso = now.getFullYear() + '-' +
+      String(now.getMonth() + 1).padStart(2, '0') + '-' +
+      String(now.getDate()).padStart(2, '0');
+    return { meta, iso };
+  }
+
+  /* Contained barcode from the record code (title|score|date):
+     the prototype's generator verbatim — FNV-1a over UTF-16
+     units, xorshift32, irregular widths — with stops in percent
+     so the bars scale with the preview. Same algorithm as
+     seal_barcode_bars in the core, so preview bars are the bars
+     the clip gets. */
+  function sealBarcodeGradient(code) {
+    let h = 2166136261;
+    for (let i = 0; i < code.length; i += 1) {
+      h ^= code.charCodeAt(i); h = Math.imul(h, 16777619);
+    }
+    let s = h >>> 0;
+    const rnd = () => {
+      s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0;
+      return s / 4294967296;
+    };
+    const stops = [];
+    let x = 0;
+    const bar = (w, g) => {
+      stops.push('var(--accent) ' + (x / 128 * 100) + '% ' +
+        ((x + w) / 128 * 100) + '%');
+      x += w;
+      if (g) {
+        stops.push('transparent ' + (x / 128 * 100) + '% ' +
+          ((x + g) / 128 * 100) + '%');
+        x += g;
+      }
+    };
+    bar(3, 2); bar(1, 4);
+    const widths = [1, 1, 2, 2, 3, 3, 4, 5, 7];
+    const gaps = [1, 2, 2, 3, 3, 4, 6];
+    let i = 0;
+    while (x < 128) {
+      const c = code.charCodeAt(i % code.length);
+      const w = widths[Math.floor(rnd() * widths.length)] +
+        (c % 3 === 0 ? 1 : 0);
+      let g = gaps[Math.floor(rnd() * gaps.length)];
+      if (rnd() < 0.06) g += 9;
+      bar(w, g);
+      i += 1;
+    }
+    return 'linear-gradient(90deg,' + stops.join(',') + ')';
   }
 
   function renderBurnPreview() {
     const game = effectiveGame();
-    els.burnTitle.textContent = game.name || 'Unknown game';
+    const title = game.name || 'Unknown game';
+    els.burnTitle.textContent = title;
     const rating = parseRating();
-    els.burnScore.textContent = rating === null ? '–' : rating.toFixed(1);
-    els.burnAuthor.textContent = '— ' + state.settings.card_author;
-    const url = okCover(game.cover_url);
-    if (url && els.burnCover.dataset.url !== url) {
-      els.burnCover.dataset.url = url;
-      els.burnCover.onload = () => { els.burnCover.hidden = false; };
-      els.burnCover.onerror = () => { els.burnCover.hidden = true; };
-      els.burnCover.src = url;
-    } else if (!url) {
-      els.burnCover.hidden = true;
-      els.burnCover.dataset.url = '';
-      els.burnCover.removeAttribute('src');
+    const score = sealScoreText(rating);
+    els.burnScore.textContent = score;
+    els.burnScore.classList.toggle('eleven', rating === 11);
+    const { meta, iso } = sealMetaText();
+    els.burnMeta.textContent = meta;
+    const code = title + '|' + score + '|' + iso;
+    if (els.burnBarcode.dataset.code !== code) {
+      els.burnBarcode.dataset.code = code;
+      els.burnBarcode.style.backgroundImage = sealBarcodeGradient(code);
     }
     updateBurnBand();
     updatePlayerUI();
   }
 
+  /* Seal timing, the prototype's: stamps in at 0.4s (scale
+     1.5 -> 1 + fade, settled at 0.64s), holds, leaves over the
+     last 0.8s of the card-duration window (fade + drop) so the
+     last frame is only the game. Duration 8 reproduces the
+     prototype's 0.4/7.2/8.0 exactly; the hold absorbs any other
+     setting. Reduced motion: the seal simply holds. */
   function updateBurnBand() {
     if (!pressed(els.watermark) || !state.clipPath) {
       els.burnBand.hidden = true;
@@ -498,14 +536,38 @@
     els.burnBand.hidden = false;
     // Burn time runs from the (trimmed) clip start.
     const t = els.trimVideo.currentTime - state.trim.start;
-    const duration = state.settings.watermark_duration_secs;
-    const visible = t >= 0 && t < duration;
-    els.burnBand.classList.toggle('is-in', visible && t < duration - 0.45);
-    els.burnBand.classList.toggle('is-out', !visible || t >= duration - 0.45);
-    const lines = wrapReviewLines(els.review.value.trim());
-    const typed = typewriterVisible(lines, duration, Math.max(0, t));
-    els.burnReview.textContent = typed.text;
-    els.burnCursor.hidden = !(visible && typed.typing);
+    const duration = Math.min(15, Math.max(2,
+      state.settings.watermark_duration_secs || 5));
+    const outAt = duration - 0.8;
+    let opacity = 0;
+    let scale = 1.5;
+    let dy = 0;
+    if (window.SPMotion && window.SPMotion.reduced()) {
+      opacity = t >= 0.4 && t < duration ? 1 : 0;
+      scale = 1;
+    } else if (t < 0.4) {
+      opacity = 0; scale = 1.5;
+    } else if (t < 0.64) {
+      const k = (t - 0.4) / 0.24;
+      opacity = k; scale = 1.5 - 0.5 * k;
+    } else if (t < outAt) {
+      opacity = 1; scale = 1;
+    } else if (t < duration) {
+      const o = (t - outAt) / 0.8;
+      opacity = 1 - o; scale = 1; dy = 1.667 * o;
+    }
+    els.burnBand.style.opacity = String(opacity);
+    els.burnBand.style.transform =
+      'translateY(' + dy + 'cqw) scale(' + scale + ')';
+    els.burnBand.style.visibility = opacity <= 0 ? 'hidden' : 'visible';
+    // timeupdate is too coarse for a 0.24s stamp: while the clip
+    // plays through the seal window, follow it per frame.
+    if (!els.trimVideo.paused && t < duration && !state.burnRaf) {
+      state.burnRaf = window.requestAnimationFrame(() => {
+        state.burnRaf = 0;
+        updateBurnBand();
+      });
+    }
   }
 
   /* Player chrome: play/pause, scrub timeline showing the trim
@@ -523,7 +585,7 @@
       els.playerTrimRegion.style.left = pct(state.trim.start);
       els.playerTrimRegion.style.width =
         pct(state.trim.end - state.trim.start);
-      const bannerSecs = state.settings.watermark_duration_secs;
+      const bannerSecs = state.settings.watermark_duration_secs; // seal window
       els.playerBannerWindow.hidden = !pressed(els.watermark);
       els.playerBannerWindow.style.left = pct(state.trim.start);
       els.playerBannerWindow.style.width = pct(bannerSecs);
@@ -999,7 +1061,7 @@
     const token = ++state.previewAnim;
     const from = state.previewExtra;
     const opening = target > from;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = (window.SPMotion ? window.SPMotion.reduced() : window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const ms = reduced ? 0 : opening ? HUD_TIMES[0] : HUD_TIMES[1];
     // Entry WAAPI would override the per-frame layer clip; the
     // rails simply complete when the preview takes over.
@@ -1317,7 +1379,7 @@
     state.previewAnim += 1; // freeze expansion; exit uses its geometry
     animateHud(false);
     state.trim.open = false;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = (window.SPMotion ? window.SPMotion.reduced() : window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const exitMs = els.stage.classList.contains('is-notify') ? 150
       : reduced ? 120
       : state.settings.modal_position === 'center' ? HUD_TIMES[1]
@@ -1683,8 +1745,14 @@
         updatePlayerUI();
       }
     });
-    els.trimVideo.addEventListener('play', updatePlayerUI);
-    els.trimVideo.addEventListener('pause', updatePlayerUI);
+    els.trimVideo.addEventListener('play', () => {
+      updateBurnBand();
+      updatePlayerUI();
+    });
+    els.trimVideo.addEventListener('pause', () => {
+      updateBurnBand();
+      updatePlayerUI();
+    });
     els.trimVideo.addEventListener('loadedmetadata', () => {
       if (!state.clipDuration && els.trimVideo.duration) {
         state.clipDuration = els.trimVideo.duration;

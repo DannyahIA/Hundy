@@ -85,7 +85,7 @@
       return;
     }
     if (!load()) {
-      box.append(el('p', 'Sign in with Discord (Account card above) to link a channel.', 'settings-card-text'));
+      box.append(el('p', 'Sign in with Discord (Account above) to link a channel.', 'settings-card-text'));
       return;
     }
 
@@ -94,8 +94,13 @@
     toggle.type = 'checkbox';
     toggle.checked = notifyEnabled();
     toggle.onchange = () => {
-      try { localStorage.setItem(NOTIFY_KEY, toggle.checked ? 'on' : 'off'); } catch { /* ignore */ }
+      window.SPSettings?.saving();
+      let persisted = true;
+      try { localStorage.setItem(NOTIFY_KEY, toggle.checked ? 'on' : 'off'); }
+      catch { persisted = false; }
       window.SPAnalytics?.track('settings_changed', { setting: 'discord_notify' });
+      if (persisted) window.SPSettings?.saved();
+      else window.SPSettings?.error('Discord announce applies now, but could not be saved on this PC.');
     };
     toggleRow.append(toggle, el('span', 'Announce shared endings in linked channels'));
     box.append(toggleRow);

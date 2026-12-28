@@ -1,0 +1,223 @@
+/* Savepoint auto-update — quiet card + Settings > About home
+   (docs/DESIGN-SYSTEM.md, Auto-update). B+C tool moment: a
+   surface-3 slab in the content corner with the accent bar and
+   hard offset of a toast, mono kicker, Anton title, word actions.
+   Never modal, never steals focus; src/update.js queues it while
+   Capture Game records or the quick-log is open. The accent token
+   carries every live mark, so the user's chosen colour follows. */
+
+/* Content corner: bottom-right of the scrolling column, clear of
+   the 232px sidebar on wide windows. Below panels/modals (60) and
+   the palette (90): a foreground surface always owns the screen. */
+.update-corner {
+  position: fixed;
+  right: var(--space-lg);
+  bottom: var(--space-lg);
+  z-index: 55;
+  width: min(384px, calc(100vw - 32px));
+}
+.update-corner[hidden] { display: none; }
+@media (max-width: 900px) {
+  .update-corner { right: var(--space-sm); bottom: var(--space-sm); }
+}
+
+.update-card {
+  background: var(--surface-3);
+  color: var(--bone);
+  border-left: 4px solid var(--accent);
+  border-radius: 0;
+  box-shadow: var(--shadow-hard);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  animation: update-in var(--dur-slow) var(--ease);
+}
+@keyframes update-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+/* The About home is the same card without the float: no shadow,
+   no entrance, it sits in the settings flow as a slab. */
+.update-about { margin-top: var(--space-sm); }
+.update-about .update-card {
+  background: var(--surface-1);
+  box-shadow: none;
+  animation: none;
+  max-width: 720px;
+}
+
+.update-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.update-kicker {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  line-height: var(--leading-meta);
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--accent-bright);
+  margin: 0;
+}
+.update-card.is-error .update-kicker { color: var(--destructive); }
+.update-dismiss {
+  flex: none;
+  background: none;
+  border: 0;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: var(--text-lead);
+  line-height: 1;
+  padding: var(--space-half);
+  margin: calc(-1 * var(--space-half)) calc(-1 * var(--space-half)) 0 0;
+  cursor: pointer;
+}
+.update-dismiss:hover { color: var(--bone); }
+.update-dismiss:focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: 2px;
+}
+
+.update-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--text-titulo-card);
+  line-height: var(--leading-title-sm);
+  text-transform: uppercase;
+  margin: var(--space-xs) 0 0;
+}
+.update-title .update-version { color: var(--accent-bright); }
+.update-body {
+  font-size: var(--text-apoio);
+  line-height: var(--leading-sm);
+  color: var(--muted-foreground);
+  margin: var(--space-xs) 0 0;
+  max-width: 48ch;
+}
+.update-detail {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  line-height: var(--leading-meta);
+  letter-spacing: .04em;
+  color: var(--faint);
+  margin: var(--space-xs) 0 0;
+  overflow-wrap: anywhere;
+}
+
+/* Release notes: expandable, plain text exactly as the release
+   shipped it, its own scroll so a long changelog never grows the
+   card over the content. */
+.update-notes {
+  margin-top: var(--space-sm);
+  padding: var(--space-sm);
+  background: var(--surface-2);
+  font-size: var(--text-apoio);
+  line-height: var(--leading-sm);
+  color: var(--text-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 192px;
+  overflow-y: auto;
+}
+.update-about .update-notes { background: var(--surface-2); }
+
+/* Downloading: ten squares lighting in the accent, percentage in
+   mono. Unknown total: squares breathe in sequence and the readout
+   is honest megabytes, never an invented percent. */
+.update-squares {
+  display: flex;
+  gap: var(--space-half);
+  margin-top: var(--space-sm);
+}
+.update-square {
+  width: 16px;
+  height: 16px;
+  background: var(--surface-2);
+}
+.update-about .update-square { background: var(--surface-3); }
+.update-square.is-lit { background: var(--accent); }
+.update-squares.is-unknown .update-square {
+  animation: update-square-pulse 1.1s var(--ease) infinite;
+}
+.update-squares.is-unknown .update-square:nth-child(2) { animation-delay: .11s; }
+.update-squares.is-unknown .update-square:nth-child(3) { animation-delay: .22s; }
+.update-squares.is-unknown .update-square:nth-child(4) { animation-delay: .33s; }
+.update-squares.is-unknown .update-square:nth-child(5) { animation-delay: .44s; }
+.update-squares.is-unknown .update-square:nth-child(6) { animation-delay: .55s; }
+.update-squares.is-unknown .update-square:nth-child(7) { animation-delay: .66s; }
+.update-squares.is-unknown .update-square:nth-child(8) { animation-delay: .77s; }
+.update-squares.is-unknown .update-square:nth-child(9) { animation-delay: .88s; }
+.update-squares.is-unknown .update-square:nth-child(10) { animation-delay: .99s; }
+@keyframes update-square-pulse {
+  0%, 100% { background: var(--surface-2); }
+  40% { background: var(--accent); }
+}
+.update-progress-readout {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  line-height: var(--leading-meta);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  margin: var(--space-xs) 0 0;
+}
+.update-progress-readout strong { color: var(--bone); }
+
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  margin-top: var(--space-sm);
+}
+.update-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  font-size: var(--text-apoio);
+  font-weight: 700;
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-md);
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+.update-primary:hover:not(:disabled) { background: var(--accent-bright); }
+.update-primary:active:not(:disabled) { background: var(--accent-deep); }
+.update-primary:disabled { opacity: .55; cursor: not-allowed; }
+.update-primary:focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: 2px;
+}
+.update-word {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: var(--text-apoio);
+  font-weight: 600;
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-half);
+  cursor: pointer;
+}
+.update-word:hover:not(:disabled) {
+  color: var(--bone);
+  text-decoration: underline;
+}
+.update-word:disabled { opacity: .45; cursor: not-allowed; }
+.update-word:focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: 2px;
+}
+.update-word[aria-expanded="true"] { color: var(--bone); }
+
+@media (prefers-reduced-motion: reduce) {
+  .update-card { animation: none; }
+  .update-squares.is-unknown .update-square { animation: none; }
+  .update-squares.is-unknown .update-square:first-child {
+    background: var(--accent);
+  }
+}

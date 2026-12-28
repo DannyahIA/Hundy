@@ -1,5 +1,123 @@
 # Publicar uma versão
 
+## v0.4.0 — rebranding completo (release normal, não pre-release)
+
+Fecha a nova direção visual (B+C: brutalismo editorial com
+organização de launcher) em todas as superfícies e sai como
+release normal — é a versão que o updater oferece como
+`latest`. As frentes 0.3.0–0.3.3 abaixo foram os passos
+validados tela a tela; a 0.4.0 junta tudo com as superfícies
+restantes e o acabamento do sistema:
+
+- Diary com hero pôster full-bleed (banner largo dissolvendo em
+  quadrados que respiram, inicial vazada invertendo, piso de
+  legibilidade), agrupamento Months/Years/All pendurado na
+  linha branca e Log acompanhando a rolagem.
+- Popup quick-log (`Ctrl+Alt+F9`) refeito: 9 posições em grade
+  3×3 nas Settings, peso médio de animação, hero escuro com
+  bleed, preview/trim ao lado do formulário.
+- Library, Discover e Shelf na família de grades editorial
+  (notch diagonal nas capas, hero do Discover na receita do
+  Diary, busca estilo Steam, filtros pendurados na regra).
+- Profile pôster de identidade (Top 10 reordenável por drag,
+  resumo da Shelf no hero, gráfico do ano em quadrados, year
+  card PNG), Community mídia-primeira com kudos/spoiler/soft
+  delete com desfazer, Friends com ticket de friend code e
+  barcode contido.
+- Settings no protótipo aprovado: linhas em regras, sem cards,
+  picker de acento com as 7 massas oficiais, posição do popup,
+  hotkey editável, estado de salvamento sempre nomeado.
+- Página de retorno do login Discord no navegador, na cor de
+  acento das Settings (sucesso com contagem tentando fechar a
+  aba e texto honesto quando o navegador recusa, cancelado e
+  erro com textos próprios, sem inventar identidade antes da
+  troca do código).
+- Selo queimado no clipe (card burn): massa de nota com notch,
+  slab Night, barcode do registro, entra como carimbo e sai
+  antes do último frame; preview no popup igual ao clipe.
+- Janela com chrome próprio: titlebar mínima de 32px como
+  conceito dentro do layout, estilo Discord, sem faixa
+  translúcida sobre o app (drag, duplo clique, controles
+  quadrados, fechar vermelho sólido no hover), heros de Diary,
+  Discover e Profile fluindo até o topo da janela e marca,
+  nome e controles invertendo contra o fundo como as fontes
+  sobre o hero, com feather de legibilidade só no canto dos
+  controles; painel direito
+  encaixado abaixo dela, scrollbars do sistema em toda
+  superfície e uma barra só por vez.
+- Superfícies restantes auditadas contra o design system:
+  painel direito (fecha deslizando na mesma curva de 220ms em
+  que a shell reflui), command palette, toasts com kicker mono,
+  year card com grade blueprint e fonte garantida, estados
+  vazios com marcas de registro e janela estreita (≤900px,
+  painel sobrepõe sem espremer).
+- Notificação de auto-update: o app avisa quando há versão nova
+  e pergunta antes de instalar; a checagem manual continua em
+  Settings → About. Publicar como release normal é o que faz o
+  endpoint `latest.json` apontar pra cá — pre-release não é
+  oferecida pelo updater.
+
+Instalador NSIS com a cara do protótipo sem forkar o template
+do Tauri (forkar obrigaria a ressincronizar a cada release do
+tauri-bundler e colocaria o caminho silencioso/passivo do
+updater na nossa mão): pôster lateral no Welcome/Finish
+(`src-tauri/windows/sidebar.bmp`), faixa de marca nas páginas
+internas (`header.bmp`, também no desinstalador), textos das
+páginas em `src-tauri/windows/hooks.nsh` (o hook que mata
+Savepoint/ffmpeg travando DLL continua verbatim), instalação só
+pro usuário atual, sem admin.
+
+Passo de termos: `bundle.licenseFile` aponta pra
+`src-tauri/windows/LICENSE.txt`, gerado verbatim de `docs/TERMS.md`
++ `docs/PRIVACY.md` por `scripts/generate-installer-license.py`
+(rodar de novo ao editar qualquer um dos dois). No NSIS é a página
+de licença logo depois do Welcome — só avança no "I Agree", antes
+da pasta e antes de copiar arquivo. O MSI mostra a mesma página do
+mesmo arquivo. Update silencioso/passivo pula páginas, como antes:
+aceite é ato da instalação interativa, não reperguntado a cada
+update.
+
+Opções honestas: atalho na área de trabalho e "abrir ao terminar"
+são os checkboxes da página final do próprio Tauri; "iniciar com o
+Windows" NÃO é ligado pelo instalador (NSIS stock não tem página
+de opções pra perguntar, e quem manda nisso é o app —
+bandeja/Settings, desligado por padrão); os textos apontam onde
+ligar. A tela de progresso é a nativa do MUI com linhas no tom do
+protótipo; quadrados acendendo + porcentagem em Anton exigiriam
+página customizada (template forkado, recusado acima).
+
+Desinstalador: a página de confirmação do Tauri já traz o checkbox
+"Delete the application data" desmarcado por padrão — desmarcado é
+"Keep my endings", marcado apaga
+`%APPDATA%\dev.dannyahia.savepoint` (diário, shelf, settings,
+buffer, clipes legados). Clipes prontos moram fora
+(`Videos\Savepoint` ou a pasta das Settings, capturada antes da
+remoção), então o pós-desinstalação pergunta por essa pasta à
+parte, só quando os dados foram apagados, caminho exato na tela,
+padrão manter; desinstalação silenciosa nunca apaga clipes
+(`/DELETEAPPDATA` cobre só os dados do app). A entrada "iniciar
+com o Windows" apontando pra pasta removida é limpa. Desinstalar
+pelo MSI não pergunta nada e mantém todos os dados.
+
+Limites honestos da 0.4.0: páginas internas do instalador são
+nativas do Windows (sem fork de template); o flyout de snap do
+Win11 no botão maximizar se perde com a titlebar própria (snap
+por drag e Win+setas continuam); o selo queimado usa Anton só
+se houver TTF instalado, senão Impact (o preview mostra Anton
+de verdade).
+
+Antes de publicar: rodar `supabase/015_top_ten_favorites.sql` e
+`supabase/016_favorite_position.sql` se ainda não rodaram (sem
+elas o Top 10 degrada sem perder favoritos), esperar o
+cache-warm da `main` ficar verde antes da tag, e testar no
+Windows: instalação limpa (pôster, "I Agree", pasta, checkboxes
+finais), update sobre a versão anterior (caminho
+silencioso/passivo + ffmpeg órfão + notificação), página de
+licença do MSI, desinstalar mantendo dados, desinstalar apagando
+dados + pergunta dos clipes, e pasta de clipes customizada.
+Publicar o draft como release **normal** (não marcar
+pre-release), senão o updater não oferece a 0.4.0.
+
 ## v0.3.3 — Rebranding Profile, Community and Friends
 
 Terceira frente de telas fechada e validada pelo mantenedor em

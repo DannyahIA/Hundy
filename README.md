@@ -102,27 +102,26 @@ capsules. Where the project is headed lives in `docs/ROADMAP.md`.
   (no re-encode); keyframes every 2 seconds keep it accurate to ~2s
   (it can start up to ~2s early, never late). Saving without trimming
   stays one tap.
-- **Score card (optional, off by default)**: a PlayStation
-  trophy-style acrylic arc band across the bottom of the clip —
-  faceted outline (diagonal down from the left, flat middle,
-  diagonal up on the right), the clip's own bottom strip blurred
-  and darkened behind it, Ultraviolet edge line. The game sits at the
-  left as a box protruding above the band: flat 2D cover or
-  pseudo-3D box with spine shading and a gentle perspective sway
-  (Settings). Game name small above the review, the review typing
-  itself out line by line with a cursor, your signature under it
-  (Settings → "Signed by"), score large on the right. Duration
-  configurable (2–15s). Burning re-encodes the whole clip in the
-  background (NVENC: well under clip duration; libx264: possibly
-  minutes), audio stream-copied untouched with track titles
-  preserved; leave it off and clips stay pure stream copy.
+- **Score seal (optional, off by default)**: a trophy stamp burned
+  into the clip, bottom-left — the score as a solid mass (your
+  accent for an 11, bone otherwise), then a solid Night slab with
+  a bone hairline: "Finished · Savepoint" kicker, game name in
+  Anton, finished date and your signature (Settings → "Signed
+  by", shown as @name) in mono, and a small barcode generated
+  from the record. It stamps in at 0.4s, holds, and leaves over
+  the last 0.8s of its window so the final frame is only the
+  game; duration configurable (2–15s, the hold absorbs the
+  setting). The solid slab reads on light and dark frames alike.
+  Burning re-encodes the whole clip in the background (NVENC:
+  well under clip duration; libx264: possibly minutes), audio
+  stream-copied untouched with track titles preserved; leave it
+  off and clips stay pure stream copy.
 - **Preview player**: the modal's Preview/Trim panel is a small
   editor-style player — play/pause, scrub timeline showing the
-  kept trim region, the score-card window and the playhead, and
-  Game/Discord/Mic chips for the audio layers. The banner is a
-  live HTML overlay synced to playback (same layout, arc,
-  typewriter and timing; font/blur rendering approximate), so
-  previewing never re-encodes anything.
+  kept trim region, the seal window and the playhead, and
+  Game/Discord/Mic chips for the audio layers. The seal is a
+  live HTML overlay synced to playback (same layout, barcode and
+  timing), so previewing never re-encodes anything.
 - **Background save**: pressing Save closes the modal immediately and
   the entry appears in the diary right away, marked **Processing**
   while trim, audio-track selection and the score-card burn run on a
@@ -142,8 +141,8 @@ capsules. Where the project is headed lives in `docs/ROADMAP.md`.
   entries pointing there keep playing, trimming and burning cards. The
   temporary capture ring, diary and settings stay in the app data
   directory.
-- **Settings**: modal position, score card on/off + duration +
-  signature name + 2D/3D box style, clip
+- **Settings**: modal position, score seal on/off + duration +
+  signature name, clip
   audio layers + game-audio source (isolated/system), clips folder,
   Start with Windows — persisted locally in `settings.json`.
 - **Want to play**: a someday shelf next to the diary. The "+ Want"
