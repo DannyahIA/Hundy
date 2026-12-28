@@ -63,16 +63,16 @@ body { font-size: var(--text-corpo); line-height: var(--leading-body); }
     font-size: var(--text-meta); line-height: var(--leading-meta);
     letter-spacing: .08em;
   }
-  /* Capture status stacks: dot + copy on one line, toggle full
-     width below -- nothing squeezed or truncated at 232px. */
+  /* Capture Game is its own control (Dan, 2026-12-28): dot,
+     label/status, and a play/stop symbol beside them -- no big
+     button underneath, nothing squeezed at 232px. */
   .capture-panel {
-    order: 3; flex-wrap: wrap;
+    order: 3; flex-wrap: nowrap;
     gap: var(--space-xs) var(--space-sm);
     padding: 0; min-width: 0;
   }
-  .capture-copy { flex: 1 1 96px; min-width: 0; }
+  .capture-copy { flex: 1 1 auto; min-width: 0; }
   .capture-copy strong, .capture-copy span { overflow-wrap: anywhere; }
-  #captureToggle { flex: 1 1 100%; }
   #logButton { order: 2; width: 100%; }
   .tabs {
     grid-column: 1; grid-row: 2 / span 4;
@@ -151,32 +151,99 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 39%);
   grid-template-rows: auto 1fr;
-  min-height: 480px;
-  margin: calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg)) var(--space-lg);
+  /* The poster grows by one stats strip (space-xl) and reserves
+     it as bottom padding: body/score keep their place, the mass
+     and its art run the full height, and the stats strip below
+     is pulled up into that reserve so the art ends exactly on
+     the white rule (Dan, 2026-12-27: "faça a imagem ir ate a
+     linha branca") -- no black gap between image and rule. */
+  min-height: calc(480px + var(--space-xl));
+  padding-bottom: var(--space-xl);
+  margin: calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg)) 0;
   background: var(--night);
   color: var(--bone);
 }
 .diary-hero[hidden] { display: none; }
-/* z2: accent mass, bleeds to the banner's own edges only; it
-   sits over the title block so a long title is cut at the seam,
-   never printed across the mass or the game card inside it. */
+/* z1: accent mass, bleeds to the banner's own edges only. It
+   is background, never foreground: header, title block and
+   score box all sit in front of it. Without art it is the
+   solid 39% mass on the right; with art it widens to 78% so
+   the banner can reach left toward the text and dissolve
+   there (see .hero-art mask), while the solid part of the
+   art still starts exactly at the old seam (61% of the hero,
+   halfway across the widened mass). */
 .hero-mass {
-  position: absolute; inset: 0 0 0 auto; z-index: 2;
+  position: absolute; inset: 0 0 0 auto; z-index: 1;
   width: 39%;
   background: var(--accent);
   overflow: hidden;
 }
+.hero-mass.has-art {
+  width: 78%;
+  /* Solid accent only under the solid half of the art; the
+     dissolve half shows the night ground through the mask
+     holes. This is also the loading state: never a solid
+     accent slab behind the title. */
+  /* Feathered, never a hard stop at the seam: a 50% hard edge
+     showed as a residual vertical line where the dissolve met
+     the solid art (Dan, 2026-12-28). The accent only backs the
+     loading state; once art lands it is covered. */
+  background: linear-gradient(to right, transparent 42%, var(--accent) 58%);
+}
 /* The game's art fills the WHOLE mass (Dan, 2026-12-27):
    full-bleed edge to edge, no contained card, no border, no
-   shadow, no margin. The accent survives as a seam line on the
-   mass's left edge plus button/meta/selection elsewhere, so the
-   identity holds on any of the 7 accents. No art (or art that
+   shadow, no margin. No accent seam line divides the hero
+   (Dan, 2026-12-28: "tira essa linha do meio do hero, deixa so
+   o efeito e a imagem") -- the accent lives on buttons, meta
+   and sidebar selection, so the identity holds on any of the
+   7 accents. No art (or art that
    fails every fallback) removes .has-art and the solid accent
    mass + cut initial return exactly as before. */
 .hero-art {
   position: absolute; z-index: 1;
   inset: 0;
   margin: 0;
+  /* Pixel dissolve on the left half (Dan, 2026-12-28): the
+     banner reaches toward the text and breaks into squares --
+     rows of varying lengths, some longer, some shorter, with
+     scattered precursor squares -- instead of a smooth
+     gradient fade. The masks are generated deterministically
+     in app.js (heroDissolveMasks) as SVGs of square cells:
+     sparse/faint at the left edge, denser toward the seam.
+     Masks live on the dissolve layers only, never on the
+     initial or scrim. */
+}
+.hero-art-layer { position: absolute; inset: 0; }
+/* Solid half, right of the seam: clipped, unmasked, static.
+   The banner's solid part, score and initial never animate --
+   only the dissolve squares breathe. */
+.hero-art-solid { clip-path: inset(0 0 0 calc(50% - 3px)); }
+/* Dissolve half, left of the seam: three layers, rows dealt
+   round-robin between them, each breathing on its own slow
+   cycle (Dan, 2026-12-28: leve variação de transparência, bem
+   pouco, sutil é a palavra). Amplitude is 6 points of opacity
+   peak to peak (.94 to 1) over 7.5-13.5s, desynchronised by
+   duration and negative delay so rows never pulse as one
+   block. Opacity only: compositor work, no layout, no paint
+   of anything but these three layers on the one hero. */
+.hero-art-dissolve {
+  /* Overlap the solid layer by a few px (and the mask squares
+     run past the seam at full opacity): identical art over
+     identical art cannot seam, whatever the breathing phase. */
+  clip-path: inset(0 calc(50% - 3px) 0 0);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  will-change: opacity;
+  animation: hero-breathe 9s ease-in-out infinite alternate;
+}
+.hero-breathe-0 { animation-duration: 7.5s; animation-delay: -2s; }
+.hero-breathe-1 { animation-duration: 10.5s; animation-delay: -6s; }
+.hero-breathe-2 { animation-duration: 13.5s; animation-delay: -4s; }
+@keyframes hero-breathe {
+  from { opacity: .94; }
+  to { opacity: 1; }
 }
 .hero-art-cover {
   position: absolute; inset: 0;
@@ -190,14 +257,54 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
 /* While art loads (or if it never lands) the accent mass shows
    through under the cut initial -- never a placeholder slab. */
 .hero-art-cover .cover-fallback { opacity: 0; }
-.hero-mass.has-art { border-left: 4px solid var(--accent); }
+/* Banner art in a near-square/tall mass: cover crops the sides,
+   so bias the focal point slightly above center where banner
+   subjects usually sit; never distort. */
+.hero-art-cover img { object-position: 50% 38%; }
+/* Legibility floor over the dissolve (Dan, 2026-12-28):
+   inversion alone washes out on mid-tone or busy art, so the
+   art darkens where text lives. This layer sits above the
+   mass/dissolve and below every text block: strongest at the
+   left and bottom (title, review, counters), feathering out
+   before the seam so the solid banner and its subject stay
+   clean. Squares still read through it on the right side of
+   the title; they just stop competing with the glyphs. */
+.diary-hero:has(.hero-mass.has-art)::before {
+  content: ""; position: absolute; inset: 0; z-index: 2;
+  background:
+    linear-gradient(to right,
+      rgb(5 8 7 / .84) 0%, rgb(5 8 7 / .58) 34%,
+      rgb(5 8 7 / .18) 52%, transparent 68%),
+    linear-gradient(to top,
+      rgb(5 8 7 / .68) 0%, rgb(5 8 7 / .3) 30%, transparent 52%);
+  /* No hard stop at the seam (Dan, 2026-12-28: the residual
+     line): both floors feather out across it, so the only
+     transition left is image -> dissolve squares. */
+  -webkit-mask-image: linear-gradient(to right, #000 54%, transparent 72%);
+  mask-image: linear-gradient(to right, #000 54%, transparent 72%);
+  pointer-events: none;
+}
 /* Scrim only where text lives: dark at the top for the Log
-   action, dark at the bottom for score/rec. Middle stays art. */
+   action, darkest at the bottom-right corner for score/rec and
+   the counters on the white rule. This is the contrast floor
+   for the inverted score: even near-white art is pulled down
+   to a dark backdrop here, so white+difference lands near
+   white instead of washing to grey, and busy detail is
+   quieted where the small labels sit. Middle stays art.
+   Confined to the solid half; the dissolve gets its own
+   floor from the hero layer above. */
 .hero-mass.has-art::after {
   content: ""; position: absolute; inset: 0; z-index: 2;
   background:
-    linear-gradient(to bottom, rgb(0 0 0 / .45), transparent 22%),
-    linear-gradient(to top, rgb(0 0 0 / .6), transparent 46%);
+    radial-gradient(130% 78% at 100% 100%,
+      rgb(0 0 0 / .9) 0%, rgb(0 0 0 / .68) 44%, transparent 74%),
+    linear-gradient(to bottom, rgb(0 0 0 / .58), transparent 24%),
+    linear-gradient(to top, rgb(0 0 0 / .82), rgb(0 0 0 / .38) 34%, transparent 58%);
+  /* Feathered in across the seam -- a background-size hard
+     edge at 50% was half the residual line. Full strength
+     only where Log/score/counters actually sit. */
+  -webkit-mask-image: linear-gradient(to right, transparent 40%, #000 56%);
+  mask-image: linear-gradient(to right, transparent 40%, #000 56%);
   pointer-events: none;
 }
 /* The cut outlined initial is a graphic layer OVER the mass --
@@ -209,9 +316,15 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
    same signature as the score. */
 .hero-initial {
   position: absolute; z-index: 3;
-  top: calc(-1 * var(--space-xl)); right: calc(-1 * var(--space-lg));
+  /* One named ghost step larger (Dan, 2026-12-28: more poster
+     presence above YOUR SCORE), pulled further past the top
+     and right edges so the growth reads as scale, not as the
+     letter descending into the score block. It stays inside
+     the mass stacking context, behind the header/Log button
+     and score box, so neither loses legibility. */
+  top: calc(-2 * var(--space-xl)); right: calc(-1 * var(--space-xl));
   font-family: var(--font-display);
-  font-size: var(--text-ghost);
+  font-size: var(--text-ghost-lg);
   line-height: 1;
   color: transparent;
   -webkit-text-stroke: 2px var(--accent-ink);
@@ -219,9 +332,9 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
   pointer-events: none;
 }
 .hero-mass.has-art .hero-initial {
-  -webkit-text-stroke: 2px #fff;
+  -webkit-text-stroke: 3px #fff;
   mix-blend-mode: difference;
-  opacity: .9;
+  opacity: 1;
 }
 /* z4: screen header over the poster, inverted, functional */
 .hero-head {
@@ -232,27 +345,64 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
   padding: var(--space-lg) var(--space-lg) 0;
 }
 .hero-eyebrow {
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95), 0 2px 14px rgb(0 0 0 / .8);
   font-family: var(--font-mono); font-size: var(--text-meta);
   line-height: var(--leading-meta); font-weight: var(--weight-meta);
   letter-spacing: .12em; text-transform: uppercase;
   color: var(--accent-bright); margin: 0 0 var(--space-xs);
 }
 .hero-subtitle {
+  color: #fff;
+  text-shadow: 0 2px 3px rgb(0 0 0 / .9), 0 4px 24px rgb(0 0 0 / .75);
   font-family: var(--font-display);
   font-size: var(--text-display-sm); line-height: var(--leading-display-sm);
   text-transform: uppercase; margin: 0;
 }
 .hero-log { flex: none; }
-/* z1: dominant title block, under the mass seam */
+/* Sticky Log (Dan, 2026-12-28): the button rides the scroll,
+   keeping its hero spacing from the top and right edges, so
+   logging is one click away down in the grid. Sticky proper
+   cannot leave the hero (overflow hidden clips it at the
+   poster's bottom edge), so it is fixed inside the content
+   area instead: same top/right offsets it has in the hero
+   head (space-lg), sliding left by the panel width when a
+   right panel opens so it never sits under the drawer.
+   z40: above covers, below panels/palette (z50+). It only
+   exists while the Diary hero is up -- other views hide the
+   whole section, the empty diary hides the hero, and the
+   sidebar button returns in both cases (rule above), so
+   there is never a duplicate. Hard shadow + accent mass
+   keep it readable over any cover passing behind. Narrow
+   windows keep it in the hero head: fixed would jump over
+   the topbar there. */
+@media (min-width: 901px) {
+  .hero-log {
+    position: fixed; z-index: 40;
+    top: var(--space-lg); right: var(--space-lg);
+    box-shadow: var(--shadow-hard);
+    transition: right var(--dur-slow) var(--ease);
+  }
+  body.panel-detail-open .hero-log {
+    right: calc(var(--panel-w) + var(--space-lg));
+  }
+  body.panel-log-open .hero-log {
+    right: calc(var(--panel-w-log) + var(--space-lg));
+  }
+}
+/* z3: dominant title block, IN FRONT of the banner dissolve --
+   the art reaches toward the text as background, the text
+   never goes under it. Soft shadow only as insurance where
+   dissolve squares pass behind glyphs. */
 .hero-body {
-  position: relative; z-index: 1;
+  position: relative; z-index: 3;
+  text-shadow: 0 2px 3px rgb(0 0 0 / .92), 0 6px 32px rgb(0 0 0 / .78);
   padding: var(--space-xl) var(--space-lg) var(--space-lg);
   align-self: end;
   min-width: 0;
 }
 .hero-meta {
   font-family: var(--font-mono); font-size: var(--text-meta);
-  line-height: var(--leading-meta); font-weight: var(--weight-meta);
+  line-height: var(--leading-meta); font-weight: 700;
   letter-spacing: .12em; text-transform: uppercase;
   color: var(--accent-bright); margin: 0 0 var(--space-sm);
 }
@@ -260,10 +410,21 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
   font-family: var(--font-display);
   font-size: clamp(var(--text-poster-sm), 7cqi, var(--text-poster));
   line-height: .9; text-transform: uppercase;
-  color: transparent; -webkit-text-stroke: 2px var(--bone);
+  /* Quiet outlined layer, subordinate to the giant title
+     (Dan, 2026-12-28: the legibility pass made it compete
+     with the game name -- revert). Thin bone stroke, no halo;
+     the darkening floor behind it keeps it from vanishing
+     over the squares. */
+  color: transparent; -webkit-text-stroke: 1.5px rgb(244 242 236 / .8);
   margin: 0;
 }
 .hero-title {
+  color: #fff;
+  /* Dark edge painted behind the fill: the giant name keeps a
+     hard silhouette where dissolve squares pass behind it,
+     on light art as much as dark. */
+  -webkit-text-stroke: 2px rgb(0 0 0 / .78);
+  paint-order: stroke fill;
   font-family: var(--font-display); font-weight: 400;
   font-size: clamp(var(--text-poster), 11cqi, var(--text-poster-max));
   line-height: .92; text-transform: uppercase;
@@ -274,7 +435,7 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
 }
 .hero-review {
   font-size: var(--text-corpo); line-height: var(--leading-body);
-  color: var(--muted-foreground);
+  color: rgb(255 255 255 / .9);
   max-width: 44ch; margin: var(--space-md) 0 0;
   display: -webkit-box; -webkit-line-clamp: 3;
   -webkit-box-orient: vertical; overflow: hidden;
@@ -298,22 +459,72 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
   font-size: clamp(var(--text-poster-xl), 12cqi, var(--text-score));
   line-height: .9; margin: var(--space-sm) 0 0;
 }
-/* Over the art background the whole score block inverts --
-   "Your score", clip state and the protagonist numeral react
-   against the art itself (white + difference, the reactive
-   signature), never plain bone text with a shadow. The bottom
-   scrim darkens the backdrop so the inversion lands near-white
-   and stays legible. */
+/* Over the art background only the protagonist numeral keeps
+   the reactive inversion (white + difference, black stroke
+   behind the fill): the corner scrim pulls any art -- near-
+   white, saturated, busy -- down to a dark backdrop first, so
+   the inversion lands near-white with a dark edge instead of
+   washing to grey. The small labels are plain white with a
+   hard shadow: at meta size, inversion alone is not readable
+   on every cover (Dan, 2026-12-28), and white over the scrim
+   reads at a glance. */
 .diary-hero:has(.hero-mass.has-art) .hero-scorebox {
   color: #fff;
+}
+.diary-hero:has(.hero-mass.has-art) .hero-yourscore,
+.diary-hero:has(.hero-mass.has-art) .hero-rec {
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .98), 0 2px 12px rgb(0 0 0 / .9);
+}
+.diary-hero:has(.hero-mass.has-art) .hero-score {
   mix-blend-mode: difference;
+  -webkit-text-stroke: 3px #000;
+  paint-order: stroke fill;
 }
 .diary-hero:has(.hero-mass.has-art) .hero-log {
   background: var(--accent); color: var(--accent-ink);
 }
-.diary-subhead { margin-top: 0; }
+/* Stats strip: base of the poster, not a band below it. Pulled
+   up into the hero's reserved bottom strip, exactly space-xl
+   tall, so its white rule is the hero's bottom edge and the
+   art/mass touches the rule. Left label sits on the night
+   ground; right counters are plain white on a feathered dark
+   backing over the art (small text never relies on inversion
+   alone).
+   Only while the hero is visible -- empty diary keeps the
+   plain strip in normal flow. */
+#diaryHero:not([hidden]) + .diary-subhead {
+  position: relative; z-index: 5;
+  min-height: var(--space-xl);
+  margin-top: calc(-1 * var(--space-xl));
+  padding: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: var(--space-xs);
+}
+/* The white rule is this strip's bottom border; the controls
+   hang below it (see .diary-controls), so the strip itself
+   carries no bottom margin -- the controls row owns the
+   breathing room before the grid. */
+.diary-subhead { margin-bottom: 0; }
+#diaryHero:not([hidden]) + .diary-subhead .eyebrow { margin-bottom: 0; }
+/* No-art fallback: counters sit on the solid accent mass. */
+#diaryHero:not([hidden]) + .diary-subhead .diary-stats {
+  color: var(--accent-ink);
+}
+#diaryHero:has(.hero-mass.has-art) + .diary-subhead .diary-stats {
+  /* Counters are small functional text over art: plain white on
+     a feathered dark backing that fades leftward into the
+     poster (never an opaque box, never inversion alone). */
+  color: #fff;
+  font-weight: 700;
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-2xl);
+  background: linear-gradient(to left,
+    rgb(0 0 0 / .78) 0%, rgb(0 0 0 / .58) 68%, transparent 100%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / .98), 0 2px 10px rgb(0 0 0 / .85);
+}
 @media (max-width: 900px) {
-  .diary-hero { margin: 0 0 var(--space-lg); min-height: 400px;
+  .diary-hero { margin: 0; min-height: calc(400px + var(--space-xl));
     grid-template-columns: minmax(0, 1fr) minmax(160px, 39%); }
   .hero-subtitle { font-size: var(--text-titulo-card); line-height: var(--leading-title-sm); }
   .hero-body, .hero-scorebox { padding: var(--space-lg) var(--space-md) var(--space-md); }
@@ -326,6 +537,36 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
   grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
   gap: var(--space-md);
 }
+/* Month separators in the Diary grid (Dan, 2026-12-28):
+   structure, not poster -- Anton card-title step, hairline
+   running from the words, count as mono metadata. Full row,
+   extra space above each month but the first (the grid gap
+   already separates it from the stats strip). */
+.diary-month {
+  grid-column: 1 / -1;
+  display: flex; align-items: baseline; gap: var(--space-sm);
+  margin: var(--space-md) 0 0;
+}
+.diary-month:first-child { margin-top: 0; }
+.diary-month-label {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: var(--text-titulo-card);
+  line-height: var(--leading-title-sm);
+  text-transform: uppercase; letter-spacing: .01em;
+  color: var(--bone);
+}
+.diary-month::after {
+  content: ""; flex: 1; order: 1;
+  border-top: 1px solid var(--divider);
+  transform: translateY(-4px);
+}
+.diary-month-count {
+  order: 2;
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  line-height: var(--leading-meta); font-weight: var(--weight-meta);
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--faint); font-variant-numeric: tabular-nums;
+}
 .card { background: none; border: 0; padding: 0; text-align: left; }
 .card-name {
   display: block; margin-top: var(--space-xs);
@@ -336,7 +577,16 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
 .rating-badge {
   font-family: var(--font-display);
   font-size: var(--text-titulo-card); line-height: 1;
-  mix-blend-mode: difference; color: var(--bone);
+  /* Solid white slab, black digits, hard accent shadow: the old
+     white+difference notch inverted the cover behind it and the
+     digits washed out on mid-tone art (same legibility point as
+     the hero, Dan 2026-12-28). White reads on every cover. */
+  background: #fff; color: #000;
+  mix-blend-mode: normal;
+  box-shadow: 4px 4px 0 var(--accent);
+}
+.rating-badge.tier-mid, .rating-badge.tier-low {
+  background: #fff; color: #000;
 }
 .list-filters, .segmented { gap: var(--space-xs); margin-bottom: var(--space-md); }
 .list-chip, .segmented-btn {
@@ -345,6 +595,82 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
 }
 .list-chip.is-active, .segmented-btn.is-active {
   background: var(--accent); color: var(--accent-ink); font-weight: var(--weight-lead);
+}
+/* Diary controls hang below the white rule (Dan's edit,
+   2026-12-28): counters stay above the rule at the right edge,
+   filter chips + grouping switch sit under it, right-aligned
+   and glued to it like tabs, compact. The grid breathes
+   normally after them. Narrow windows: controls stay right
+   under the rule, wrapping among themselves, never squeezing
+   the counters above. */
+.diary-strip-right {
+  display: flex; align-items: center; justify-content: flex-end;
+  flex-wrap: wrap; gap: var(--space-xs) var(--space-sm);
+  margin-left: auto; min-width: 0;
+}
+.diary-controls {
+  display: flex; align-items: flex-start; justify-content: flex-end;
+  flex-wrap: wrap; gap: var(--space-half);
+  margin: 0 0 var(--space-md);
+}
+.diary-controls .list-filters,
+.diary-controls .diary-grouping {
+  display: flex; flex-wrap: wrap; justify-content: flex-end;
+  gap: 2px; margin: 0;
+}
+.diary-controls .list-chip,
+.diary-controls .segmented-btn {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta); line-height: var(--leading-meta);
+  padding: var(--space-half) var(--space-xs);
+  letter-spacing: .08em; text-transform: uppercase;
+  white-space: nowrap; cursor: pointer;
+  /* Dark translucent slab: readable over art, over the solid
+     accent mass and on the night ground alike. Active is the
+     white of the rule itself, black digits -- part of the line,
+     and never accent-on-accent in the no-art fallback. */
+  background: rgb(0 0 0 / .55); color: var(--bone);
+  text-shadow: 0 1px 2px rgb(0 0 0 / .9);
+}
+.diary-controls .list-chip:hover,
+.diary-controls .segmented-btn:hover { background: rgb(0 0 0 / .78); }
+.diary-controls .list-chip.is-active,
+.diary-controls .segmented-btn.is-active {
+  background: #fff; color: #000; font-weight: 700;
+  text-shadow: none;
+}
+.diary-controls .list-chip:focus-visible,
+.diary-controls .segmented-btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+/* Capture play/stop symbol button. */
+.capture-toggle {
+  flex: none;
+  width: 40px; height: 40px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface-2); color: var(--bone);
+  border: 0; border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.capture-toggle:hover:not(:disabled) { background: var(--surface-3); color: var(--accent); }
+.capture-toggle:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.capture-toggle:disabled { opacity: .45; cursor: default; }
+.capture-symbol { display: block; }
+.capture-symbol.is-play {
+  width: 0; height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-left: 14px solid currentColor;
+  margin-left: 2px;
+}
+.capture-symbol.is-stop {
+  width: 14px; height: 14px;
+  background: var(--accent);
+}
+.capture-toggle:hover:not(:disabled) .capture-symbol.is-stop {
+  background: var(--accent-bright);
 }
 .search-field input, input[type="search"], input[type="text"],
 input[type="number"], input[type="date"], textarea, select {
@@ -363,8 +689,10 @@ input[type="number"], input[type="date"], textarea, select {
 .btn-ghost { background: var(--surface-2); color: var(--bone); }
 .btn-small { padding: var(--space-half) var(--space-sm); }
 
-/* ---------- insights: numbers protagonist, no blueprint ---------- */
-.insights { padding: 0; border: 0; }
+/* ---------- year insights on Profile (moved from Diary,
+   Dan 2026-12-28): numbers protagonist, chart of stacked
+   squares, no blueprint, no thin line over empty axis ---------- */
+.insights { padding: 0; border: 0; margin: var(--space-lg) 0; }
 .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-md); }
 .insight-stat { background: var(--surface-1); padding: var(--space-md); }
 .insight-stat b {
@@ -376,7 +704,60 @@ input[type="number"], input[type="date"], textarea, select {
   font-family: var(--font-mono); font-size: var(--text-meta);
   letter-spacing: .12em; text-transform: uppercase; color: var(--faint);
 }
-.insight-chart { margin-top: var(--space-md); background: var(--surface-1); padding: var(--space-md); }
+.insight-chart { margin-top: var(--space-md); background: var(--surface-1); padding: var(--space-lg) var(--space-md) var(--space-md); }
+.chart-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--space-md); margin-bottom: var(--space-lg);
+}
+.chart-title, .chart-peak {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .12em; text-transform: uppercase; margin: 0;
+}
+.chart-title { color: var(--bone); }
+.chart-peak { color: var(--accent-bright); }
+.chart-cols {
+  display: grid; grid-template-columns: repeat(12, 1fr);
+  gap: var(--space-sm); align-items: end;
+  border-bottom: 2px solid var(--bone);
+  padding-bottom: 0;
+}
+.chart-col { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-xs); min-width: 0; }
+.chart-value {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: var(--text-titulo-card); line-height: 1;
+  color: var(--bone); text-align: center; min-height: var(--text-titulo-card);
+}
+.chart-col.is-peak .chart-value { color: var(--accent-bright); }
+.chart-stack {
+  display: flex; flex-direction: column-reverse; gap: var(--space-half);
+  justify-content: flex-start; min-height: 32px;
+}
+.chart-square { display: block; background: var(--bone); }
+.chart-col.is-peak .chart-square { background: var(--accent); }
+.chart-slab {
+  display: block; background: var(--bone);
+  -webkit-mask-image: repeating-linear-gradient(to top, #000 0 12px, transparent 12px 16px);
+  mask-image: repeating-linear-gradient(to top, #000 0 12px, transparent 12px 16px);
+}
+.chart-col.is-peak .chart-slab { background: var(--accent); }
+.chart-tick { display: block; height: 4px; background: var(--faint); opacity: .45; }
+.chart-month {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .08em; text-transform: uppercase;
+  color: var(--faint); text-align: center;
+  padding: var(--space-xs) 0 var(--space-sm);
+}
+.chart-col.is-peak .chart-month { color: var(--bone); }
+.chart-col.is-empty .chart-month { opacity: .55; }
+.chart-distribution {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .08em; text-transform: uppercase;
+  color: var(--faint); margin: var(--space-md) 0 0;
+}
+.insights-note {
+  font-size: var(--text-corpo); color: var(--bone);
+  margin: var(--space-md) 0 0;
+}
 
 /* ---------- community / friends ---------- */
 .community-lede { font-size: var(--text-apoio); color: var(--muted-foreground); max-width: 64ch; }
@@ -509,4 +890,6 @@ input[type="number"], input[type="date"], textarea, select {
 }
 @media (prefers-reduced-motion: reduce) {
   .diary-hero *, .tab-button { transition: none; animation: none; }
+  /* Dissolve stays, breathing goes: static squares, as before. */
+  .hero-art-dissolve { animation: none; opacity: 1; will-change: auto; }
 }

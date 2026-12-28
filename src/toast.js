@@ -572,7 +572,7 @@
       );
     } else {
       setStatus('No clip saved', 'error');
-      showError('Capture may not be running. You can still log the game.');
+      showError('Capture Game may not be recording. You can still log the game.');
     }
 
     /* Nothing detected: the list still does not open by itself.

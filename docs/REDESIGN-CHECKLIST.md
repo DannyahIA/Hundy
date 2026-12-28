@@ -51,9 +51,78 @@ contract before it counts.
   while the hero is visible, brand/capture not clipped at 232px.
 - [x] Validated by Dan's Windows screenshots, 2026-12-27
   (hero with red and violet accents, cover grid below).
+- [x] Hero art/mass runs down to the white rule: stats strip is
+  the poster's base (counters plain white on a feathered dark
+  backing over the art, accent-ink on the solid-mass fallback),
+  no black gap above the rule.
+- [ ] Hero background is now the game's wide banner art
+  (library_hero / IGDB artwork first, cover fallback): check the
+  banner crop in the tall mass and score legibility on Dan's
+  screenshot.
+- [ ] Banner reaches left toward the title and dissolves into
+  squares of varying row lengths (deterministic SVG mask on the
+  art only, text in front): check dissolve density/legibility
+  where squares pass behind the title and review on Dan's
+  screenshot.
+- [ ] Seamless seam (Dan, 2026-12-28: residual line must vanish
+  completely, transition is image -> dissolve squares only):
+  layers overlap past the seam, mask squares run past it at
+  full opacity, every scrim/background feathers across it --
+  no hard edge anywhere at the seam. Check his crop: no
+  vertical line where dissolve meets solid art.
+- [ ] Dissolve squares breathe subtly (opacity .94–1, 3 row
+  groups, 7.5–13.5s desynchronised, reduced-motion off): Dan
+  approved the dissolve 2026-12-28 and asked for the breathing;
+  check on his screen that it reads as alive, not bizarre.
+- [ ] Legibility floor applied 2026-12-28 (darkening layer over
+  the dissolve, corner scrim under score/counters, small text
+  plain white bold, only the protagonist numeral inverts, title
+  dark stroke edge, card badge solid white/black): check on
+  Dan's screenshot, ideally with a light-cover game as latest
+  ending, that score labels, counters and title read at a glance
+  without the dissolve dying.
 - [ ] Still to check: very long game title cropping at the seam,
-  light-colored art under the inverted score block, hero with the
-  right panel open, narrow window hero.
+  hero with the right panel open, narrow window hero.
+- [ ] Sticky Log button (Dan, 2026-12-28, closing the page):
+  "+ Log a finished game" rides the scroll at its hero spacing
+  (fixed inside the content area -- sticky cannot leave the
+  overflow-hidden hero; slides left by the panel width when a
+  right panel opens, z40 under panels; narrow windows keep it
+  in the hero head). Check on his screen: no jump at scroll
+  start, readable over covers, no fight with the open panel,
+  sidebar button still single/absent as before.
+- [ ] Month separators in the grid (Dan, 2026-12-28): "Nov 2025"
+  editorial headers between month blocks, count as mono meta,
+  built from the visible list so filters leave no orphan
+  header. Check grouping, spacing and filter behavior on his
+  screenshot.
+- [ ] Grouping switch (Dan, 2026-12-28): small Months | Years |
+  All segmented, choice persisted in localStorage, **All is
+  the default** for anyone who never picked; years separate
+  as "2025", All is the old unseparated grid. Capture Game is
+  its own control: play triangle / stop square beside the
+  label, no big button underneath. Check both on his
+  screenshot.
+- [ ] Diary controls hang below the white rule (Dan's edit,
+  2026-12-28): counters above the rule at the right edge,
+  list-filter chips + grouping switch compact under the rule,
+  right-aligned and glued to it like tabs (dark slabs, active
+  = white of the rule, black digits); both choices persisted
+  (list filter too, stale saved filter dropped), All default.
+  Check on his screenshot against his edit: controls under
+  the rule, grid breathing after them, narrow window keeps
+  them right without squeezing the counters.
+
+- [ ] Final hero scale (Dan, 2026-12-28): hollow initial one
+  named ghost step larger (400px), cut further past the top
+  and right edges, still inverting over the art and behind
+  the Log button/score block. The page title stays on one
+  line ("Your endings, in the order they happened.") at his
+  correction. Check presence vs score/Log legibility on his
+  final screenshot.
+
+Diary is closed as a page, pending only Dan's final screenshot
+validating the items above.
 
 ## Library — applied, prototype pending
 
@@ -81,6 +150,14 @@ contract before it counts.
 
 - Name in Anton display, quiet meta, Top 4 with mono empty slots
   (`.profile-head`, `.top-four-grid` in `editorial.css`).
+- Year insights moved here from Diary (Dan, 2026-12-28): Diary
+  is hero + grid only. Chart redesigned as stacked squares --
+  one square per ending in its month column, peak month in
+  accent, empty months a faint tick, no y-axis/gridlines;
+  tiles shrink as the peak grows, segmented slab past a dozen.
+  Year selector + year-card PNG download work from Profile.
+- [ ] Validate the squares chart on Dan's screenshot with his
+  real year (few endings) and, if possible, a busier year.
 - [ ] Prototype pass: is Profile a poster moment (identity) or
   tool? Top 4 as tickets with contained barcode, or plain covers?
 - [ ] Recently-deleted list and stats in tool treatment.

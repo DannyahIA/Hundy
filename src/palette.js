@@ -20,7 +20,7 @@
     { id: 'go_settings', label: 'Go to Settings', hint: '8', run: clickTab('settings') },
     { id: 'search_discover', label: 'Search games in Discover', hint: '/', run: () => { clickTab('discover')(); $('discoverSearch')?.focus(); } },
     { id: 'search_library', label: 'Search installed games', hint: '', run: () => { clickTab('library')(); $('librarySearch')?.focus(); } },
-    { id: 'toggle_capture', label: 'Start or stop capture', hint: '', run: () => $('captureToggle')?.click() },
+    { id: 'toggle_capture', label: 'Start or stop recording', hint: '', run: () => $('captureToggle')?.click() },
     { id: 'shortcuts', label: 'Keyboard shortcuts', hint: '?', run: () => document.querySelector('dialog.keys')?.showModal() },
   ];
 

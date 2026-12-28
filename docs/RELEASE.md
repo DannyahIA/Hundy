@@ -1,17 +1,29 @@
 # Publicar uma versão
 
-## v0.2.0 — nova visão visual (B+C)
+## v0.3.0 — nova visão visual (B+C)
 
 Direção híbrida aprovada na página viva do design system em
 2026-12-27: brutalismo editorial com organização de launcher,
 fundamento de hierarquia visual, grade de 8 pontos, escala
 tipográfica 1.25 com degraus nomeados e hero full-bleed em
-camadas. Diary com pôster novo (arte do jogo como fundo em
-qualidade cheia, inicial vazada e nota invertendo sobre ela),
-sidebar quieta, barcode só em ticket, blueprint só como tempero.
-Atualização gradual tela por tela acompanhada em
-`docs/REDESIGN-CHECKLIST.md`. Bump minor porque é a nova cara do
-app, não correção.
+camadas. Diary fechado e validado por screenshot em 2026-12-28:
+hero full-bleed com o banner largo do jogo (Steam library_hero /
+artwork do IGDB, capa como fallback, sempre qualidade cheia)
+dissolvendo em quadrados de fileiras variadas que respiram de
+leve, sem costura na emenda, inicial vazada grande e nota
+invertendo com piso de legibilidade sobre qualquer arte; botão
+"+ Log a finished game" acompanha a rolagem; grade com
+separadores Months/Years/All (padrão All, escolha salva) pendurados
+na linha branca; gráfico do ano saiu do Diary e virou colunas de
+quadrados no Profile; sidebar com Capture Game (triângulo/quadrado,
+status Recording/Not recording). Barcode só em ticket, blueprint
+só como tempero. As demais telas seguem na atualização gradual
+acompanhada em `docs/REDESIGN-CHECKLIST.md` (popup quick-log é a
+próxima). Bump minor porque é a nova cara do app, não correção.
+
+Antes de publicar: rodar `supabase/014_audit_fixes.sql` e validar
+com duas contas, conferir o draft do workflow e testar o instalador
+antes de publicar o release.
 
 ## v0.1.2 — instalador não trava mais no ffmpeg
 

@@ -1224,6 +1224,13 @@ pub struct DiaryEntry {
     /// Steam appid when the game came from the installed-games list.
     pub appid: Option<u32>,
     pub cover_url: Option<String>,
+    /// Wide banner art (IGDB artwork/screenshot) captured at log
+    /// time for the Diary hero background; Steam entries derive
+    /// theirs from the appid in the UI instead. Local-only: sync
+    /// never uploads it and the merge preserves the local copy.
+    /// Old entries deserialize as `None`.
+    #[serde(default)]
+    pub banner_url: Option<String>,
     /// 0.0–10.0, one decimal place. See [`validate_rating`].
     pub rating: f32,
     pub review: String,
@@ -1554,6 +1561,9 @@ impl DiaryStore {
                         let local = self.entries[index].clone();
                         row.clip_path = local.clip_path;
                         row.screenshot_path = local.screenshot_path;
+                        if row.banner_url.is_none() {
+                            row.banner_url = local.banner_url;
+                        }
                         row.status = local.status;
                         row.status_message = local.status_message;
                         self.entries[index] = row;

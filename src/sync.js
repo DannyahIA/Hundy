@@ -218,7 +218,10 @@
     if (!deleted && typeof r.finished_at !== 'string') return null;
     return {
       id: r.id, game_name: r.game_name, appid: appidOrNull(r.appid),
-      cover_url: textOrNull(r.cover_url, 1024), rating,
+      cover_url: textOrNull(r.cover_url, 1024),
+      /* Banner art is captured locally at log time and never
+         uploaded; the core merge preserves the local copy. */
+      banner_url: null, rating,
       review: typeof r.review === 'string' ? r.review : '',
       clip_path: null, screenshot_path: null,
       finished_at: typeof r.finished_at === 'string' ? r.finished_at : '',

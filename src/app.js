@@ -8,6 +8,7 @@
     captureTitle: $('captureTitle'),
     captureMessage: $('captureMessage'),
     captureToggle: $('captureToggle'),
+    captureSymbol: $('captureSymbol'),
     logButton: $('logButton'),
     appWarning: $('appWarning'),
     errorBanner: $('errorBanner'),
@@ -30,11 +31,13 @@
     diaryEmptyLog: $('diaryEmptyLog'),
     topFour: $('topFour'),
     topFourGrid: $('topFourGrid'),
-    diaryInsights: $('diaryInsights'),
+    profileInsights: $('profileInsights'),
     insightsYear: $('insightsYear'),
     insightsBody: $('insightsBody'),
     downloadYearCard: $('downloadYearCard'),
     listFilters: $('listFilters'),
+    diaryGrouping: $('diaryGrouping'),
+    diaryGroupingButtons: Array.from(document.querySelectorAll('[data-diary-grouping]')),
     librarySubtitle: $('librarySubtitle'),
     librarySearch: $('librarySearch'),
     libraryLoading: $('libraryLoading'),
@@ -189,7 +192,21 @@
     loadingWishlist: false,
     wishlistBusy: new Set(),
     shelfFilter: 'all',
-    listFilter: null,
+    listFilter: (() => {
+      try {
+        return localStorage.getItem('savepoint.diaryListFilter') || null;
+      } catch { return null; }
+    })(),
+    /* Grouping default is All (Dan, 2026-12-28): no separators
+       until the user picks Months/Years. The saved key is only
+       ever written on an actual click, so a saved value is a
+       real choice and keeps winning over the default. */
+    diaryGrouping: (() => {
+      try {
+        const saved = localStorage.getItem('savepoint.diaryGrouping');
+        return ['months', 'years', 'all'].includes(saved) ? saved : 'all';
+      } catch { return 'all'; }
+    })(),
     insightsYear: null,
     loadingEntries: false,
     loadingGames: false,
@@ -487,7 +504,7 @@
     try {
       const path = await invoke('capture_screenshot');
       if (!path) {
-        showToast('No screenshot yet — the capture buffer is off or empty. Turn it on in Settings, or attach an image.');
+        showToast('No screenshot yet — Capture Game is not recording, or nothing has been recorded yet. Start recording or attach an image.');
         return;
       }
       if (kind === 'edit') state.editScreenshotPath = path;
@@ -549,6 +566,74 @@
     'capsule_231x87.jpg',
   ];
 
+  /* Wide banner art for the Diary hero background (Dan,
+     2026-12-28): the hero mass is a poster background, so it
+     wants the game's landscape banner, not the portrait cover.
+     Best first; every step falls through on 404 to the next,
+     then to the portrait cover chain, then to the solid mass. */
+  const BANNER_FILES = [
+    'library_hero_2x.jpg',
+    'library_hero.jpg',
+    'capsule_616x353.jpg',
+    'header.jpg',
+  ];
+
+  function steamAppId(url, appid) {
+    let id = appid === null || appid === undefined ? null : String(appid);
+    if (!id && url) {
+      const match = String(url).match(/steam\/apps\/(\d+)\//);
+      if (match) id = match[1];
+    }
+    return id && /^\d+$/.test(id) ? id : null;
+  }
+
+  function steamArtBases(url, id) {
+    const bases = [
+      'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + id + '/',
+      'https://cdn.cloudflare.steamstatic.com/steam/apps/' + id + '/',
+    ];
+    const payloadBase = url
+      ? String(url).match(new RegExp(
+          '^(https://(?:cdn\\.cloudflare\\.steamstatic\\.com|' +
+          'shared\\.akamai\\.steamstatic\\.com)[^?#]*/steam/apps/' + id + '/)'))
+      : null;
+    if (payloadBase && !bases.includes(payloadBase[1])) bases.unshift(payloadBase[1]);
+    return bases;
+  }
+
+  /* Ordered hero-background candidates for an entry, best first:
+     explicit wide art stored with the entry (IGDB artwork /
+     screenshot at t_1080p), Steam banner files interleaved per
+     host, then the full portrait cover chain as fallback. An
+     empty chain means solid accent mass + cut initial. */
+  function heroArtChain(entry) {
+    const chain = [];
+    const push = (candidate) => {
+      const src = candidate ? coverSrc(candidate) : null;
+      if (src && !chain.includes(src)) chain.push(src);
+    };
+    const wide = [entry.banner_url, entry.artwork_url, entry.hero_url];
+    for (const candidate of wide) {
+      if (candidate && /images\.igdb\.com/.test(candidate)) {
+        push(String(candidate).replace(/\/t_[^/]+\//, '/t_1080p/'));
+      }
+      push(candidate);
+    }
+    const artUrl = entry.cover_url || entry.screenshot_path;
+    const id = steamAppId(artUrl, entry.appid);
+    if (id) {
+      const bases = steamArtBases(artUrl, id);
+      for (const file of BANNER_FILES) {
+        for (const base of bases) push(base + file);
+      }
+    }
+    const igdbUpgrade = artUrl && /images\.igdb\.com/.test(artUrl)
+      ? [String(artUrl).replace(/\/t_[^/]+\//, '/t_1080p/')]
+      : undefined;
+    coverChain(artUrl, entry.appid, igdbUpgrade).forEach(push);
+    return chain;
+  }
+
   function coverChain(url, appid, coverUrls) {
     let id = appid === null || appid === undefined ? null : String(appid);
     if (!id && url) {
@@ -607,7 +692,7 @@
      never be swapped for the 300px WebP thumbnail the cover cache
      hands out -- stretched over the whole mass that reads as blur
      (Dan, 2026-12-27). Full-res covers load eager and keep the
-     chain's best URL (library_600x900_2x first for Steam). */
+     chain's best URL (banner art first for the hero). */
   function createCover(url, name, className, appid, coverUrls, options) {
     const fullRes = !!(options && options.fullRes);
     const cover = document.createElement('span');
@@ -637,7 +722,12 @@
     fallback.appendChild(fallbackTitle);
     cover.appendChild(fallback);
 
-    const chain = coverChain(url, appid, coverUrls);
+    /* options.chain: caller-ordered candidates (the hero's
+       banner-first chain). Sanitized and deduped here so no
+       caller can smuggle an off-allowlist URL into <img>. */
+    const chain = Array.isArray(options && options.chain)
+      ? [...new Set(options.chain.map((c) => coverSrc(c)).filter(Boolean))]
+      : coverChain(url, appid, coverUrls);
     if (chain.length) {
       const img = document.createElement('img');
       img.alt = '';
@@ -824,7 +914,7 @@
     return card;
   }
 
-  /* Diary insights (Letterboxd Year in Review + Wrapped, computed
+  /* Year insights (Letterboxd Year in Review + Wrapped, computed
      locally from entries the user already logged — no new data). */
   function diaryYears() {
     const years = new Set();
@@ -869,8 +959,8 @@
 
   function renderInsights() {
     const years = diaryYears();
-    if (!years.length || !els.diaryInsights) {
-      if (els.diaryInsights) els.diaryInsights.hidden = true;
+    if (!years.length || !els.profileInsights) {
+      if (els.profileInsights) els.profileInsights.hidden = true;
       return;
     }
     if (!years.includes(state.insightsYear)) state.insightsYear = years[0];
@@ -882,7 +972,7 @@
       els.insightsYear.appendChild(opt);
     });
     const st = yearStats(state.insightsYear);
-    els.diaryInsights.hidden = false;
+    els.profileInsights.hidden = false;
     els.insightsBody.textContent = '';
 
     const grid = document.createElement('div');
@@ -908,55 +998,86 @@
     }
     els.insightsBody.appendChild(grid);
 
-    /* Endings per month as a hard line (Dan: bars were not it).
-       A line needs a series, and months are the honest one;
-       score distribution stays as mono counts under the chart.
-       SVG by hand: blueprint grid, square points, accent line,
-       flat area at low opacity, no soft gradient. */
+    /* Endings per month as stacked squares (Dan, 2026-12-28:
+       prototype something better, and it lives on Profile now,
+       not Diary). One square per ending, stacked in its month
+       column -- the same square language as the hero dissolve,
+       honest with few data (his year: 4 endings, months of 1,
+       where the old thin line was mostly empty axis) and still
+       readable with many: tiles shrink as the peak grows, and
+       past a dozen the column becomes a segmented slab. Peak
+       month in accent, other months bone, empty months a faint
+       baseline tick. No y-axis, no gridlines: the count sits
+       on top of each column that has one. */
     const months = st.months;
-    /* Integer axis with headroom: with 2 endings in Dec the old
-       max=2 put the peak on the top gridline, its value label
-       clipped, and preserveAspectRatio="none" stretched the
-       720-wide viewBox across the full panel (~1300px), smearing
-       text and points horizontally. Headroom + true aspect
-       (CSS height auto) fixes both. */
-    const maxMonth = Math.max(...months, 1) + 1;
-    const W = 720, H = 240, PAD = { l: 36, r: 28, t: 26, b: 32 };
-    const x = (i) => PAD.l + (i * (W - PAD.l - PAD.r)) / 11;
-    const y = (n) => H - PAD.b - (n / maxMonth) * (H - PAD.t - PAD.b);
-    const pts = months.map((n, i) => [x(i), y(n)]);
-    const line = pts.map(([px, py], i) => (i ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1)).join(' ');
-    const area = line + ' L' + x(11).toFixed(1) + ' ' + (H - PAD.b) + ' L' + x(0).toFixed(1) + ' ' + (H - PAD.b) + ' Z';
-    const tickStep = maxMonth > 6 ? Math.ceil(maxMonth / 4) : 1;
-    const ticks = [];
-    for (let n = 0; n <= maxMonth; n += tickStep) ticks.push(n);
-    const gridLines = ticks.map((n) => {
-      const gy = y(n);
-      return '<line x1="' + PAD.l + '" y1="' + gy + '" x2="' + (W - PAD.r) + '" y2="' + gy + '" class="chart-grid"/>' +
-        '<text x="' + (PAD.l - 8) + '" y="' + (gy + 4) + '" class="chart-axis" text-anchor="end">' +
-        n + '</text>';
-    }).join('');
+    const peak = Math.max(...months, 0);
     const chart = document.createElement('div');
     chart.className = 'insight-chart';
     chart.setAttribute('role', 'img');
     chart.setAttribute('aria-label', 'Endings per month in ' + st.year + ': ' +
       months.map((n, i) => MONTHS[i] + ' ' + n).join(', '));
-    chart.innerHTML =
-      '<p class="chart-title">Endings per month</p>' +
-      '<svg viewBox="0 0 ' + W + ' ' + H + '" role="presentation" aria-hidden="true">' +
-      gridLines +
-      '<path d="' + area + '" class="chart-area"/>' +
-      '<path d="' + line + '" class="chart-line"/>' +
-      pts.map(([px, py], i) => months[i]
-        ? '<rect x="' + (px - 4) + '" y="' + (py - 4) + '" width="8" height="8" class="chart-point"/>' +
-          '<text x="' + px + '" y="' + (py - 12) + '" class="chart-value" text-anchor="middle">' + months[i] + '</text>'
-        : '').join('') +
-      MONTHS.map((m, i) => '<text x="' + x(i) + '" y="' + (H - 8) + '" class="chart-axis" text-anchor="' +
-        (i === 0 ? 'start' : i === 11 ? 'end' : 'middle') + '">' + m + '</text>').join('') +
-      '</svg>' +
-      '<p class="chart-distribution">Scores: ' +
-      st.distribution.map((n, b) => n ? (b === 11 ? '11' : b + 's') + ' ×' + n : '').filter(Boolean).join(' · ') +
-      '</p>';
+    const chartHead = document.createElement('div');
+    chartHead.className = 'chart-head';
+    const chartTitle = document.createElement('p');
+    chartTitle.className = 'chart-title';
+    chartTitle.textContent = 'Endings per month';
+    const chartPeak = document.createElement('p');
+    chartPeak.className = 'chart-peak';
+    chartPeak.textContent = peak
+      ? 'Peak · ' + MONTHS[st.busiestMonth] + ' · ' + peak
+      : 'No endings this year';
+    chartHead.append(chartTitle, chartPeak);
+    chart.appendChild(chartHead);
+
+    const cols = document.createElement('div');
+    cols.className = 'chart-cols';
+    /* Tile height by peak: few endings get poster squares,
+       many get smaller tiles, a huge month gets a slab whose
+       height is proportional (segmented by CSS). */
+    const tile = peak <= 4 ? 32 : peak <= 8 ? 24 : peak <= 14 ? 16 : 0;
+    months.forEach((n, i) => {
+      const col = document.createElement('div');
+      col.className = 'chart-col' + (n === peak && n > 0 ? ' is-peak' : '') +
+        (n === 0 ? ' is-empty' : '');
+      const value = document.createElement('span');
+      value.className = 'chart-value';
+      value.textContent = n ? String(n) : '';
+      const stack = document.createElement('div');
+      stack.className = 'chart-stack';
+      if (n && tile) {
+        for (let k = 0; k < n; k += 1) {
+          const sq = document.createElement('span');
+          sq.className = 'chart-square';
+          sq.style.height = tile + 'px';
+          stack.appendChild(sq);
+        }
+      } else if (n) {
+        const slab = document.createElement('span');
+        slab.className = 'chart-slab';
+        slab.style.height = Math.max(16, Math.round((n / peak) * 192)) + 'px';
+        stack.appendChild(slab);
+      } else {
+        const tick = document.createElement('span');
+        tick.className = 'chart-tick';
+        stack.appendChild(tick);
+      }
+      const label = document.createElement('span');
+      label.className = 'chart-month';
+      label.textContent = MONTHS[i];
+      col.append(value, stack, label);
+      cols.appendChild(col);
+    });
+    chart.appendChild(cols);
+
+    const dist = st.distribution
+      .map((n, b) => n ? (b === 11 ? '11' : b + 's') + ' ×' + n : '')
+      .filter(Boolean).join(' · ');
+    if (dist) {
+      const distEl = document.createElement('p');
+      distEl.className = 'chart-distribution';
+      distEl.textContent = 'Scores: ' + dist;
+      chart.appendChild(distEl);
+    }
     els.insightsBody.appendChild(chart);
 
     if (st.top) {
@@ -1080,6 +1201,7 @@
     copy.append(name, meta);
     els.profileHead.appendChild(copy);
     renderTopFour();
+    try { renderInsights(); } catch (err) { console.error('[savepoint] insights', err); }
     els.profileRecent.textContent = '';
     state.entries.slice(0, 8).forEach((entry) =>
       els.profileRecent.appendChild(createEntryCard(entry)));
@@ -1105,7 +1227,12 @@
     if (!els.listFilters) return;
     const lists = [...new Set(state.entries.flatMap(entryLists))]
       .sort((a, b) => a.localeCompare(b));
-    if (state.listFilter && !lists.includes(state.listFilter)) state.listFilter = null;
+    if (state.listFilter && !lists.includes(state.listFilter)) {
+      /* Saved filter whose list no longer exists: drop it and
+         forget it, so a stale choice cannot empty the grid. */
+      state.listFilter = null;
+      try { localStorage.removeItem('savepoint.diaryListFilter'); } catch { /* session only */ }
+    }
     els.listFilters.hidden = lists.length === 0;
     els.listFilters.textContent = '';
     const chip = (label, value) => {
@@ -1116,6 +1243,10 @@
       b.setAttribute('aria-pressed', String(state.listFilter === value));
       b.addEventListener('click', () => {
         state.listFilter = value;
+        try {
+          if (value) localStorage.setItem('savepoint.diaryListFilter', value);
+          else localStorage.removeItem('savepoint.diaryListFilter');
+        } catch { /* blocked storage: choice lasts the session */ }
         renderDiary();
       });
       els.listFilters.appendChild(b);
@@ -1132,6 +1263,72 @@
      Overflow is cut by the banner's own edges; sidebar, buttons
      and functional text are never overwritten. No barcode here:
      barcodes live small inside tickets/cards only. */
+  /* Pixel-dissolve mask for the hero banner (Dan, 2026-12-28):
+     the art reaches left toward the text and breaks into
+     squares -- rows of varying lengths, some longer, some
+     shorter -- instead of a smooth gradient fade. Deterministic
+     (fixed seed, same dissolve every render, no shimmer on
+     re-render) and irregular (no repeated texture): each row
+     starts at a different depth, precursor squares scatter
+     ahead of it, and opacity climbs toward the seam. Grid is
+     240x96 units with 6-unit cells, which lands near-square in
+     the widened mass; solid from x=120 (the seam) rightward.
+     Returns one mask per breathing group (Dan, 2026-12-28:
+     the squares "breathe" -- a very slight opacity variation,
+     subtle is the word): rows are dealt round-robin into
+     groups so neighbouring rows never pulse together, and each
+     group layer animates opacity only, on its own slow cycle.
+     The solid half is a separate unmasked layer and never
+     animates. One hero at a time, so the cost is three masked
+     layers on one screen, not per game in the grid. */
+  function heroDissolveMasks(groups = 3) {
+    let seed = 20261228;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    const cell = 6, seam = 120, height = 96;
+    const grouped = Array.from({ length: groups }, () => []);
+    let row = 0;
+    for (let y = 0; y < height; y += cell, row += 1) {
+      const rects = grouped[row % groups];
+      /* Row start depth: most rows begin mid-dissolve, a few
+         reach far left (long rows), a few barely leave the
+         seam (short rows). */
+      const reach = rand();
+      const start = Math.round((reach < 0.18
+        ? 12 + rand() * 30
+        : reach > 0.82
+          ? 84 + rand() * 30
+          : 42 + rand() * 48) / cell) * cell;
+      /* Precursor squares ahead of the row, sparser and fainter
+         the further they sit from it. */
+      for (let x = Math.max(0, start - 42); x < start; x += cell) {
+        const near = 1 - (start - x) / 48;
+        if (rand() < near * 0.75) {
+          rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(0.12 + near * 0.38).toFixed(2)}"/>`);
+        }
+      }
+      /* The row itself: squares from its start PAST the seam
+         (seam + 3 cells at full opacity, overlapping the solid
+         layer's identical art), opacity climbing, occasional
+         holes near the start so the edge reads as
+         disintegration, not a staircase. Ending rows exactly
+         at the seam left a residual vertical line where the
+         dissolve met the solid art (Dan, 2026-12-28): the
+         transition must be image -> squares only, no seam. */
+      for (let x = start; x < seam + cell * 3; x += cell) {
+        const t = Math.min(1, (x - start) / Math.max(cell, seam - start));
+        if (t < 0.25 && rand() < 0.3) continue;
+        rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(0.4 + t * 0.6).toFixed(2)}"/>`);
+      }
+    }
+    return grouped.map((rects) => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 ${height}" preserveAspectRatio="none">${rects.join('')}</svg>`;
+      return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    });
+  }
+
   function renderDiaryHero() {
     const host = els.diaryHero;
     if (!host) return;
@@ -1153,25 +1350,41 @@
     initial.className = 'hero-initial';
     initial.textContent = (name.trim()[0] || 'S').toUpperCase();
     mass.appendChild(initial);
-    /* The game's art is the mass's BACKGROUND, filling it edge to
-       edge (Dan, 2026-12-27) -- not a contained card, and never
+    /* The game's BANNER art is the mass's BACKGROUND, filling it
+       edge to edge (Dan, 2026-12-27/28) -- wide art first
+       (Steam library_hero, IGDB artwork/screenshot), portrait
+       cover only as fallback, never a contained card, and never
        over the style: the cut outlined initial stays on top of
        the art as a graphic layer, and the score block inverts
        against it. Full-res only: no 300px cache thumbnail here.
-       IGDB covers upgrade from t_cover_big to t_1080p. No art
-       (or art that fails every fallback) removes .has-art and
-       leaves the solid mass + cut initial exactly as before. */
-    const artUrl = entry.cover_url || entry.screenshot_path;
-    const heroCandidates = artUrl && /images\.igdb\.com/.test(artUrl)
-      ? [String(artUrl).replace(/\/t_[^/]+\//, '/t_1080p/')]
-      : undefined;
-    if (coverChain(artUrl, entry.appid, heroCandidates).length) {
+       No art (or art that fails every fallback) removes
+       .has-art and leaves the solid mass + cut initial. */
+    const heroChain = heroArtChain(entry);
+    if (heroChain.length) {
       const art = document.createElement('figure');
       art.className = 'hero-art';
       art.setAttribute('aria-hidden', 'true');
-      const cover = createCover(artUrl, name, 'cover hero-art-cover',
-        entry.appid, heroCandidates, { fullRes: true });
-      art.appendChild(cover);
+      /* Solid half: one unmasked layer clipped to the right of
+         the seam, never animated. Dissolve half: one layer per
+         breathing group, clipped left of the seam and masked to
+         its rows; only those layers' opacity animates. Every
+         layer loads the same chain (browser-cached, one decode
+         shared), so a fallback lands identically on all of them. */
+      const solid = document.createElement('div');
+      solid.className = 'hero-art-layer hero-art-solid';
+      const cover = createCover(heroChain[0], name, 'cover hero-art-cover',
+        null, undefined, { fullRes: true, chain: heroChain });
+      solid.appendChild(cover);
+      art.appendChild(solid);
+      heroDissolveMasks().forEach((mask, i) => {
+        const layer = document.createElement('div');
+        layer.className = `hero-art-layer hero-art-dissolve hero-breathe-${i}`;
+        layer.style.webkitMaskImage = mask;
+        layer.style.maskImage = mask;
+        layer.appendChild(createCover(heroChain[0], name, 'cover hero-art-cover',
+          null, undefined, { fullRes: true, chain: heroChain }));
+        art.appendChild(layer);
+      });
       mass.appendChild(art);
       mass.classList.add('has-art');
       new MutationObserver((_, observer) => {
@@ -1278,22 +1491,67 @@
 
     /* Settle the loading/empty/grid visibility before the
        decorative sections, and isolate those: a throw in
-       insights/filters/profile must never strand the diary on
+       filters/profile must never strand the diary on
        "Loading your diary…" (2026-12-26). */
+    /* Filters first: renderListFilters validates the restored
+       saved filter against the lists that still exist, so the
+       visible set below never uses a stale choice. */
+    try { renderListFilters(); } catch (err) { console.error('[savepoint] list filters', err); }
     const visible = state.listFilter
       ? state.entries.filter((e) => entryLists(e).includes(state.listFilter))
       : state.entries;
     els.diaryLoading.hidden = !state.loadingEntries;
     els.diaryEmpty.hidden = state.loadingEntries || count > 0;
     els.diaryGrid.hidden = state.loadingEntries || visible.length === 0;
-    try { renderInsights(); } catch (err) { console.error('[savepoint] insights', err); }
-    try { renderListFilters(); } catch (err) { console.error('[savepoint] list filters', err); }
     if (state.view === 'profile') {
       try { renderProfile(); } catch (err) { console.error('[savepoint] profile', err); }
     }
 
+    if (els.diaryGrouping) els.diaryGrouping.hidden = count === 0;
+    els.diaryGroupingButtons.forEach((button) => {
+      const active = button.dataset.diaryGrouping === state.diaryGrouping;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+
     els.diaryGrid.textContent = '';
-    visible.forEach((entry) => els.diaryGrid.appendChild(createEntryCard(entry)));
+    /* Group separators (Dan, 2026-12-28): all together with no
+       separators by default, as the grid was before; months
+       ("Nov 2025") or years ("2025") when picked. The grid is already
+       newest-first, so a header drops in whenever the group
+       changes. Built from the VISIBLE list, so a filter can
+       never leave an orphan header. Undated entries keep their
+       place and group under "Date unknown" in months/years. */
+    const groupOf = (entry) => {
+      if (state.diaryGrouping === 'all') return null;
+      const date = parseDate(entry.finished_at);
+      if (!date) return { key: 'undated', label: 'Date unknown' };
+      return state.diaryGrouping === 'years'
+        ? { key: String(date.getFullYear()), label: String(date.getFullYear()) }
+        : {
+            key: date.getFullYear() + '-' + date.getMonth(),
+            label: MONTHS[date.getMonth()] + ' ' + date.getFullYear(),
+          };
+    };
+    let currentGroup = null;
+    visible.forEach((entry) => {
+      const group = groupOf(entry);
+      if (group && group.key !== currentGroup) {
+        currentGroup = group.key;
+        const inGroup = visible.filter((e) => groupOf(e)?.key === group.key).length;
+        const sep = document.createElement('h3');
+        sep.className = 'diary-month';
+        const label = document.createElement('span');
+        label.className = 'diary-month-label';
+        label.textContent = group.label;
+        const count = document.createElement('span');
+        count.className = 'diary-month-count';
+        count.textContent = inGroup + (inGroup === 1 ? ' ending' : ' endings');
+        sep.append(label, count);
+        els.diaryGrid.appendChild(sep);
+      }
+      els.diaryGrid.appendChild(createEntryCard(entry));
+    });
     try { renderDiaryHero(); } catch (err) { console.error('[savepoint] diary hero', err); }
   }
 
@@ -1950,31 +2208,37 @@
     els.captureDot.className = 'capture-dot ' + (
       running ? 'is-running' : state.captureKnown ? 'is-stopped' : 'is-unknown'
     );
-    els.captureTitle.textContent = running
-      ? 'Capture running'
-      : state.captureKnown
-        ? 'Capture stopped'
-        : 'Capture unavailable';
-    els.captureMessage.textContent = state.capture.message || (
-      running
-        ? 'Buffering — the last ~' + bufferLabel() + ' can be saved as a clip.'
-        : state.captureKnown
-          ? 'Start the buffer before you finish a game.'
-          : isTauri
-            ? 'Could not read capture status.'
-            : 'Capture runs in the desktop app.'
-    );
-    els.captureMessage.title = els.captureMessage.textContent;
-
-    els.captureToggle.disabled = !isTauri || state.captureLoading || state.captureBusy;
-    els.captureToggle.textContent = state.captureBusy
-      ? 'Working…'
+    // Sidebar copy stays plain: the feature name on top, one simple
+    // recording state underneath. The backend's technical status
+    // message (fps / encoder / buffer) never reaches this panel.
+    els.captureTitle.textContent = 'Capture Game';
+    els.captureMessage.textContent = state.captureBusy
+      ? (running ? 'Stopping…' : 'Starting…')
       : state.captureLoading
         ? 'Checking…'
         : running
-          ? 'Stop capture'
-          : 'Start capture';
+          ? 'Recording'
+          : state.captureKnown
+            ? 'Not recording'
+            : isTauri
+              ? 'Status unknown'
+              : 'Desktop app only';
+    els.captureMessage.removeAttribute('title');
+
+    els.captureToggle.disabled = !isTauri || state.captureLoading || state.captureBusy;
+    /* The block is the control (Dan, 2026-12-28): triangle to
+       start, square to stop, beside the label -- no big button
+       underneath. Words live in the status line and in the
+       accessible name/tooltip. */
+    const action = running ? 'Stop recording' : 'Start recording';
+    els.captureToggle.setAttribute('aria-label', action);
+    els.captureToggle.title = action;
     els.captureToggle.setAttribute('aria-pressed', String(running));
+    els.captureToggle.classList.toggle('is-running', running);
+    if (els.captureSymbol) {
+      els.captureSymbol.className =
+        'capture-symbol ' + (running ? 'is-stop' : 'is-play');
+    }
   }
 
   async function loadCapture() {
@@ -1992,8 +2256,8 @@
       return null;
     } catch (err) {
       state.captureKnown = false;
-      state.capture = { running: false, message: 'Could not read capture status.' };
-      return 'capture status (' + errorMessage(err) + ')';
+      state.capture = { running: false, message: '' };
+      return 'recording status (' + errorMessage(err) + ')';
     } finally {
       state.captureLoading = false;
       updateCaptureUI();
@@ -2015,21 +2279,22 @@
         state.captureKnown = true;
       } else {
         const loadError = await loadCapture();
-        if (loadError) showError('Capture changed, but its status could not be refreshed: ' + loadError);
+        if (loadError) showError('Recording changed, but its status could not be refreshed: ' + loadError);
       }
       window.SPAnalytics?.track('capture_toggled', { running: state.capture.running });
       showToast(
-        state.capture.message ||
-          (state.capture.running ? 'Capture started.' : 'Capture stopped.')
+        state.capture.running
+          ? 'Capture Game is recording.'
+          : 'Capture Game is not recording.'
       );
     } catch (err) {
       showToast(
         'Could not ' + (command === 'start_capture' ? 'start' : 'stop') +
-          ' capture: ' + errorMessage(err),
+          ' recording: ' + errorMessage(err),
         'error'
       );
       state.captureKnown = false;
-      state.capture = { running: state.capture.running, message: 'Capture status unknown.' };
+      state.capture = { running: state.capture.running, message: '' };
     } finally {
       state.captureBusy = false;
       updateCaptureUI();
@@ -2199,9 +2464,9 @@
     const estimate = bufferDiskEstimate(clamped);
     els.bufferEstimate.textContent =
       'About ' + estimate.typical + ' of disk for a typical 1080p60 ' +
-      'buffer, up to about ' + estimate.max + ' at the encoder ' +
-      'bitrate cap. The ring buffer holds roughly that much on ' +
-      'disk while capture runs.';
+      'recording, up to about ' + estimate.max + ' at the encoder ' +
+      'bitrate cap. Savepoint holds roughly that much on disk ' +
+      'while Capture Game is recording.';
   }
 
   async function loadSettings() {
@@ -2332,7 +2597,7 @@
       state.games = [];
       state.wishlist = [];
       state.captureKnown = false;
-      state.capture = { running: false, message: 'Capture runs in the desktop app.' };
+      state.capture = { running: false, message: '' };
       renderDiary();
       renderLibrary();
       renderWishlist();
@@ -3012,6 +3277,7 @@
       name: game.name || game.game_name || '',
       appid: game.appid === undefined ? null : game.appid,
       cover_url: game.cover_url || null,
+      banner_url: game.banner_url || null,
       source: game.source || 'library',
       platform: game.platform || null,
       igdb_id: igdbIdOf(game),
@@ -3120,7 +3386,7 @@
       : 'Attach clip from PC';
     els.removeClip.disabled = busy;
     els.clipHint.textContent =
-      'Capture must be running to save the last ~' + bufferLabel() +
+      'Capture Game must be recording to save the last ~' + bufferLabel() +
       ', or attach a video file from this PC.';
     els.saveEntry.disabled = busy;
     els.logForm.querySelector('.clip-box')?.classList.toggle('has-clip', Boolean(state.attachedClip));
@@ -3246,14 +3512,14 @@
         if (!fromHotkey) showToast('Clip attached: ' + fileName(result));
       } else {
         updateClipUI(state.attachedClip
-          ? 'No new clip was saved, so the previous clip is still attached. Make sure capture is running.'
-          : 'No clip was saved. Make sure capture is running, then try again.');
-        showToast('No clip was saved. Is capture running?', 'warning');
+          ? 'No new clip was saved, so the previous clip is still attached. Make sure Capture Game is recording.'
+          : 'No clip was saved. Make sure Capture Game is recording, then try again.');
+        showToast('No clip was saved. Is Capture Game recording?', 'warning');
       }
     } catch (err) {
       updateClipUI(state.attachedClip
         ? 'Could not save a new clip, so the previous clip is still attached.'
-        : 'Could not save a clip. Make sure capture is running, then try again.');
+        : 'Could not save a clip. Make sure Capture Game is recording, then try again.');
       showToast('Could not save clip: ' + errorMessage(err), 'error');
     } finally {
       state.attachingClip = false;
@@ -3384,6 +3650,7 @@
       external_media_url: external.value,
       appid: state.selectedGame ? state.selectedGame.appid : null,
       cover_url: state.selectedGame ? state.selectedGame.cover_url : null,
+      banner_url: state.selectedGame ? state.selectedGame.banner_url : null,
       igdb_id: state.selectedGame ? state.selectedGame.igdb_id : null,
       rating,
       review: els.reviewInput.value.trim(),
@@ -3535,6 +3802,15 @@
     els.libraryEmptyLog.addEventListener('click', () => openLog());
     els.wishlistEmptyDiscover.addEventListener('click', () => switchView('discover'));
     els.captureToggle.addEventListener('click', toggleCapture);
+    els.diaryGroupingButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        state.diaryGrouping = button.dataset.diaryGrouping;
+        try {
+          localStorage.setItem('savepoint.diaryGrouping', state.diaryGrouping);
+        } catch { /* blocked storage: choice lasts the session */ }
+        renderDiary();
+      });
+    });
     els.autostartToggle.addEventListener('change', toggleAutostart);
     // Checked/disabled state for these inputs is renderSettings'
     // job (it owns `editable`); here we only bind the change.

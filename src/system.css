@@ -1188,47 +1188,6 @@ kbd {
   color: var(--muted-foreground);
   margin: 0 0 var(--space-2);
 }
-.insight-chart svg {
-  /* True aspect ratio: a fixed height + stretched viewBox
-     smeared labels and points on wide panels. Cap the width so
-     the line stays a chart, not a banner. */
-  width: 100%;
-  max-width: 880px;
-  height: auto;
-  display: block;
-}
-.chart-grid {
-  stroke: rgb(255 255 255 / .08);
-  stroke-width: 1;
-}
-.chart-area {
-  fill: var(--accent);
-  opacity: .12;
-}
-.chart-line {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 3;
-  stroke-linejoin: miter;
-}
-.chart-point {
-  fill: var(--night);
-  stroke: var(--accent);
-  stroke-width: 2;
-}
-.chart-axis {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  fill: var(--faint);
-}
-.chart-value {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  fill: var(--bone);
-}
 .chart-distribution {
   font-family: var(--font-mono);
   font-size: var(--text-micro);

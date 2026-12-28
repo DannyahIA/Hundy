@@ -23,6 +23,34 @@
     if (/network unreachable|timed? ?out|abort/i.test(m)) return 'Could not reach the community server. Check your connection and try again.';
     return 'Something went wrong there. Your diary is untouched; try again in a moment.';
   };
+
+  /* Barcode ticket (B+C): small and contained inside a card,
+     generated deterministically from the record text with
+     irregular bar/gap widths. Never page-wide, never a repeated
+     3-symbol texture. Returns a span whose background is the
+     generated gradient; width capped by CSS (<=224px). */
+  const barcodeEl = (recordText, cls) => {
+    const node = el('span', '', 'barcode-ticket' + (cls ? ' ' + cls : ''));
+    node.setAttribute('aria-hidden', 'true');
+    let seed = 2166136261;
+    for (const ch of String(recordText || '')) {
+      seed ^= ch.charCodeAt(0); seed = Math.imul(seed, 16777619);
+    }
+    const stops = [];
+    let x = 0;
+    while (x < 224) {
+      seed = Math.imul(seed ^ (seed >>> 13), 16777619);
+      const w = 1 + ((seed >>> 8) % 6);
+      stops.push('var(--accent) ' + x + 'px ' + Math.min(x + w, 224) + 'px');
+      seed = Math.imul(seed ^ (seed >>> 11), 16777619);
+      const gap = 1 + ((seed >>> 8) % 5);
+      stops.push('transparent ' + (x + w) + 'px ' + Math.min(x + w + gap, 224) + 'px');
+      x += w + gap;
+    }
+    node.style.background = 'linear-gradient(90deg,' + stops.join(',') + ')';
+    return node;
+  };
+
   const btn = (text, run, cls) => {
     const b = el('button', text, cls || 'btn btn-ghost');
     b.type = 'button';
@@ -1556,9 +1584,10 @@
         const tools = el('div', '', 'friends-tools');
         tools.append(el('h3', 'Your circle'));
         if (myCode) {
-          const codeRow = el('div', '', 'friend-code-row');
+          const codeRow = el('div', '', 'friend-code-row friend-ticket');
           const codeEl = el('span', myCode, 'friend-code');
-          codeRow.append(el('span', 'Friend code', 'kudos-count'), codeEl,
+          const codeBarcode = barcodeEl(myCode);
+          codeRow.append(el('span', 'Your friend code', 'kudos-count'), codeEl, codeBarcode,
             btn('Copy', async (b) => {
               await navigator.clipboard.writeText(codeEl.textContent);
               b.textContent = 'Copied';
@@ -1569,6 +1598,7 @@
                 { method: 'POST', body: {} });
               if (typeof fresh === 'string' && fresh) {
                 codeEl.textContent = fresh;
+                codeBarcode.replaceWith(barcodeEl(fresh));
                 b.textContent = 'Rotated';
               }
             }, 'post-action'));

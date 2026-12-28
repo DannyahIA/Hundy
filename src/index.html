@@ -30,14 +30,15 @@
         </div>
       </div>
 
-      <div class="capture-panel" aria-label="Capture status">
+      <div class="capture-panel" aria-label="Capture Game status">
         <span id="captureDot" class="capture-dot is-unknown" aria-hidden="true"></span>
         <div class="capture-copy">
-          <strong id="captureTitle">Capture</strong>
-          <span id="captureMessage">Checking capture status…</span>
+          <strong id="captureTitle">Capture Game</strong>
+          <span id="captureMessage">Checking…</span>
         </div>
-        <button id="captureToggle" class="btn btn-ghost btn-small" type="button" disabled>
-          Checking…
+        <button id="captureToggle" class="capture-toggle" type="button" disabled
+                aria-label="Start recording" title="Start recording">
+          <span id="captureSymbol" class="capture-symbol is-play" aria-hidden="true"></span>
         </button>
       </div>
 
@@ -97,27 +98,25 @@
         <div id="diaryHero" class="diary-hero" hidden></div>
         <div class="section-head section-head-quiet diary-subhead">
           <p class="eyebrow">Your finished games</p>
-          <p id="diaryStats" class="diary-stats" hidden></p>
+          <div class="diary-strip-right">
+            <p id="diaryStats" class="diary-stats" hidden></p>
+          </div>
         </div>
-
-
-        <div id="listFilters" class="list-filters" hidden></div>
+        <!-- Controls hang below the white rule, right-aligned and
+             glued to it (Dan's edit, 2026-12-28): counters stay
+             above the rule at the right edge, the grouping switch
+             (and list-filter chips) sit under it like tabs. -->
+        <div class="diary-controls">
+          <div id="listFilters" class="list-filters" hidden></div>
+          <div id="diaryGrouping" class="diary-grouping segmented" role="group" aria-label="Group finished games">
+            <button class="segmented-btn" type="button" data-diary-grouping="months" aria-pressed="false">Months</button>
+            <button class="segmented-btn" type="button" data-diary-grouping="years" aria-pressed="false">Years</button>
+            <button class="segmented-btn" type="button" data-diary-grouping="all" aria-pressed="true">All</button>
+          </div>
+        </div>
 
         <div id="diaryLoading" class="loading-state" role="status">Loading your diary…</div>
         <div id="diaryGrid" class="cover-grid" hidden></div>
-        <div id="diaryInsights" class="insights" hidden>
-          <div class="feature-head">
-            <h3>Your year in endings</h3>
-            <div class="insights-controls">
-              <label class="sr-only" for="insightsYear">Year</label>
-              <select id="insightsYear" class="insights-year"></select>
-              <button id="downloadYearCard" class="btn btn-ghost btn-small" type="button">
-                Download year card (PNG)
-              </button>
-            </div>
-          </div>
-          <div id="insightsBody"></div>
-        </div>
 
 
         <div id="diaryEmpty" class="empty-state" hidden>
@@ -268,6 +267,19 @@
             <p>Pin up to four endings from their detail panel. They live here, on your profile — not in the diary.</p>
           </div>
           <div id="topFourGrid" class="top-four-grid"></div>
+        </div>
+        <div id="profileInsights" class="insights" hidden>
+          <div class="feature-head">
+            <h3>Your year in endings</h3>
+            <div class="insights-controls">
+              <label class="sr-only" for="insightsYear">Year</label>
+              <select id="insightsYear" class="insights-year"></select>
+              <button id="downloadYearCard" class="btn btn-ghost btn-small" type="button">
+                Download year card (PNG)
+              </button>
+            </div>
+          </div>
+          <div id="insightsBody"></div>
         </div>
         <div class="feature-head">
           <h3>Recent endings</h3>
@@ -481,30 +493,30 @@
             </label>
             <p class="settings-card-text">
               Savepoint starts minimized to the system tray when Windows
-              starts, so the hotkey and capture buffer are ready before
+              starts, so the hotkey and game recording are ready before
               you play.
             </p>
           </div>
 
           <div class="settings-card">
-            <h3>Capture buffer</h3>
+            <h3>Capture Game</h3>
             <label class="settings-duration settings-buffer-field">
-              <span>Recording buffer</span>
+              <span>Recording length</span>
               <span class="settings-duration-control">
                 <input id="bufferMinutes" type="number" min="1" max="30" step="1"
                        value="5" inputmode="numeric" disabled
-                       aria-label="Recording buffer in minutes, 1 to 30">
+                       aria-label="Recording length in minutes, 1 to 30">
                 <span>minutes</span>
               </span>
             </label>
             <p id="bufferEstimate" class="settings-card-text" role="status"></p>
             <p class="settings-card-text">
-              While capture is running, Savepoint keeps the last
-              <span id="bufferMinutesText">5 minutes</span> buffered on disk.
+              While Capture Game is recording, Savepoint keeps the last
+              <span id="bufferMinutesText">5 minutes</span> recorded on disk.
               Pressing the hotkey saves that whole window as your ending
               clip — you can trim it down in the quick-log modal before
               saving the entry. Longer buffers keep more of the ending,
-              and hold more disk while capture runs.
+              and hold more disk while recording.
             </p>
           </div>
 
@@ -576,7 +588,7 @@
     <footer class="app-footer">
       <span class="app-footer-note">
         Savepoint lives in the system tray — closing this window keeps the
-        hotkey and capture buffer running. Quit from the tray icon.
+        hotkey and game recording running. Quit from the tray icon.
         Local-first: your diary and clips stay on this PC.
       </span>
     </footer>
@@ -936,7 +948,7 @@
             </div>
           </div>
           <p id="clipHint" class="field-hint">
-            Capture must be running to save the last ~5 minutes, or attach
+            Capture Game must be recording to save the last ~5 minutes, or attach
             a video file from this PC.
           </p>
         </div>

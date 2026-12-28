@@ -458,6 +458,7 @@
             game_name: game_name.to_owned(),
             appid: Some(367520),
             cover_url: Some(cover_url(367520)),
+            banner_url: None,
             rating,
             review: "Great.".to_owned(),
             clip_path: None,

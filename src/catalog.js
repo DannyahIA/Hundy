@@ -104,6 +104,18 @@
     const rawImageId = game && game.cover && game.cover.image_id;
     const imageId = typeof rawImageId === 'string' &&
       /^[A-Za-z0-9_-]+$/.test(rawImageId) ? rawImageId : null;
+    /* Wide banner art for the Diary hero background: artwork
+       first, then screenshot, both at t_1080p. Stored with the
+       entry when the game is logged from the catalog; entries
+       logged before this (or without artwork) fall back to the
+       portrait cover in the hero chain. */
+    const wideId = (list) => {
+      const first = Array.isArray(list) ? list[0] : null;
+      const id = first && first.image_id;
+      return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id) ? id : null;
+    };
+    const bannerId = wideId(game && game.artworks) ||
+      wideId(game && game.screenshots);
     const released = Number(game && game.first_release_date);
     return {
       source: 'igdb',
@@ -113,6 +125,9 @@
       year: released > 0 ? new Date(released * 1000).getUTCFullYear() : null,
       cover_url: imageId
         ? 'https://images.igdb.com/igdb/image/upload/t_cover_big/' + imageId + '.jpg'
+        : null,
+      banner_url: bannerId
+        ? 'https://images.igdb.com/igdb/image/upload/t_1080p/' + bannerId + '.jpg'
         : null,
       platforms: [...new Set(((game && game.platforms) || [])
         .map((p) => p && p.name).filter(Boolean))],
@@ -169,6 +184,7 @@
         name: String(g.name || g.game_name),
         year: g.year ?? null,
         cover_url: g.cover_url || null,
+        banner_url: g.banner_url || null,
         platforms: Array.isArray(g.platforms) ? g.platforms : (g.platform ? [g.platform] : []),
         genres: Array.isArray(g.genres) ? g.genres : [],
         platform: g.platform || null,

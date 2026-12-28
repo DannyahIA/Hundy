@@ -176,6 +176,11 @@ struct NewEntry {
     game_name: String,
     appid: Option<u32>,
     cover_url: Option<String>,
+    /// Wide banner art from the catalog (IGDB artwork/screenshot),
+    /// stored for the Diary hero background. Decorative: an
+    /// off-allowlist value is dropped, never an error.
+    #[serde(default)]
+    banner_url: Option<String>,
     /// 0-10, one decimal place.
     rating: f32,
     review: String,
@@ -209,6 +214,24 @@ struct NewEntry {
 }
 
 /// Trim/cap a hand-marked platform label; empty becomes None.
+/// Banner art must be an https URL on an art CDN the webview CSP
+/// already allows; anything else is dropped (decorative field).
+fn clean_banner_url(value: &Option<String>) -> Option<String> {
+    let raw = value.as_deref().map(str::trim).filter(|v| !v.is_empty())?;
+    if raw.len() > 1024 || raw.contains(char::is_whitespace) {
+        return None;
+    }
+    let rest = raw.strip_prefix("https://")?;
+    let host = rest.split('/').next().unwrap_or("");
+    matches!(
+        host,
+        "images.igdb.com"
+            | "cdn.cloudflare.steamstatic.com"
+            | "shared.akamai.steamstatic.com"
+    )
+    .then(|| raw.to_owned())
+}
+
 fn clean_platform(value: &Option<String>) -> Option<String> {
     value.as_deref().map(str::trim).filter(|v| !v.is_empty())
         .map(|v| v.chars().take(60).collect())
@@ -611,7 +634,7 @@ fn igdb_query_games(client_id: &str, token: &str, query: &str) -> Result<serde_j
         .replace('\\', "\\\\")
         .replace('"', "\\\"");
     let body = format!(
-        "search \"{escaped}\"; fields name,cover.image_id,first_release_date,platforms.name,genres.name; limit 24;"
+        "search \"{escaped}\"; fields name,cover.image_id,artworks.image_id,screenshots.image_id,first_release_date,platforms.name,genres.name; limit 24;"
     );
     let response = igdb_agent()
         .post("https://api.igdb.com/v4/games")
@@ -909,6 +932,7 @@ fn add_entry(app: tauri::AppHandle, state: State<'_, AppState>, entry: NewEntry)
         game_name: entry.game_name,
         appid: entry.appid,
         cover_url: entry.cover_url,
+        banner_url: clean_banner_url(&entry.banner_url),
         rating: entry.rating,
         review: entry.review,
         clip_path: entry.clip_path,
@@ -2063,6 +2087,7 @@ fn save_entry_background(
         game_name: job.entry.game_name.clone(),
         appid: job.entry.appid,
         cover_url: job.entry.cover_url.clone(),
+        banner_url: clean_banner_url(&job.entry.banner_url),
         rating: job.entry.rating,
         review: job.entry.review.clone(),
         clip_path: job.entry.clip_path.clone(),
@@ -2348,7 +2373,7 @@ fn show_main(app: &tauri::AppHandle) {
     }
 }
 
-/// Mirror the capture buffer state into the tray menu label + tooltip.
+/// Mirror the recording state into the tray menu label + tooltip.
 /// Called from the existing start/stop/status paths and the tray toggle
 /// itself — event-driven, no polling. Never call while holding the
 /// capture lock (this takes it).
@@ -2365,16 +2390,16 @@ fn refresh_tray(app: &tauri::AppHandle) {
         .unwrap_or(false);
     if let Some(handles) = app.try_state::<TrayHandles>() {
         let _ = handles.capture_item.set_text(if running {
-            "Stop capture buffer"
+            "Stop recording"
         } else {
-            "Start capture buffer"
+            "Start recording"
         });
     }
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let _ = tray.set_tooltip(Some(if running {
-            "Savepoint — capture buffer running (Ctrl+Alt+F9)"
+            "Savepoint — recording (Ctrl+Alt+F9)"
         } else {
-            "Savepoint — capture buffer stopped"
+            "Savepoint — not recording"
         }));
     }
 }
@@ -2387,7 +2412,7 @@ fn publish_capture(app: &tauri::AppHandle, status: &CaptureStatus) {
     let _ = app.emit("savepoint://capture-changed", status.clone());
 }
 
-/// Tray menu "Start/Stop capture buffer". ffmpeg start/stop can block
+/// Tray menu "Start/Stop recording". ffmpeg start/stop can block
 /// briefly, so it runs off the event loop like the commands do.
 fn toggle_capture_from_tray(app: tauri::AppHandle) {
     std::thread::spawn(move || {
@@ -2494,7 +2519,7 @@ fn resume_capture_after_failed_update(app: &tauri::AppHandle, was_wanted: bool) 
     publish_capture(app, &status);
 }
 
-/// Build the system tray: Open / Start-Stop capture buffer / Start with
+/// Build the system tray: Open / Start-Stop recording / Start with
 /// Windows (check) / Quit. Left click opens the main window; the menu
 /// is right-click only. Failure is non-fatal (logged in setup): the app
 /// still works windowed, it just cannot hide to a tray that is not
@@ -2504,7 +2529,7 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     let capture_item = MenuItem::with_id(
         app,
         "toggle-capture",
-        "Start capture buffer",
+        "Start recording",
         true,
         None::<&str>,
     )?;
@@ -2530,7 +2555,7 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     )?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-        .tooltip("Savepoint — capture buffer stopped")
+        .tooltip("Savepoint — not recording")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -2833,7 +2858,7 @@ fn spawn_buffer_guard(app: tauri::AppHandle) {
                     warned = false;
                 } else if !warned {
                     warned = true;
-                    notify_toast(&app, "Not recording", "Capture stopped. Open Savepoint to see why.", true);
+                    notify_toast(&app, "Not recording", "Capture Game stopped recording. Open Savepoint to see why.", true);
                 }
             }
         }
@@ -3119,7 +3144,7 @@ pub fn run() {
                                 clip_path: None,
                                 duration_secs: None,
                                 error: Some(
-                                    "No clip saved — is the capture buffer running?"
+                                    "No clip saved — is Capture Game recording?"
                                         .into(),
                                 ),
                             },

@@ -100,7 +100,7 @@
   --text-poster-sm: 64px; --text-poster: 96px;
   --text-poster-xl: 128px; --text-score: 160px;
   --text-poster-max: 192px; --text-ghost-sm: 240px;
-  --text-ghost: 320px;
+  --text-ghost: 320px; --text-ghost-lg: 400px;
   --leading-meta: 16px; --leading-sm: 24px; --leading-body: 24px;
   --leading-lead: 32px; --leading-title-sm: 32px;
   --leading-title: 40px; --leading-display-sm: 40px;
