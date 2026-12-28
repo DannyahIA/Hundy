@@ -56,7 +56,7 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
-    "licenseFile": "./windows/LICENSE.txt",
+    "licenseFile": "./windows/LICENSE.rtf",
     "longDescription": "Log the games you finish with a 0-10 rating, a review and a clip of the ending. Your diary stays on your PC; an optional account adds friends and sharing.",
     "shortDescription": "A local Letterboxd for games",
     "targets": [
