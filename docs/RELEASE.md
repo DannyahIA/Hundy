@@ -68,9 +68,16 @@ Savepoint/ffmpeg travando DLL continua verbatim), instalação só
 pro usuário atual, sem admin.
 
 Passo de termos: `bundle.licenseFile` aponta pra
-`src-tauri/windows/LICENSE.txt`, gerado verbatim de `docs/TERMS.md`
+`src-tauri/windows/LICENSE.txt`, gerado de `docs/TERMS.md`
 + `docs/PRIVACY.md` por `scripts/generate-installer-license.py`
-(rodar de novo ao editar qualquer um dos dois). No NSIS é a página
+(rodar de novo ao editar qualquer um dos dois). O gerador normaliza
+caracteres fora da code page 1252 pra equivalente ASCII (a seta de
+"Settings → Privacy" vira ">"): o MSI do WiX monta o banco em
+cp1252 e um único caractere fora dela derruba a release no
+`light.exe` com LGHT0311 — foi o que aconteceu na primeira run da
+tag v0.4.0. Se um caractere novo fora da cp1252 entrar nos
+documentos, o gerador recusa gerar e nomeia o caractere, em vez de
+quebrar no workflow. No NSIS é a página
 de licença logo depois do Welcome — só avança no "I Agree", antes
 da pasta e antes de copiar arquivo. O MSI mostra a mesma página do
 mesmo arquivo. Update silencioso/passivo pula páginas, como antes:

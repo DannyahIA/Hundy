@@ -13,7 +13,7 @@ Free · by Daniel Tavares. Account optional: without signing in, your
 diary, shelf and clips stay only on this PC.
 
 ================================================================
-TERMS OF USE / TERMOS DE USO (docs/TERMS.md, verbatim)
+TERMS OF USE / TERMOS DE USO (docs/TERMS.md)
 ================================================================
 
 # Termos de Uso / Terms of Use — Savepoint
@@ -79,7 +79,7 @@ Contato / Contact: danieltavares.mata@gmail.com.
    limpo (resta só o mínimo para a exclusão se propagar, até você
    apagar a conta). Apagar um post compartilhado o tira do feed
    na hora, com 7 dias para restaurar antes da exclusão
-   definitiva no servidor. Apagar a conta (Configurações →
+   definitiva no servidor. Apagar a conta (Configurações >
    Privacidade) apaga os dados do servidor, incluindo a cópia
    sincronizada; o diário e os clipes locais continuam no seu PC.
 8. **Conduta.** Nada de conteúdo ilegal, assédio, spam, ou material
@@ -151,7 +151,7 @@ Contato / Contact: danieltavares.mata@gmail.com.
    needed for the deletion to propagate remains, until you delete
    the account). Deleting a shared post removes it from the feed
    at once, with 7 days to restore before permanent server
-   deletion. Deleting your account (Settings → Privacy) deletes
+   deletion. Deleting your account (Settings > Privacy) deletes
    server data, including the synced copy; your local diary and
    clips stay on your PC.
 8. **Conduct.** No illegal content, harassment, spam, or material
@@ -170,7 +170,7 @@ Contato / Contact: danieltavares.mata@gmail.com.
     require re-acceptance before using server features.
 
 ================================================================
-PRIVACY POLICY / POLÍTICA DE PRIVACIDADE (docs/PRIVACY.md, verbatim)
+PRIVACY POLICY / POLÍTICA DE PRIVACIDADE (docs/PRIVACY.md)
 ================================================================
 
 # Política de Privacidade / Privacy Policy — Savepoint
@@ -341,7 +341,7 @@ em qualquer app. Não coletamos nem armazenamos IPs por conta própria.
 
 Dados locais ficam até você apagar. Dados sincronizados e da
 comunidade ficam até você apagar a entrada ou a conta
-(Configurações → Privacidade → Apagar conta e dados do servidor;
+(Configurações > Privacidade > Apagar conta e dados do servidor;
 apagar a conta apaga também a cópia sincronizada, vínculos do bot
 e marcações públicas). Apagar no servidor nunca apaga o diário
 local — e, se você continuar logado, a sincronização pode enviar
@@ -367,7 +367,7 @@ Estatísticas anônimas: 1 ano (plano gratuito do PostHog).
 
 Acesso, correção, exclusão, portabilidade, informação sobre
 compartilhamento e revogação de consentimento. No app:
-Configurações → Privacidade tem **Exportar meus dados** (diário
+Configurações > Privacidade tem **Exportar meus dados** (diário
 local + dados do servidor, incluindo a cópia sincronizada, em
 JSON), **Apagar conta e dados do servidor**, sair da conta e o
 interruptor das estatísticas. Para o resto, fale com o encarregado
@@ -550,7 +550,7 @@ not collect or store IPs ourselves.
 ### Retention and deletion
 
 Local data until you delete it. Synced and community data until
-you delete the entry or the account (Settings → Privacy → Delete
+you delete the entry or the account (Settings > Privacy > Delete
 account and server data; deleting the account also deletes the
 synced copy, bot links and public marks). Server deletion never
 deletes your local diary — and if you stay signed in, sync can
@@ -575,7 +575,7 @@ policy for the plan in use. Anonymous stats retention: 1 year
 ### Your rights (LGPD art. 18)
 
 Access, correction, deletion, portability, information about
-sharing, and consent revocation. In the app: Settings → Privacy
+sharing, and consent revocation. In the app: Settings > Privacy
 has **Export my data** (local diary + server data, including the
 synced copy, as JSON), **Delete account and server data**,
 sign-out, and the stats toggle. For anything else, contact the
