@@ -24,15 +24,27 @@
 ;    lives under $INSTDIR. Path-scoping matters: an unrelated ffmpeg
 ;    (another app's render, a user's own job) is never touched.
 ;    Savepoint goes first so its buffer guard cannot revive ffmpeg in
-;    the gap between the two kills.
+;    the gap between the two kills, and the hook polls until no
+;    locking process remains (bounded) instead of sleeping a fixed
+;    moment: Stop-Process returning is not the DLL handle being gone.
 ;
-;    Known limit: the install path is interpolated into a PowerShell
-;    single-quoted string, so a path containing an apostrophe (e.g. a
-;    Windows username like O'Brien) makes the PowerShell command fail
-;    silently and the hook becomes a no-op, falling back to the
-;    app-side stop. The MSI installer has no equivalent hook; manual
-;    MSI installs rely on the app-side exit stop plus Windows
-;    Installer's own close-the-app prompt.
+;    The lookup goes through CIM (Win32_Process.ExecutablePath), NOT
+;    Get-Process .Path. This installer is a 32-bit NSIS process, so
+;    the PowerShell it launches is 32-bit too, and .Path (backed by
+;    Process.MainModule) comes back empty for 64-bit processes --
+;    which both Savepoint.exe and the bundled ffmpeg.exe are. The
+;    first version of this hook filtered on .Path, matched nothing,
+;    and silently no-oped: updating 0.2.0 -> 0.4.0 still died on
+;    avcodec-62.dll with the app visibly closed and only the orphan
+;    ffmpeg holding it. ExecutablePath comes from the WMI service
+;    and is correct across bitness; Stop-Process by PID terminates a
+;    64-bit process from 32-bit PowerShell fine (same user).
+;
+;    The install path is apostrophe-escaped before it enters the
+;    PowerShell single-quoted string, so a username like O'Brien no
+;    longer breaks the command. The MSI installer has no equivalent
+;    hook; manual MSI installs rely on the app-side exit stop plus
+;    Windows Installer's own close-the-app prompt.
 ;
 ; 2. The approved installer prototype (design system, "3 - Installer")
 ;    as far as stock Tauri NSIS allows WITHOUT forking Tauri's whole
@@ -46,8 +58,8 @@
 ;      top-level MUI_* defines here are the ones MUI2 sees; each is
 ;      guarded with !undef so a future template that defines the
 ;      same name first cannot fail the build with "already defined".
-;    - Terms step: bundle.licenseFile (windows/LICENSE.txt, generated
-;      verbatim from docs/TERMS.md + docs/PRIVACY.md by
+;    - Terms step: bundle.licenseFile (windows/LICENSE.rtf, generated
+;      from docs/TERMS.md + docs/PRIVACY.md by
 ;      scripts/generate-installer-license.py). NSIS shows it as the
 ;      license page right after Welcome; the only way forward is the
 ;      "I Agree" button, before the folder page and before any file
@@ -154,14 +166,40 @@
 ; Clips folder captured in PREUNINSTALL (settings.json is deleted
 ; with app data before POSTUNINSTALL could read it).
 Var SavepointClipsDir
+; $INSTDIR with apostrophes doubled, safe inside a PowerShell
+; single-quoted string.
+Var SavepointInstDirPs
 
 !macro SAVEPOINT_KILL_LOCKING_PROCESSES
   DetailPrint "Stopping Savepoint capture processes..."
-  nsExec::ExecToLog `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-Process -Name Savepoint,ffmpeg -ErrorAction SilentlyContinue | Where-Object Path -Like '$INSTDIR\*' | Stop-Process -Force -ErrorAction SilentlyContinue"`
+  Push $R1
+  Push $R2
+  Push $R3
+  StrCpy $SavepointInstDirPs ""
+  StrLen $R1 $INSTDIR
+  StrCpy $R2 0
+  ${DoWhile} $R2 < $R1
+    StrCpy $R3 $INSTDIR 1 $R2
+    ${If} $R3 == "'"
+      StrCpy $SavepointInstDirPs "$SavepointInstDirPs''"
+    ${Else}
+      StrCpy $SavepointInstDirPs "$SavepointInstDirPs$R3"
+    ${EndIf}
+    IntOp $R2 $R2 + 1
+  ${Loop}
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  ; CIM lookup, not Get-Process .Path (empty for 64-bit processes
+  ; seen from this 32-bit installer -- see header). PowerShell
+  ; variables are written $$name so NSIS passes a literal $name;
+  ; $SavepointInstDirPs is the one NSIS variable meant to expand.
+  ; Savepoint is stopped before ffmpeg in every pass so the buffer
+  ; guard cannot revive ffmpeg between kills, and the loop polls
+  ; (24 x 250 ms, ~6 s bound) until nothing under $INSTDIR remains,
+  ; so file copying starts only after the DLL handles are gone.
+  nsExec::ExecToLog `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$prefix = '$SavepointInstDirPs'.TrimEnd('\') + '\'; for ($$i = 0; $$i -lt 24; $$i++) { $$procs = @(Get-CimInstance Win32_Process -Filter 'Name=''Savepoint.exe'' OR Name=''ffmpeg.exe''' -ErrorAction SilentlyContinue | Where-Object { $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$prefix, [StringComparison]::OrdinalIgnoreCase) }); if ($$procs.Count -eq 0) { break }; $$procs | Sort-Object { if ($$_.Name -eq 'Savepoint.exe') { 0 } else { 1 } } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 250 }"`
   Pop $0
-  ; Give Windows a moment to release the DLL handles before the
-  ; installer starts overwriting files.
-  Sleep 750
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL

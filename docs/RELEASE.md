@@ -1,5 +1,35 @@
 # Publicar uma versão
 
+## v0.4.1 — instalador mata o ffmpeg órfão de verdade
+
+Correção do update vindo de versão antiga: atualizar 0.2.0 →
+0.4.0 pelo auto-update ainda morria com "Error opening file for
+writing: ...\Savepoint\ffmpeg\avcodec-62.dll", app fechado e só
+o setup aberto. Quem segurava a DLL era o ffmpeg do buffer de
+captura órfão (o app antigo não parava a captura ao atualizar, e
+o Windows não mata filho com o pai). O hook de pré-instalação que
+devia encerrar esse órfão existia desde a v0.1.2, mas filtrava
+processos por `Get-Process .Path` — e o instalador NSIS é 32-bit,
+então o PowerShell que ele abre também é, e `.Path` volta vazio
+para processo 64-bit (Savepoint e ffmpeg embutido são 64-bit). O
+hook não casava nada e virava no-op silencioso.
+
+Agora o hook (`src-tauri/windows/hooks.nsh`) consulta via CIM
+(`Win32_Process.ExecutablePath`, correto entre bitness), encerra
+só Savepoint/ffmpeg de dentro da pasta de instalação (ffmpeg
+alheio nunca é tocado), Savepoint primeiro para o guard não
+reviver o ffmpeg, e espera em polling limitado até nenhum
+processo travando restar antes de copiar arquivo. Caminho com
+apóstrofo (usuário O'Brien) também não quebra mais o comando. O
+lado do app já estava certo desde a 0.4.0: para a captura antes
+de instalar update e em toda saída. MSI continua sem hook
+equivalente.
+
+Se um instalador já estiver travado nesse erro: encerre o
+`ffmpeg.exe` cuja pasta é `%LOCALAPPDATA%\Savepoint\ffmpeg` no
+Gerenciador de Tarefas (Detalhes, coluna "Nome do caminho da
+imagem") ou no PowerShell, e clique em Repetir.
+
 ## v0.4.0 — rebranding completo (release normal, não pre-release)
 
 Fecha a nova direção visual (B+C: brutalismo editorial com

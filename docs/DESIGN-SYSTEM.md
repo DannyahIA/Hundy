@@ -774,7 +774,13 @@ for poster type is a bad trade. What entered, screen by screen:
   needs a custom nsDialogs page, i.e. the forked template refused
   above; the squares live in the sidebar/header art. Named limit.
   The pre-existing kill-locking-processes hook (orphaned ffmpeg
-  holding DLLs) is preserved verbatim in PREINSTALL/PREUNINSTALL.
+  holding DLLs) runs in PREINSTALL/PREUNINSTALL. It looks processes
+  up via CIM `Win32_Process.ExecutablePath`, never `Get-Process
+  .Path`: this 32-bit installer launches 32-bit PowerShell, whose
+  `.Path` is empty for the 64-bit app/ffmpeg, which made the first
+  version of the hook a silent no-op (0.2.0 -> 0.4.0 update died
+  on avcodec-62.dll). It kills only Savepoint/ffmpeg under the
+  install folder, app first, and polls until none remain.
 - **Done:** finish title "You're kept.", prototype lede with
   Ctrl+Alt+F9, Capture/Hotkey/Account meta as text, run checkbox
   "Open Savepoint when done - straight into your diary". Finish
