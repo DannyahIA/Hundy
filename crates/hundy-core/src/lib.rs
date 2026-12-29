@@ -2586,6 +2586,26 @@ pub enum ShareAudience {
     Offline,
 }
 
+/// App language. `None` in settings means "not chosen yet": the
+/// frontend resolves installer choice / system language on first
+/// run (pt system -> PtBr, anything else -> En) and persists the
+/// effective value on the next settings save. Adding a language is
+/// one variant here plus one locale table in `src/i18n.js`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AppLanguage {
+    #[serde(rename = "en")]
+    En,
+    #[serde(rename = "pt-BR")]
+    PtBr,
+}
+impl AppLanguage {
+    pub fn is_pt(self) -> bool { matches!(self, AppLanguage::PtBr) }
+    /// Score-card burn kicker.
+    pub fn seal_kicker(self) -> &'static str {
+        if self.is_pt() { "ZERADO · HUNDY" } else { "FINISHED · HUNDY" }
+    }
+}
+
 /// User settings, persisted as JSON by [`SettingsStore`].
 ///
 /// Every field has a serde default, so a settings file written by an
@@ -2657,6 +2677,13 @@ pub struct Settings {
     /// the default. See [`canonical_hotkey`].
     #[serde(default = "default_hotkey")]
     pub hotkey: String,
+    /// App language (see [`AppLanguage`]). `None` means "not chosen
+    /// yet": the installer writes the choice on first install, and
+    /// without one the frontend resolves the system language on
+    /// first run and persists the effective value. Settings files
+    /// that predate the field load as `None`.
+    #[serde(default)]
+    pub language: Option<AppLanguage>,
     // NOTE: settings files written by older builds may still carry
     // `card_box_style` (the removed 3D-box toggle). Serde ignores
     // unknown fields by default, so those files load cleanly and the
@@ -2783,6 +2810,7 @@ impl Default for Settings {
             share_audience: ShareAudience::default(),
             share_audience_asked: false,
             hotkey: default_hotkey(),
+            language: None,
         }
     }
 }
@@ -4307,7 +4335,7 @@ fn display_text_width(text: &str, fontsize: f64) -> f64 {
 pub fn seal_geometry(score: &str, title: &str, meta: &str) -> SealGeometry {
     let score_width =
         (display_text_width(score, 96.0).ceil() as u32 + 64).max(176);
-    // Kicker "FINISHED · HUNDY" at 20px mono.
+    // Kicker (FINISHED/ZERADO · HUNDY, same width) at 20px mono.
     let kicker_width = (19.0 * 0.6 * 20.0) as u32;
     let title_width = display_text_width(title, 48.0).ceil() as u32;
     let meta_width = (meta.chars().count() as f64 * 0.6 * 24.0).ceil() as u32;
@@ -4355,6 +4383,7 @@ pub struct WatermarkCard<'a> {
     /// The owner's chosen accent — score mass for an 11, kicker
     /// (brightened) and barcode; never hardcoded.
     pub accent: AccentColor,
+    pub language: AppLanguage,
     pub encoder: VideoEncoder,
     pub audio_titles: &'a [String],
 }
@@ -4426,7 +4455,7 @@ pub fn build_watermark_args(input: &Path, card: &WatermarkCard, out: &Path) -> V
         ),
         drawtext(
             &mono_font,
-            "text='FINISHED · HUNDY'".into(),
+            format!("text='{}'", card.language.seal_kicker()),
             20,
             &accent_bright,
             text_x.to_string(),

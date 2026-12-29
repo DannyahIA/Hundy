@@ -463,7 +463,7 @@
     if (hours < 24) return hours + 'h ago';
     const days = Math.round(hours / 24);
     if (days < 30) return days + 'd ago';
-    return new Date(t).toLocaleDateString();
+    return new Date(t).toLocaleDateString(window.SPI18n ? window.SPI18n.locale() : undefined);
   };
   async function share(entry, spoiler, visibility, onProgress, signal) {
     const progress = (t) => { try { onProgress?.(t); } catch { /* label only */ } };

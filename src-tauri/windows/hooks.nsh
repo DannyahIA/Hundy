@@ -94,6 +94,58 @@
 ; in %APPDATA%\dev.dannyahia.hundy; finished clips in
 ; %USERPROFILE%\Videos\Hundy unless Settings clips_dir overrides.
 
+; --- Installer languages (en / pt-BR) -------------------------------
+; Numeric LANGIDs so this hooks file (included before MUI_LANGUAGE)
+; needs no ${LANG_*} defines. MUI page defines below point at these.
+LangString HundyWelcomeTitle 1033 "Every ending, kept."
+LangString HundyWelcomeTitle 1046 "Cada final, guardado."
+LangString HundyWelcomeText 1033 "Hundy keeps the moment you finish a game - score, review and the ending clip - in a diary that's yours. This installs it on this PC, for you only.\r\n\r\nAccount: Optional - later, in Settings. No admin needed.\r\n\r\nNext is the Terms of Use and Privacy Policy: installing means you accept them.\r\n\r\nFree - by Daniel Tavares"
+LangString HundyWelcomeText 1046 "O Hundy guarda o momento em que você zera um jogo - nota, avaliação e o clipe do final - num diário que é seu. Isto instala ele neste PC, só pra você.\r\n\r\nConta: opcional - depois, nas Configurações. Sem precisar de administrador.\r\n\r\nA seguir vêm os Termos de Uso e a Política de Privacidade: instalar significa aceitar.\r\n\r\nGrátis - por Daniel Tavares"
+LangString HundyLicenseTop 1033 "Terms of Use and Privacy Policy. Please read both - the Portuguese text is the main one, English mirrors it."
+LangString HundyLicenseTop 1046 "Termos de Uso e Política de Privacidade. Leia os dois - o texto em português é o principal, o inglês espelha ele."
+LangString HundyLicenseBottom 1033 "Click I Agree to accept the Terms of Use and Privacy Policy and continue. If you do not agree, click Cancel - nothing has been installed yet."
+LangString HundyLicenseBottom 1046 "Clique em Concordo pra aceitar os Termos de Uso e a Política de Privacidade e continuar. Se não concordar, clique em Cancelar - nada foi instalado ainda."
+LangString HundyDirTop 1033 "Folder & options. Just the app goes here: your diary and clips live separately, under your user folder - reinstalling never touches them. No admin needed, this installs for you only. Shortcuts and opening Hundy when done are choices on the last page; Start with Windows lives in Settings (capture has to be running before the ending happens)."
+LangString HundyDirTop 1046 "Pasta e opções. Só o app vai aqui: seu diário e clipes vivem separados, na sua pasta de usuário - reinstalar nunca mexe neles. Sem administrador, instala só pra você. Atalhos e abrir o Hundy ao terminar são escolhas na última página; Iniciar com o Windows fica nas Configurações (a captura precisa estar rodando antes do final acontecer)."
+LangString HundyDirDest 1033 "Install folder"
+LangString HundyDirDest 1046 "Pasta de instalação"
+LangString HundyInstalled 1033 "Installed"
+LangString HundyInstalled 1046 "Instalado"
+LangString HundyInstalledSub 1033 "Every ending, kept. Your diary was not touched by this."
+LangString HundyInstalledSub 1046 "Cada final, guardado. Seu diário não foi tocado por isto."
+LangString HundyUnConfirmTop 1033 "Remove Hundy? The app goes either way. Your endings are a separate question - diary, scores and clips on this PC. Leave the delete-application-data box unchecked to keep my endings: diary, scores and clips stay, reinstall any time and they're back. Check it to delete everything: app, diary and every clip on this PC (you will be asked about the clips folder). Synced posts stay on your account until you delete them there. Keeping your endings is the default."
+LangString HundyUnConfirmTop 1046 "Remover o Hundy? O app sai de qualquer jeito. Seus finais são outra pergunta - diário, notas e clipes neste PC. Deixe a caixa de apagar dados do app desmarcada pra manter meus finais: diário, notas e clipes ficam, reinstale quando quiser e eles voltam. Marque pra apagar tudo: app, diário e cada clipe neste PC (vai perguntar sobre a pasta de clipes). Posts sincronizados ficam na sua conta até você apagar lá. Manter seus finais é o padrão."
+LangString HundyUnLocation 1033 "Hundy is installed in:"
+LangString HundyUnLocation 1046 "O Hundy está instalado em:"
+LangString HundyRemovedTitle 1033 "Hundy removed."
+LangString HundyRemovedTitle 1046 "Hundy removido."
+LangString HundyRemovedText 1033 "The app is gone from this PC. Your endings were kept unless you chose to delete them - reinstall any time and they're back.\r\n\r\nEvery ending, kept."
+LangString HundyRemovedText 1046 "O app saiu deste PC. Seus finais foram mantidos, a menos que você tenha escolhido apagar - reinstale quando quiser e eles voltam.\r\n\r\nCada final, guardado."
+LangString HundyFinishTitle 1033 "You're kept."
+LangString HundyFinishTitle 1046 "Você ficou guardado."
+LangString HundyFinishText 1033 "Hundy is on this PC. Finish something - press Ctrl+Alt+F9 at the ending and keep it forever.\r\n\r\nCapture: armed once Hundy is open. Hotkey: Ctrl+Alt+F9. Account: later, in Settings.\r\n\r\nRecommended: turn on Start with Windows in Settings - capture has to be running before the ending happens."
+LangString HundyFinishText 1046 "O Hundy está neste PC. Zere alguma coisa - aperte Ctrl+Alt+F9 no final e guarde pra sempre.\r\n\r\nCaptura: armada quando o Hundy abre. Atalho: Ctrl+Alt+F9. Conta: depois, nas Configurações.\r\n\r\nRecomendado: ligue Iniciar com o Windows nas Configurações - a captura precisa estar rodando antes do final acontecer."
+LangString HundyFinishRun 1033 "Open Hundy when done - straight into your diary"
+LangString HundyFinishRun 1046 "Abrir o Hundy ao terminar - direto no seu diário"
+LangString HundyDetailStop 1033 "Stopping Hundy capture processes..."
+LangString HundyDetailStop 1046 "Parando os processos de captura do Hundy..."
+LangString HundyDetailInstalling 1033 "Installing Hundy - your diary is not touched by this"
+LangString HundyDetailInstalling 1046 "Instalando o Hundy - seu diário não é tocado por isto"
+LangString HundyDetailOld 1033 "Removing the old Savepoint install..."
+LangString HundyDetailOld 1046 "Removendo a instalação antiga do Savepoint..."
+LangString HundyDetailDone 1033 "Installed. Capture arms when Hundy opens - press Ctrl+Alt+F9 at the ending."
+LangString HundyDetailDone 1046 "Instalado. A captura arma quando o Hundy abre - aperte Ctrl+Alt+F9 no final."
+LangString HundyDetailAutostart 1033 "Start with Windows is off until you turn it on in Settings or the tray menu."
+LangString HundyDetailAutostart 1046 "Iniciar com o Windows fica desligado até você ligar nas Configurações ou no menu da bandeja."
+LangString HundyClipsKept 1033 "Clips kept at $HundyClipsDir (silent uninstall never deletes clips)."
+LangString HundyClipsKept 1046 "Clipes mantidos em $HundyClipsDir (desinstalação silenciosa nunca apaga clipes)."
+LangString HundyClipsKeptShort 1033 "Clips kept at $HundyClipsDir."
+LangString HundyClipsKeptShort 1046 "Clipes mantidos em $HundyClipsDir."
+LangString HundyClipsDeleting 1033 "Deleting clips folder $HundyClipsDir..."
+LangString HundyClipsDeleting 1046 "Apagando a pasta de clipes $HundyClipsDir..."
+LangString HundyDeleteClips 1033 "Delete everything?$\n$\nApp, diary and every clip on this PC. Synced posts stay on your account until you delete them there.$\n$\nYour clips folder is outside the app data:$\n$HundyClipsDir$\n$\nYes deletes that folder too. No keeps my endings - clips stay, reinstall any time and they're back.$\n$\nKeeping your endings is the default."
+LangString HundyDeleteClips 1046 "Apagar tudo?$\n$\nApp, diário e cada clipe neste PC. Posts sincronizados ficam na sua conta até você apagar lá.$\n$\nSua pasta de clipes fica fora dos dados do app:$\n$HundyClipsDir$\n$\nSim apaga essa pasta também. Não mantém meus finais - os clipes ficam, reinstale quando quiser e eles voltam.$\n$\nManter seus finais é o padrão."
+
 ; --- Page texts (prototype wording) ---------------------------------
 ; Bone ground, Night ink: a Night ground would leave the finish
 ; page's native checkboxes black-on-black (MUI_TEXTCOLOR does not
@@ -111,57 +163,57 @@
 !ifdef MUI_WELCOMEPAGE_TITLE
   !undef MUI_WELCOMEPAGE_TITLE
 !endif
-!define MUI_WELCOMEPAGE_TITLE "Every ending, kept."
+!define MUI_WELCOMEPAGE_TITLE "$(HundyWelcomeTitle)"
 !define MUI_WELCOMEPAGE_TITLE_3LINES
 !ifdef MUI_WELCOMEPAGE_TEXT
   !undef MUI_WELCOMEPAGE_TEXT
 !endif
-!define MUI_WELCOMEPAGE_TEXT "Hundy keeps the moment you finish a game - score, review and the ending clip - in a diary that's yours. This installs it on this PC, for you only.\r\n\r\nAccount: Optional - later, in Settings. No admin needed.\r\n\r\nNext is the Terms of Use and Privacy Policy: installing means you accept them.\r\n\r\nFree - by Daniel Tavares"
+!define MUI_WELCOMEPAGE_TEXT "$(HundyWelcomeText)"
 
 !ifdef MUI_LICENSEPAGE_TEXT_TOP
   !undef MUI_LICENSEPAGE_TEXT_TOP
 !endif
-!define MUI_LICENSEPAGE_TEXT_TOP "Terms of Use and Privacy Policy. Please read both - the Portuguese text is the main one, English mirrors it."
+!define MUI_LICENSEPAGE_TEXT_TOP "$(HundyLicenseTop)"
 !ifdef MUI_LICENSEPAGE_TEXT_BOTTOM
   !undef MUI_LICENSEPAGE_TEXT_BOTTOM
 !endif
-!define MUI_LICENSEPAGE_TEXT_BOTTOM "Click I Agree to accept the Terms of Use and Privacy Policy and continue. If you do not agree, click Cancel - nothing has been installed yet."
+!define MUI_LICENSEPAGE_TEXT_BOTTOM "$(HundyLicenseBottom)"
 
 !ifdef MUI_DIRECTORYPAGE_TEXT_TOP
   !undef MUI_DIRECTORYPAGE_TEXT_TOP
 !endif
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Folder & options. Just the app goes here: your diary and clips live separately, under your user folder - reinstalling never touches them. No admin needed, this installs for you only. Shortcuts and opening Hundy when done are choices on the last page; Start with Windows lives in Settings (capture has to be running before the ending happens)."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "$(HundyDirTop)"
 !ifdef MUI_DIRECTORYPAGE_TEXT_DESTINATION
   !undef MUI_DIRECTORYPAGE_TEXT_DESTINATION
 !endif
-!define MUI_DIRECTORYPAGE_TEXT_DESTINATION "Install folder"
+!define MUI_DIRECTORYPAGE_TEXT_DESTINATION "$(HundyDirDest)"
 
 !ifdef MUI_INSTFILESPAGE_FINISHHEADER_TEXT
   !undef MUI_INSTFILESPAGE_FINISHHEADER_TEXT
 !endif
-!define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "Installed"
+!define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "$(HundyInstalled)"
 !ifdef MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT
   !undef MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT
 !endif
-!define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "Every ending, kept. Your diary was not touched by this."
+!define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "$(HundyInstalledSub)"
 
 !ifdef MUI_UNCONFIRMPAGE_TEXT_TOP
   !undef MUI_UNCONFIRMPAGE_TEXT_TOP
 !endif
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "Remove Hundy? The app goes either way. Your endings are a separate question - diary, scores and clips on this PC. Leave the delete-application-data box unchecked to keep my endings: diary, scores and clips stay, reinstall any time and they're back. Check it to delete everything: app, diary and every clip on this PC (you will be asked about the clips folder). Synced posts stay on your account until you delete them there. Keeping your endings is the default."
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "$(HundyUnConfirmTop)"
 !ifdef MUI_UNCONFIRMPAGE_TEXT_LOCATION
   !undef MUI_UNCONFIRMPAGE_TEXT_LOCATION
 !endif
-!define MUI_UNCONFIRMPAGE_TEXT_LOCATION "Hundy is installed in:"
+!define MUI_UNCONFIRMPAGE_TEXT_LOCATION "$(HundyUnLocation)"
 
 !ifdef MUI_UNFINISHPAGE_TITLE
   !undef MUI_UNFINISHPAGE_TITLE
 !endif
-!define MUI_UNFINISHPAGE_TITLE "Hundy removed."
+!define MUI_UNFINISHPAGE_TITLE "$(HundyRemovedTitle)"
 !ifdef MUI_UNFINISHPAGE_TEXT
   !undef MUI_UNFINISHPAGE_TEXT
 !endif
-!define MUI_UNFINISHPAGE_TEXT "The app is gone from this PC. Your endings were kept unless you chose to delete them - reinstall any time and they're back.\r\n\r\nEvery ending, kept."
+!define MUI_UNFINISHPAGE_TEXT "$(HundyRemovedText)"
 
 ; Clips folder captured in PREUNINSTALL (settings.json is deleted
 ; with app data before POSTUNINSTALL could read it).
@@ -176,7 +228,7 @@ Var HundyInstDirPs
 Var HundyOldInstDirPs
 
 !macro HUNDY_KILL_LOCKING_PROCESSES
-  DetailPrint "Stopping Hundy capture processes..."
+  DetailPrint "$(HundyDetailStop)"
   Push $R1
   Push $R2
   Push $R3
@@ -223,7 +275,7 @@ Var HundyOldInstDirPs
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
-  DetailPrint "Installing Hundy - your diary is not touched by this"
+  DetailPrint "$(HundyDetailInstalling)"
   !insertmacro HUNDY_KILL_LOCKING_PROCESSES
 !macroend
 
@@ -235,7 +287,7 @@ Var HundyOldInstDirPs
   ; savepoint) and Videos\Savepoint clips are left on disk.
   ${If} $INSTDIR != "$LOCALAPPDATA\Savepoint"
   ${AndIf} ${FileExists} "$LOCALAPPDATA\Savepoint\Savepoint.exe"
-    DetailPrint "Removing the old Savepoint install..."
+    DetailPrint "$(HundyDetailOld)"
     RMDir /r "$LOCALAPPDATA\Savepoint"
     Delete "$DESKTOP\Savepoint.lnk"
     Delete "$SMPROGRAMS\Savepoint.lnk"
@@ -243,8 +295,13 @@ Var HundyOldInstDirPs
     nsExec::ExecToLog `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { $$v = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Savepoint -ErrorAction Stop).Savepoint; if ($$v -like '*\Savepoint\*') { Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Savepoint } } catch {}"`
     Pop $0
   ${EndIf}
-  DetailPrint "Installed. Capture arms when Hundy opens - press Ctrl+Alt+F9 at the ending."
-  DetailPrint "Start with Windows is off until you turn it on in Settings or the tray menu."
+  ; Installer language becomes the app language on first install
+  ; (settings.json language, read by core). An existing choice in
+  ; Settings is never overwritten by reinstalling/updating.
+  nsExec::ExecToLog `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { $$lang = if ($LANGUAGE -eq 1046) { 'pt-BR' } else { 'en' }; $$dir = '$APPDATA\dev.dannyahia.hundy'; $$file = Join-Path $$dir 'settings.json'; if (Test-Path -LiteralPath $$file) { $$s = Get-Content -Raw -LiteralPath $$file | ConvertFrom-Json; if (-not $$s.language) { $$s | Add-Member -NotePropertyName language -NotePropertyValue $$lang -Force; [IO.File]::WriteAllText($$file, ($$s | ConvertTo-Json -Depth 10)) } } else { New-Item -ItemType Directory -Force -Path $$dir | Out-Null; [IO.File]::WriteAllText($$file, ('{"language":"' + $$lang + '"}')) } } catch {}"`
+  Pop $0
+  DetailPrint "$(HundyDetailDone)"
+  DetailPrint "$(HundyDetailAutostart)"
 !macroend
 
 ; Inserted right before the finish page is created (tauri-bundler
@@ -256,15 +313,15 @@ Var HundyOldInstDirPs
   !ifdef MUI_FINISHPAGE_TITLE
     !undef MUI_FINISHPAGE_TITLE
   !endif
-  !define MUI_FINISHPAGE_TITLE "You're kept."
+  !define MUI_FINISHPAGE_TITLE "$(HundyFinishTitle)"
   !ifdef MUI_FINISHPAGE_TEXT
     !undef MUI_FINISHPAGE_TEXT
   !endif
-  !define MUI_FINISHPAGE_TEXT "Hundy is on this PC. Finish something - press Ctrl+Alt+F9 at the ending and keep it forever.\r\n\r\nCapture: armed once Hundy is open. Hotkey: Ctrl+Alt+F9. Account: later, in Settings.\r\n\r\nRecommended: turn on Start with Windows in Settings - capture has to be running before the ending happens."
+  !define MUI_FINISHPAGE_TEXT "$(HundyFinishText)"
   !ifdef MUI_FINISHPAGE_RUN_TEXT
     !undef MUI_FINISHPAGE_RUN_TEXT
   !endif
-  !define MUI_FINISHPAGE_RUN_TEXT "Open Hundy when done - straight into your diary"
+  !define MUI_FINISHPAGE_RUN_TEXT "$(HundyFinishRun)"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
@@ -312,13 +369,13 @@ Var HundyOldInstDirPs
       StrLen $2 $HundyClipsDir
       ${If} $2 > 3
         ${If} ${Silent}
-          DetailPrint "Clips kept at $HundyClipsDir (silent uninstall never deletes clips)."
+          DetailPrint "$(HundyClipsKept)"
         ${Else}
-          MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONEXCLAMATION "Delete everything?$\n$\nApp, diary and every clip on this PC. Synced posts stay on your account until you delete them there.$\n$\nYour clips folder is outside the app data:$\n$HundyClipsDir$\n$\nYes deletes that folder too. No keeps my endings - clips stay, reinstall any time and they're back.$\n$\nKeeping your endings is the default." IDYES hundy_delete_clips
-          DetailPrint "Clips kept at $HundyClipsDir."
+          MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONEXCLAMATION "$(HundyDeleteClips)" IDYES hundy_delete_clips
+          DetailPrint "$(HundyClipsKeptShort)"
           Goto hundy_clips_done
           hundy_delete_clips:
-            DetailPrint "Deleting clips folder $HundyClipsDir..."
+            DetailPrint "$(HundyClipsDeleting)"
             RMDir /r "$HundyClipsDir"
           hundy_clips_done:
         ${EndIf}

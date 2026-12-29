@@ -1,5 +1,19 @@
 # Publicar uma versão
 
+## v0.6.0 — English / Português (Brasil)
+
+Idioma no instalador (seletor NSIS English/PortugueseBR; MSI
+en-US e pt-BR) e em Configurações > Aparência, troca ao vivo sem
+reiniciar: UI, popup, bandeja, toasts, modais, página de retorno
+do login, burn e year card. Primeira abertura segue a escolha do
+instalador, senão o idioma do sistema (pt -> pt-BR, resto inglês).
+Datas, números e plurais no locale escolhido; termos/privacidade
+mostram a seção completa do idioma escolhido. Escolha do
+instalador grava `language` no settings.json só se ainda não
+houver uma; atualizar nunca sobrescreve a escolha em
+Configurações. Cobertura estática guardada por
+`scripts/check-i18n.py`.
+
 ## v0.5.0 — Savepoint agora é Hundy (rename completo)
 
 Rename total, sem shim de dados antigos (decisão do Dan,
@@ -129,7 +143,7 @@ pro usuário atual, sem admin.
 Passo de termos: `bundle.licenseFile` aponta pra
 `src-tauri/windows/LICENSE.rtf`, gerado de `docs/TERMS.md`
 + `docs/PRIVACY.md` por `scripts/generate-installer-license.py`
-(rodar de novo ao editar qualquer um dos dois). O arquivo é RTF
+(rodar de novo ao editar qualquer um dos dois, junto com `scripts/generate-legal-text.py`, que gera o texto completo exibido no app em `src/legal-text.js`; `--check` acusa divergência). O arquivo é RTF
 ASCII puro (ansicpg1252, acento como escape `\'xx`): o WiX monta o
 banco do MSI em cp1252 e qualquer caractere fora dela derruba a
 release no `light.exe` com LGHT0311 — foi o que aconteceu duas
@@ -251,6 +265,19 @@ expectativa é a run cair pra casa de 2–4 minutos, mas isso só a
 próxima tag prova, comparando o tempo da etapa do tauri-action
 com e sem "Cache restored" no log. Se o log mostrar miss, o
 seed não rodou ou a chave divergiu.
+
+O cache-warm compila com `--locked` de propósito: seed de outro
+lockfile é miss com passos extras. Isso expôs um defeito do
+processo de bump: dependência nova entrava no manifest e o
+`Cargo.lock` era editado na mão só nas versões dos crates do
+workspace, então `tauri-plugin-single-instance` e
+`tauri-plugin-updater` nunca entraram no lock e três runs do
+cache-warm falharam iguais, enquanto o release passava porque o
+tauri-action não usa `--locked` e atualizava o lock em silêncio
+no runner. Regra: bump de versão ou dependência nova termina com
+`cargo update --workspace` e o `Cargo.lock` commitado junto;
+`python scripts/check-lock.py` confere manifest contra lock e
+falha nomeando o que falta, antes do workflow.
 
 Segurança: pins por SHA mantidos nas actions novas; a chave de
 assinatura do updater continua só no env da etapa do

@@ -170,15 +170,23 @@
         /* Consent summary before anything uploads: signing in
            creates a community profile with Discord username/avatar
            and turns on private sync of diary/shelf metadata. */
-        if (!window.confirm(
-          'Sign in with Discord?\n\n' +
-          'This creates your community profile (Discord username and avatar only — ' +
-          'no email). Signing in also turns on private sync: your diary and ' +
-          'shelf metadata (ratings and reviews included) upload to your ' +
-          'account so your PCs match. Clip and screenshot files stay on this ' +
-          'PC, and sync publishes nothing — entries reach other people only ' +
-          'when you share them.\n\n' +
-          'Full policy: docs/PRIVACY.md')) {
+        const consent = await window.SPDialog.openLegal({
+          title: 'Sign in with Discord?',
+          paragraphs: [
+            'This creates your community profile (Discord username and avatar only — ' +
+              'no email). Signing in also turns on private sync: your diary and ' +
+              'shelf metadata (ratings and reviews included) upload to your ' +
+              'account so your PCs match. Clip and screenshot files stay on this ' +
+              'PC, and sync publishes nothing — entries reach other people only ' +
+              'when you share them.',
+            'The full Terms of Use and Privacy Policy are shown in this app: Terms next, and both anytime in Settings → About.',
+          ],
+          actions: [
+            { label: 'Cancel', value: 'cancel' },
+            { label: 'Continue', value: 'continue' },
+          ],
+        });
+        if (consent !== 'continue') {
           note = 'Sign-in cancelled. Your diary keeps working offline.';
           window.SPSettings?.saved();
           return;

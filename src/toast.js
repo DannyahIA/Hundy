@@ -252,6 +252,9 @@
     els.card.dataset.origin = state.settings.modal_position;
     els.stage.dataset.origin = state.settings.modal_position;
     window.SPAccent.apply(state.settings.accent_color);
+    if (window.SPI18n && ['en', 'pt-BR'].includes(raw.language)) {
+      window.SPI18n.set(raw.language);
+    }
     placeHud();
     setPressed(els.watermark, state.settings.watermark_enabled);
     setPressed(els.trackGame, state.settings.audio_tracks.game);

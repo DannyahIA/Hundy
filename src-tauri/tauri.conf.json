@@ -65,22 +65,29 @@
     ],
     "windows": {
       "nsis": {
-        "displayLanguageSelector": false,
+        "displayLanguageSelector": true,
         "headerImage": "./windows/header.bmp",
         "installMode": "currentUser",
         "installerHooks": "./windows/hooks.nsh",
         "installerIcon": "./icons/icon.ico",
         "languages": [
-          "English"
+          "English",
+          "PortugueseBR"
         ],
         "sidebarImage": "./windows/sidebar.bmp",
         "uninstallerHeaderImage": "./windows/header.bmp",
         "uninstallerIcon": "./icons/icon.ico"
+      },
+      "wix": {
+        "language": [
+          "en-US",
+          "pt-BR"
+        ]
       }
     }
   },
   "identifier": "dev.dannyahia.hundy",
   "productName": "Hundy",
   "mainBinaryName": "Hundy",
-  "version": "0.5.0"
+  "version": "0.6.0"
 }

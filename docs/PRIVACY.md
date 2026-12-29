@@ -1,7 +1,7 @@
 # Política de Privacidade / Privacy Policy — Hundy
 
 > **Aviso honesto / Honest notice:** este texto foi redigido a partir
-> do inventário real de dados do app (docs/DATA-INVENTORY.md) e
+> do inventário real de dados do app e
 > ainda **não passou por revisão jurídica**. Antes de lançamento
 > público, o controlador deve revisá-lo, idealmente com advogado.
 > This text was drafted from the app's real data inventory and has
@@ -138,8 +138,7 @@ armazenamento local do WebView (equivalente a cookies): sessão de
 login, URL de webhook do Discord que você colou, suas credenciais
 IGDB e o cache de buscas do catálogo, a preferência de anúncio do
 bot, o aceite dos termos e a escolha/fila das estatísticas
-anônimas. Detalhes e chaves exatas no inventário
-(docs/DATA-INVENTORY.md). Sair da conta apaga a sessão local (não
+anônimas. Sair da conta apaga a sessão local (não
 o diário); desligar as estatísticas apaga a fila e o identificador
 anônimo; remover as chaves IGDB as apaga deste PC.
 
@@ -352,7 +351,7 @@ No browser cookies. The WebView keeps local storage (the desktop
 equivalent): sign-in session, your Discord webhook URL, your IGDB
 credentials and catalog search cache, the bot announcement
 preference, terms acceptance, and the analytics choice/queue.
-Exact keys are in docs/DATA-INVENTORY.md. Sign-out deletes the
+Sign-out deletes the
 local session (not the diary); turning stats off deletes the
 queue and anonymous id; removing the IGDB keys deletes them from
 this PC.

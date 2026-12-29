@@ -2150,9 +2150,41 @@ body:has(#detailOverlay:not([hidden])) .app-shell {
 .drafts { display: grid; gap: 8px; margin-bottom: 16px; }
 .draft { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; background: var(--surface-1); border-left: 4px solid var(--accent); }
 .draft span { flex: 1; }
-.legal { width: min(520px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; padding: 24px; background: var(--surface-3); color: var(--bone); border: 0; border-left: 4px solid var(--accent); }
+/* Legal/consent dialogs are a fixed frame, never one scrolling
+   slab: header and actions stay put, only .legal-body scrolls.
+   Its bar is always shown and uses the input tone because the
+   system surface-3 thumb would vanish on this surface-3 dialog. */
+.legal { width: min(520px, calc(100vw - 32px)); max-height: min(80vh, calc(100dvh - 32px)); overflow: hidden; padding: 0; background: var(--surface-3); color: var(--bone); border: 0; border-left: 4px solid var(--accent); }
+.legal[open] { display: flex; flex-direction: column; }
 .legal::backdrop { background: rgb(0 0 0 / .7); }
-.legal form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.legal-head { flex: none; padding: 24px 24px 16px; border-bottom: 1px solid var(--divider); background: var(--surface-3); }
+.legal-head h2 { margin: 0; }
+.legal-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: scroll; scrollbar-gutter: stable; overscroll-behavior: contain; padding: 16px 24px 24px; }
+.legal-body:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.legal-body > :first-child { margin-top: 0; }
+.legal-body > :last-child { margin-bottom: 0; }
+.legal-body::-webkit-scrollbar { width: 10px; height: 10px; }
+.legal-body::-webkit-scrollbar-track { background: var(--surface-2); }
+.legal-body::-webkit-scrollbar-thumb { background-color: var(--input); border: 2px solid transparent; background-clip: padding-box; border-radius: 0; }
+.legal-body::-webkit-scrollbar-thumb:hover { background-color: var(--accent); }
+.legal-body::-webkit-scrollbar-thumb:active { background-color: var(--accent-bright); }
+@supports not selector(::-webkit-scrollbar) {
+  .legal-body { scrollbar-width: thin; scrollbar-color: var(--input) var(--surface-2); }
+}
+/* Full legal texts: wider measure, reading typography. Section
+   headings clear, line length comfortable, body text full bone. */
+.legal-wide { width: min(680px, calc(100vw - 32px)); max-height: min(88vh, calc(100dvh - 32px)); }
+.legal-wide .legal-body { padding: 20px 32px 32px; font-family: var(--font-ui); font-size: 15px; line-height: 1.65; color: var(--bone); }
+.legal-wide .legal-body p { margin: 0 0 14px; max-width: 62ch; }
+.legal-h2 { margin: 28px 0 12px; padding-top: 18px; border-top: 1px solid var(--divider); font-family: var(--font-display); font-size: 22px; letter-spacing: .02em; text-transform: uppercase; }
+.legal-h3 { margin: 24px 0 8px; font-size: 16px; font-weight: 700; color: var(--bone); }
+.legal-h4 { margin: 18px 0 6px; font-size: 15px; font-weight: 700; }
+.legal-list { margin: 0 0 14px; padding-left: 20px; max-width: 62ch; }
+.legal-list li { margin: 0 0 8px; }
+.legal-row { display: grid; gap: 2px; margin: 0 0 12px; padding: 10px 12px; background: var(--surface-2); max-width: 62ch; }
+.legal-row span { color: var(--bone); }
+.legal-wide .legal-body code { font-family: var(--font-mono); font-size: .92em; }
+.legal-foot { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 24px 24px; border-top: 1px solid var(--divider); background: var(--surface-3); }
 
 /* Game page (Letterboxd layer): poster + counts, average slab,
    square histogram bars. Same brutalist rules: square corners,

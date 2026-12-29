@@ -99,10 +99,10 @@
     if (typeof err.message === 'string' && err.message) return err.message;
     return 'Something went wrong.';
   };
-  const formatDate = (ms) => new Date(ms).toLocaleDateString('en-US', {
+  const formatDate = (ms) => new Date(ms).toLocaleDateString(window.SPI18n ? window.SPI18n.locale() : 'en-US', {
     month: 'short', day: 'numeric', year: 'numeric',
   });
-  const formatTime = (ms) => new Date(ms).toLocaleTimeString('en-US', {
+  const formatTime = (ms) => new Date(ms).toLocaleTimeString(window.SPI18n ? window.SPI18n.locale() : 'en-US', {
     hour: 'numeric', minute: '2-digit',
   });
   const formatMB = (bytes) => (bytes / 1048576).toFixed(1) + ' MB';

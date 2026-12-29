@@ -67,7 +67,7 @@
         window.SPAnalytics?.track('draft_discarded');
         render();
       };
-      row.append(el('span', (d.game?.name || 'Unknown game') + ' · ' + new Date(d.at).toLocaleDateString() + ' · not rated yet'), open, drop);
+      row.append(el('span', (d.game?.name || 'Unknown game') + ' · ' + new Date(d.at).toLocaleDateString(window.SPI18n ? window.SPI18n.locale() : undefined) + ' · not rated yet'), open, drop);
       return row;
     }));
     box.replaceChildren(head, queue);

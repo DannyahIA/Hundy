@@ -447,7 +447,7 @@
     if (!date) {
       return typeof value === 'string' && value.trim() ? value.trim() : 'Date unknown';
     }
-    return new Intl.DateTimeFormat('en-US', {
+    return new Intl.DateTimeFormat(window.SPI18n ? window.SPI18n.locale() : 'en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -1077,6 +1077,7 @@
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthLabel = (i) => window.SPI18n ? window.SPI18n.monthName(i) : MONTHS[i];
 
   function renderInsights() {
     const years = diaryYears();
@@ -1109,7 +1110,7 @@
     chart.className = 'insight-chart';
     chart.setAttribute('role', 'img');
     chart.setAttribute('aria-label', st.count + ' endings in ' + st.year +
-      (peak ? ', peak of ' + peak + ' in ' + MONTHS[st.busiestMonth] : ''));
+      (peak ? ', peak of ' + peak + ' in ' + monthLabel(st.busiestMonth) : ''));
     const cols = document.createElement('div');
     cols.className = 'chart-cols';
     months.forEach((n, i) => {
@@ -1133,7 +1134,7 @@
       }
       const label = document.createElement('span');
       label.className = 'chart-month';
-      label.textContent = MONTHS[i].slice(0, 3);
+      label.textContent = monthLabel(i).slice(0, 3);
       col.append(stack, label);
       cols.appendChild(col);
     });
@@ -1197,15 +1198,15 @@
     ctx.fillText(String(st.year), 68, 340);
     ctx.font = '600 34px ui-monospace, Consolas, monospace';
     ctx.fillStyle = '#a8b0a9';
-    ctx.fillText('MY YEAR IN ENDINGS', 72, 405);
+    ctx.fillText(window.SPI18n ? window.SPI18n.t('MY YEAR IN ENDINGS') : 'MY YEAR IN ENDINGS', 72, 405);
     const lines = [
       [String(st.count), st.count === 1 ? 'game finished' : 'games finished'],
-      [st.average === null ? '—' : st.average.toFixed(1), 'average score'],
+      [st.average === null ? '—' : (window.SPI18n ? window.SPI18n.formatNumber(st.average,{minimumFractionDigits:1,maximumFractionDigits:1}) : st.average.toFixed(1)), 'average score'],
       [String(st.clips), 'ending clips kept'],
       [String(st.replays), st.replays === 1 ? 'replay' : 'replays'],
     ];
     if (st.hoursKnown) lines.push([formatHours(Math.round(st.hours * 10) / 10), 'hours logged']);
-    if (st.busiestMonth !== null) lines.push([MONTHS[st.busiestMonth], 'busiest month']);
+    if (st.busiestMonth !== null) lines.push([monthLabel(st.busiestMonth), 'busiest month']);
     let y = 545;
     lines.forEach(([value, label]) => {
       ctx.fillStyle = window.SPAccent.current().hex;
@@ -1213,12 +1214,12 @@
       ctx.fillText(value, 72, y);
       ctx.fillStyle = '#f4f2ec';
       ctx.font = '400 40px Inter, sans-serif';
-      ctx.fillText(label, 72 + Math.max(220, ctx.measureText(value).width + 60), y - 8);
+      ctx.fillText(window.SPI18n ? window.SPI18n.t(label) : label, 72 + Math.max(220, ctx.measureText(value).width + 60), y - 8);
       y += 130;
     });
     if (st.top) {
       ctx.fillStyle = '#a8b0a9'; ctx.font = '400 36px Inter, sans-serif';
-      ctx.fillText('Highest rated', 72, y + 30);
+      ctx.fillText(window.SPI18n ? window.SPI18n.t('Highest rated') : 'Highest rated', 72, y + 30);
       ctx.fillStyle = '#f4f2ec'; ctx.font = '700 48px Inter, sans-serif';
       const name = String(st.top.game_name || 'Untitled game');
       ctx.fillText(name.length > 34 ? name.slice(0, 33) + '…' : name, 72, y + 95);
@@ -1227,7 +1228,7 @@
     }
     ctx.fillStyle = '#a8b0a9';
     ctx.font = '600 30px ui-monospace, Consolas, monospace';
-    ctx.fillText('EVERY ENDING, KEPT.', 72, 1245);
+    ctx.fillText(window.SPI18n ? window.SPI18n.t('EVERY ENDING, KEPT.') : 'EVERY ENDING, KEPT.', 72, 1245);
     /* Barcode ticket: small, contained, generated from the
        record itself (year|count|average) with irregular widths --
        never a repeated 3-symbol texture, never page-wide. */
@@ -2130,7 +2131,7 @@
         ? { key: String(date.getFullYear()), label: String(date.getFullYear()) }
         : {
             key: date.getFullYear() + '-' + date.getMonth(),
-            label: MONTHS[date.getMonth()] + ' ' + date.getFullYear(),
+            label: monthLabel(date.getMonth()) + ' ' + date.getFullYear(),
           };
     };
     let currentGroup = null;
@@ -3338,6 +3339,9 @@
         : 'friends',
       share_audience_asked: Boolean(raw.share_audience_asked),
       hotkey: canonicalHotkey(raw.hotkey) || HOTKEY_DEFAULT,
+      language: ['en', 'pt-BR'].includes(raw.language)
+        ? raw.language
+        : (window.SPI18n ? window.SPI18n.current() : 'en'),
     };
   }
 
@@ -3541,6 +3545,13 @@
         input.checked = input.value === state.settings.accent_color;
         input.disabled = !editable;
       });
+    document.querySelectorAll('input[name="language"]').forEach((input) => {
+      input.checked = input.value === state.settings.language;
+      input.disabled = !editable;
+    });
+    if (window.SPI18n && state.settingsKnown) {
+      window.SPI18n.set(state.settings.language);
+    }
     els.shareAudienceInputs.forEach((input) => {
       input.checked = input.value === state.settings.share_audience;
       input.disabled = !editable;
@@ -3720,44 +3731,17 @@
   }
 
   /* About: real version, real update check, real legal texts.
-     Terms come from terms.js (same text as the consent gate);
-     the privacy summary below mirrors docs/PRIVACY.md. */
-  function showLegalDialog(title, paragraphs) {
-    const d = document.createElement('dialog');
-    d.className = 'legal';
-    const h = document.createElement('h2');
-    h.textContent = title;
-    d.append(h);
-    paragraphs.forEach(([head, body]) => {
-      const p = document.createElement('p');
-      if (head) {
-        const b = document.createElement('strong');
-        b.textContent = head + '. ';
-        p.append(b, body);
-      } else p.textContent = body;
-      d.append(p);
+     Terms and Privacy show their complete texts in-app, generated
+     from docs/TERMS.md and docs/PRIVACY.md into src/legal-text.js
+     by scripts/generate-legal-text.py -- never summaries. */
+  function showLegalDialog(title, blocks) {
+    window.SPDialog.openLegal({
+      title,
+      blocks,
+      actions: [{ label: 'Close', value: 'close' }],
     });
-    const form = document.createElement('form');
-    form.method = 'dialog';
-    form.innerHTML = '<button class="btn btn-ghost" value="close">Close</button>';
-    d.append(form);
-    d.onclose = () => d.remove();
-    document.body.append(d);
-    d.showModal();
   }
 
-  const PRIVACY_SUMMARY = [
-    ['Who runs it', 'Hundy is maintained by Daniel Tavares, an individual. Data contact: danieltavares.mata@gmail.com.'],
-    ['Local first', 'Signed out, your diary, shelf, clips, screenshots and settings stay only on this PC and nothing uploads.'],
-    ['Account sync', 'Signing in with Discord turns on private sync automatically: diary and shelf metadata (game, rating, review, dates, platform) upload to your account on Supabase and merge across your devices. Clip and screenshot files and their local paths never sync. The synced copy is private, only you can read it; syncing publishes nothing.'],
-    ['Switching accounts', 'The local diary belongs to this PC, and signing out does not erase it. Signing in with a different account here warns first: continuing merges this PC\u2019s diary and shelf into that account.'],
-    ['Sharing', 'The community only receives what you share, including automatic sharing under the default audience you chose: the shared entry, a prepared 30s clip and/or screenshot, your Discord username/avatar, friends, kudos and Top 10. If you link a Discord channel, the bot posts only shared entries there; messages already posted to Discord are not recalled when you delete a post or account. Public posts also feed game-page averages and counts, computed from public posts only.'],
-    ['IGDB catalog', 'Optional catalog search uses your own free Twitch/IGDB keys, stored only on this PC and sent only to Twitch/IGDB with your search terms.'],
-    ['Usage statistics', 'Anonymous named events tied to a random ID are off unless you turn them on in Settings. Never game names, reviews, clips or files; ratings only as a range. Turning it off stops collection immediately and deletes the local ID and queue.'],
-    ['No sale, no ads, no email', 'Your data is not sold, there is no targeted advertising, and sign-in asks Discord only to identify you (username/avatar, no email scope).'],
-    ['Export and delete', 'Settings can export your local diary plus everything of yours on the server as one JSON file, and delete your account and server data. Your local diary and clips stay on this PC either way.'],
-    ['', 'Full policy: docs/PRIVACY.md in the repository.'],
-  ];
 
   function setupAbout() {
     (async () => {
@@ -3777,7 +3761,7 @@
       if (window.SPTerms?.show) window.SPTerms.show();
     });
     els.openPrivacy?.addEventListener('click', () =>
-      showLegalDialog('Privacy policy', PRIVACY_SUMMARY));
+      showLegalDialog('Privacy Policy', window.SPLegal?.privacy || []));
   }
 
   /* ---------------- Now playing ---------------- */
@@ -5190,6 +5174,13 @@
     els.autostartToggle.addEventListener('change', toggleAutostart);
     // Checked/disabled state for these inputs is renderSettings'
     // job (it owns `editable`); here we only bind the change.
+    document.querySelectorAll('input[name="language"]').forEach((input) => {
+      input.addEventListener('change', () => {
+        if (!input.checked) return;
+        if (window.SPI18n) window.SPI18n.set(input.value);
+        saveSettings({ ...state.settings, language: input.value });
+      });
+    });
     els.shareAudienceInputs.forEach((input) => {
       input.addEventListener('change', () => {
         if (!input.checked) return;

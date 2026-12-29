@@ -1,7 +1,7 @@
 # Termos de Uso / Terms of Use — Hundy
 
-> Rascunho de 2026-12-27.2, sem revisão jurídica. Revisar com
-> advogado antes de lançamento público, junto com docs/PRIVACY.md.
+> Rascunho de 2026-12-29.1, sem revisão jurídica. Revisar com
+> advogado antes de lançamento público, junto com a Política de Privacidade.
 > Draft, no legal review yet; review before public launch.
 
 Responsável / Maintainer: Daniel Tavares (pessoa física / individual).
@@ -75,7 +75,7 @@ Contato / Contact: danieltavares.mata@gmail.com.
    comunidade.
 10. **Idade.** Não é direcionado a menores de 13 anos; menores de
     18 precisam de consentimento de responsável.
-11. **Privacidade.** docs/PRIVACY.md faz parte destes termos,
+11. **Privacidade.** A Política de Privacidade, exibida por completo neste app, faz parte destes termos,
     incluindo as estatísticas anônimas opcionais (PostHog, EUA,
     desligadas por padrão).
 12. **Mudanças.** Mudanças relevantes serão avisadas no app ou no
@@ -145,7 +145,7 @@ Contato / Contact: danieltavares.mata@gmail.com.
    not guaranteed.
 10. **Age.** Not directed at children under 13; under-18s need a
     guardian's consent.
-11. **Privacy.** docs/PRIVACY.md is part of these terms, including
+11. **Privacy.** The Privacy Policy, shown in full in this app, is part of these terms, including
     the optional anonymous stats (PostHog, US, off by default).
 12. **Changes.** Material changes will be announced in the app or
     repository before taking effect; a new terms version may

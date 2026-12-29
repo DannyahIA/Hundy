@@ -1928,6 +1928,15 @@ Encoders:
         assert!(offline.share_audience_asked);
         let empty: Settings = serde_json::from_str("{}").expect("empty object");
         assert_eq!(empty, Settings::default());
+        // Language: old files load as not-chosen; installer/Settings
+        // values round-trip as "en" / "pt-BR".
+        assert_eq!(partial.language, None);
+        let pt: Settings =
+            serde_json::from_str(r#"{"language":"pt-BR"}"#).expect("language");
+        assert_eq!(pt.language, Some(AppLanguage::PtBr));
+        assert!(serde_json::to_string(&pt)
+            .expect("serialize pt")
+            .contains(r#""language":"pt-BR""#));
     }
 
     #[test]
@@ -2323,6 +2332,7 @@ Encoders:
             mono_fontfile: Some(Path::new(r"C:\Windows\Fonts\consola.ttf")),
             duration_secs: 8,
             accent: AccentColor::Ultraviolet,
+            language: AppLanguage::En,
             encoder: VideoEncoder::Nvenc,
             audio_titles: &["Game".to_owned(), "Microphone".to_owned()],
         };
@@ -2378,6 +2388,7 @@ Encoders:
             mono_fontfile: None,
             duration_secs: 5,
             accent: AccentColor::ImperialRed,
+            language: AppLanguage::PtBr,
             encoder: VideoEncoder::X264,
             audio_titles: &[],
         };

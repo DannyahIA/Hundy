@@ -303,9 +303,15 @@ omitted and named below — never a dead switch pretending to work.
 **Head.** Mono faint kicker `This PC + account`, Anton 36
 `Settings`, muted 14 subtitle ("Local settings apply right away and stay
 on this PC. Account settings sync while you are signed in.").
-The whole screen is English (Dan, 2026-12-28): labels,
-descriptions, states, tags, readouts, the signed-out slab and
-the toasts/messages these actions expose.
+Language (Dan, 2026-12-29): English and pt-BR, chosen in the
+installer and changeable in Settings > Appearance, applied live
+with no restart across UI, popup, tray, toasts, modals and the
+login return page. First run follows the installer choice, else
+the system language (pt -> pt-BR, anything else English). Dates,
+numbers and plurals follow the chosen locale; legal texts show
+the chosen language's complete section. English source strings
+live in code; locale tables in `src/i18n.js` (a third language is
+one more table). `scripts/check-i18n.py` guards static coverage.
 Right: square status pill (1px white-20% border, mono 12
 uppercase, min-height 40, 10px accent square + text,
 `role=status`). Signed in: `All changes saved`. Signed out:
@@ -403,8 +409,7 @@ surfaces, danger zone, status pill and sidebar card in place, no
 reload (`hundy:session-changed`).
 
 **Honest degradations (prototype rows with no real control).**
-Omitted, not faked: Language select (no i18n yet -- the screen
-itself is English); "Open when a game closes" switch (does not exist);
+Omitted, not faked: "Open when a game closes" switch (does not exist);
 Clip length in seconds and Clip quality (capture is a
 minutes-long replay buffer at the encoder's own quality);
 Microphone device select (system default only); Keep original
@@ -469,8 +474,10 @@ as such in the slab.
 
 - **The main window wears our chrome, not Windows'.** It is undecorated (`decorations: false`, shadow kept for the resize edge and DWM shadow, Night `backgroundColor` so no white flash); a minimal 32px titlebar (`src/window.js`, end of `src/editorial.css`) is a concept inside the layout, Discord-style (Dan, 2026-12-28): not transparency for its own sake and not a band laid over the app -- no translucent strip, no divider, no backdrop blur. Brand sits on the sidebar's own inset, controls in the content's top-right corner, and the poster heroes (Diary, Discover, Profile) flow to the very top edge of the window under the glyphs; screens without a hero keep the same row over the quiet page ground and content scrolls under it. The shell is the full window; sidebar and `<main>` reserve the bar's height as top padding and each hero pulls up by that reserve, so copy never hides under the bar and poster heights are unchanged. Narrow windows keep topbar/tabs in flow under the bar, so heroes bleed to the top of `<main>` there instead of reaching the bar. Quiet chrome, not a second logo: small diamond mark + mono uppercase wordmark left; square 40px controls right (minimize / maximize-restore / close, drawn 10px glyphs). Brand, wordmark and glyphs react to the backdrop like the type over the heroes (Dan, 2026-12-28): white in a `mix-blend-mode: difference` group, inverting against whatever bleeds under the bar -- near-white over dark art, dark over light art, the complementary hue over saturated art -- over a corner-only legibility feather (`.titlebar-floor`, feathered Night radial in the controls' corner alone, never a click target, no full-width band): the feather pulls busy art dark first so the inversion never washes to mid-grey, the same recipe as the hero score scrim, and no opaque box sits behind the chrome. Hover is a white wash inside the group, differenced into a visible slab on any backdrop; **close alone hovers solid red** (`#c42b1c`) with a white glyph -- that hover leaves the blend (`:has()` unblends the bar), because differenced red is not red. Focus ring is white inside the button and inverts with the glyph; unfocused window dims the white before it inverts, so the chrome steps back against every backdrop. Screens without a hero keep the same chrome over the quiet page ground, reading near-white and still. Drag by the bar, double-click toggles maximize, the glyph follows the real window state via the resize listener (button, snap and Win+arrow all stay truthful). Close is the window's own `close()`: Rust still intercepts it, so close-to-tray (and real close when no tray) behaves exactly as the native button did. The right panel still docks **below** the titlebar, never over the controls. The toast/quick-log window gets no titlebar. Permissions live in `src-tauri/capabilities/main-window.json`, main window only.
 - **Snap, honestly:** dragging uses `startDragging()`, a caption drag, so Aero Snap (drag to edge/top) and Win+arrow / Win+Z keep working, and edge resize keeps working on the undecorated frame. The one native behaviour given up is the **Win11 snap-layouts hover flyout** on the maximize button -- HTML cannot offer the native hit-test it needs.
-- **Scrollbars are system, never OS default.** Every scrollable surface (content, right panel, palette, dropdowns, legal/keys dialogs, textarea, quick-log popup results/search) gets the same bar: thin (10px track, 6px visible thumb), square, `surface-3` thumb on transparent track, **accent on hover**, accent-bright while dragging, no arrows, no rounded thumb. WebKit pseudo-elements carry WebView2; `scrollbar-width/color` are the fallback for engines without them (scoped, because Chromium drops the pseudo-elements once the standard properties are set). The tab row never shows a bar. A native `<select>` popup list is drawn by Windows and cannot be styled -- the one exception.
-- **One bar at a time, none when the page fits.** The document itself never scrolls (`html`/`body` overflow hidden in the main window, including while the detail panel is open); no reserved empty gutter (`scrollbar-gutter` is `auto`, so a fitting page shows no phantom track); with a right panel or a modal dialog open, `<main>` keeps scrolling but hides its bar so the foreground surface owns the single visible one. Profile panels reserve one screenful minus titlebar and content padding, not a raw `100dvh`, so they no longer overflow by that difference.
+- **Scrollbars are system, never OS default.** Every scrollable surface (content, right panel, palette, dropdowns, legal/keys dialogs, textarea, quick-log popup results/search) gets the same bar: thin (10px track, 6px visible thumb), square, `surface-3` thumb on transparent track, **accent on hover**, accent-bright while dragging, no arrows, no rounded thumb. WebKit pseudo-elements carry WebView2; `scrollbar-width/color` are the fallback for engines without them (scoped, because Chromium drops the pseudo-elements once the standard properties are set). The tab row never shows a bar. A native `<select>` popup list is drawn by Windows and cannot be styled -- the one exception. Legal/consent dialogs sit on `surface-3`, where that thumb would vanish, so their body bar is the one contrast exception: `input`-tone thumb on a `surface-2` track, same geometry and hover.
+- **Legal/consent dialogs are a fixed frame** (Dan, 2026-12-29): header fixed at the top, actions fixed at the foot, only the body between them scrolls, and that body's scrollbar is always shown. They open at the top of the text -- initial focus lands on the body without scrolling, never on the end actions, which would pull the opening view to the bottom. Terms, sign-in consent, privacy, analytics ask and the different-account warning all share this one structure (`src/dialog.js`); no native `confirm` for consent text.
+- **Legal texts are complete in-app** (Dan, 2026-12-29): Terms and Privacy dialogs show the full PT-BR + EN texts, never a summary and never "see docs/... in the repository". `docs/TERMS.md` and `docs/PRIVACY.md` are the single source; `scripts/generate-legal-text.py` generates `src/legal-text.js` from them (`--check` fails on drift). Full texts use the wide reading frame: 680px, 15px/1.65 Inter, 62ch measure, clear section headings, table rows as stacked blocks.
+- **One bar at a time, none when the page fits.** The document itself never scrolls (`html`/`body` overflow hidden in the main window, including while the detail panel is open); no reserved empty gutter (`scrollbar-gutter` is `auto`, so a fitting page shows no phantom track) -- the legal dialog body is the exception above, its gutter always reserved so the shown bar never shifts the text; with a right panel or a modal dialog open, `<main>` keeps scrolling but hides its bar so the foreground surface owns the single visible one. Profile panels reserve one screenful minus titlebar and content padding, not a raw `100dvh`, so they no longer overflow by that difference.
 
 ## 10. Anti-slop prohibitions
 
@@ -545,7 +552,7 @@ the browser refuses; `prefers-reduced-motion` stops the countdown
 and leaves the button. Cancelled (`error=access_denied`: "No hard
 feelings.") and error (any other `error`/`error_code`: "That
 didn't land.") have their own states and texts, never auto-close,
-and never blame the person. English only, wearing the accent chosen in
+and never blame the person. In the chosen app language, wearing the accent chosen in
 Settings (the loopback reads it in-process and passes only the
 validated enum -- one of the seven official colours -- into
 the page; Dan, 2026-12-28), no network dependency: the bundled Anton/Inter latin

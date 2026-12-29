@@ -11,8 +11,10 @@
   <link rel="stylesheet" href="editorial.css">
   <link rel="stylesheet" href="update.css">
   <script src="posthog-config.js"></script>
+  <script src="i18n.js"></script>
   <script src="accent.js"></script>
   <script src="reduce-motion.js"></script>
+  <script src="dialog.js"></script>
   <script src="analytics.js" defer></script>
   <script src="motion.js" defer></script>
   <script src="score.js" defer></script>
@@ -433,12 +435,29 @@
           </div>
         </section>
 
-        <!-- Group 2: Appearance. Language is omitted on purpose:
-             the app has no i18n yet, so no dead select. -->
+        <!-- Group 2: Appearance + language (en / pt-BR, live switch). -->
         <section class="set-group" aria-labelledby="setAppearanceTitle">
           <div class="set-group-head">
             <h3 id="setAppearanceTitle">Appearance</h3>
-            <p>Accent and reading</p>
+            <p>Language, accent and reading</p>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label" id="languageLabel">Language</p>
+              <p class="set-desc">The whole app, popup and tray included. Applies right away, no restart. The installer asks first; this changes it any time.</p>
+            </div>
+            <div class="set-control">
+              <div class="set-segmented" role="radiogroup" aria-labelledby="languageLabel">
+                <label class="set-segment">
+                  <input type="radio" name="language" value="en" disabled>
+                  <span data-i18n-skip>English</span>
+                </label>
+                <label class="set-segment">
+                  <input type="radio" name="language" value="pt-BR" disabled>
+                  <span data-i18n-skip>Português (Brasil)</span>
+                </label>
+              </div>
+            </div>
           </div>
           <div class="set-row set-row-full">
             <div class="set-copy">
@@ -789,7 +808,7 @@
             <h3 id="setPrivacyTitle">Privacy &amp; data</h3>
             <p>Your data, your call</p>
           </div>
-          <p class="set-group-note">Local on this PC: clips, screenshots, settings and the replay buffer. Signed in, private sync uploads Diary and Shelf metadata (score and review included) to your account only — it publishes nothing. Uploaded when you share (or automatically, to the default audience you chose): the shared entry, a prepared 30s clip and/or screenshot, your Discord name/avatar, friends, kudos and Top 10. Usage statistics (random ID) stay off until you turn them on. Full policy: docs/PRIVACY.md in the repository.</p>
+          <p class="set-group-note">Local on this PC: clips, screenshots, settings and the replay buffer. Signed in, private sync uploads Diary and Shelf metadata (score and review included) to your account only — it publishes nothing. Uploaded when you share (or automatically, to the default audience you chose): the shared entry, a prepared 30s clip and/or screenshot, your Discord name/avatar, friends, kudos and Top 10. Usage statistics (random ID) stay off until you turn them on. The full Terms and Privacy Policy are readable in Settings → About.</p>
           <div class="set-row">
             <div class="set-copy">
               <p class="set-label">Anonymous analytics</p>
@@ -1257,6 +1276,7 @@
   <script src="palette.js" defer></script>
   <script src="window.js" defer></script>
   <script src="supabase-config.js"></script>
+  <script src="legal-text.js"></script>
   <script src="terms.js"></script>
   <script src="account.js" defer></script>
   <script src="privacy.js" defer></script>

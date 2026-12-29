@@ -10,7 +10,7 @@ use hundy_core::{
     parse_store_search, prepend_cover_candidates, resolve_clips_dir, scan_steam_libraries,
     store_items_url, store_popular_url, store_search_url,
     canonical_hotkey, seal_display_title, seal_meta, seal_score_text, validate_finished_on, validate_rating, validate_rating_value,
-    AccentColor, AudioTrackKind, AudioTrackSelection, DiaryEntry, DiaryStore, EntryStatus, GameAudioMode,
+    AccentColor, AppLanguage, AudioTrackKind, AudioTrackSelection, DiaryEntry, DiaryStore, EntryStatus, GameAudioMode,
     InstalledGame, ModalPosition, Settings, SettingsStore, StoreGame, TrimRange, WatermarkCard,
     ShelfStatus, WishlistAdd, WishlistEntry, WishlistStore, ATTACHABLE_CLIP_EXTENSIONS, ATTACHABLE_IMAGE_EXTENSIONS, ATTACH_CLIP_MAX_BYTES, ATTACH_IMAGE_MAX_BYTES, DEFAULT_BUFFER_MINUTES,
     STORE_POPULAR_LIMIT, STORE_SEARCH_LIMIT,
@@ -30,6 +30,19 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 
 /// System tray icon id (also used to look the icon up for tooltip updates).
 const TRAY_ID: &str = "main";
+
+/// Effective UI language from settings; English until the
+/// installer/Settings choice (or first-run system resolution in
+/// the frontend) persists one.
+fn app_language(app: &tauri::AppHandle) -> AppLanguage {
+    app.try_state::<AppState>()
+        .and_then(|state| state.settings.lock().ok().map(|store| store.get().language))
+        .flatten()
+        .unwrap_or(AppLanguage::En)
+}
+fn tr<'a>(lang: AppLanguage, en: &'a str, pt: &'a str) -> &'a str {
+    if lang.is_pt() { pt } else { en }
+}
 
 /// Fallback quick-log window size (logical px), used only when the
 /// primary monitor cannot be read. Normally the toast window is a
@@ -226,8 +239,10 @@ struct PopularStoreGames {
 /// setup after AppState; every reader uses try_state, so a tray that
 /// failed to build degrades to "no tray", never a panic.
 struct TrayHandles {
+    open_item: MenuItem<tauri::Wry>,
     capture_item: MenuItem<tauri::Wry>,
     autostart_item: CheckMenuItem<tauri::Wry>,
+    quit_item: MenuItem<tauri::Wry>,
 }
 
 /// Payload for the toast window and the main window during a hotkey save.
@@ -927,7 +942,15 @@ fn base64_encode(bytes: &[u8]) -> String {
 /// after `account.js` exchanges it (PKCE verifier never leaves the
 /// app). Inventing a handle here would be a lie; Settings ->
 /// Account shows the real connected row once the exchange lands.
-fn login_return_page(state: LoginReturn, accent: AccentColor) -> String {
+fn login_return_page(state: LoginReturn, accent: AccentColor, lang: AppLanguage) -> String {
+    if lang.is_pt() {
+        let (title, main) = match state {
+            LoginReturn::Success => ("Você entrou &middot; Hundy", r##"<div class="lp-main"><span class="lp-kicker">Conectado &middot; Discord</span><h1 class="lp-title"><span class="o">Você</span> <span class="a">entrou.</span></h1><p class="lp-body"><strong>Volte ao Hundy</strong> &mdash; seus finais já estão sincronizando com esta conta. Nada mais pra fazer aqui.</p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">O Hundy já te reconheceu</span></div><div class="lp-count" aria-hidden="true"><div class="bar"><i id="lpCountBar"></i></div><div class="cap"><span id="lpCountCap">Tentando fechar esta aba</span><span id="lpCountNum">5</span></div></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. O Hundy já te reconheceu.">Se o navegador mantiver esta aba aberta, feche na mão &mdash; navegadores só fecham sozinhos abas abertas pelo login.</p></div>"##),
+            LoginReturn::Cancelled => ("Login cancelado &middot; Hundy", r##"<div class="lp-main"><span class="lp-kicker">Login cancelado</span><h1 class="lp-title"><span class="o">Sem</span> ressentimentos.</h1><p class="lp-body">Você fechou a janela do Discord antes de terminar. <strong>Nada mudou neste PC</strong> &mdash; diário, clipes e configurações estão onde você deixou.</p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">Tente de novo pelo Hundy, quando quiser</span></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. Entrar serve só pra sincronizar, publicar e seu círculo. O Hundy funciona inteiro sem conta.">Entrar serve só pra sincronizar, publicar e seu círculo. O Hundy funciona inteiro sem conta.</p></div>"##),
+            LoginReturn::Failed => ("Login falhou &middot; Hundy", r##"<div class="lp-main"><span class="lp-kicker bad">Login falhou</span><h1 class="lp-title"><span class="o">Não</span> rolou.</h1><p class="lp-body">O Discord respondeu, mas o Hundy não conseguiu terminar a conexão &mdash; geralmente link expirado ou relógio fora de hora. <strong>Seus finais neste PC estão seguros.</strong></p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">Depois entre de novo nas Configurações</span></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. Se continuar falhando, confira data e hora deste PC e tente de novo. Ainda travado? O código do erro está no Hundy, em Configurações &rarr; Conta.">Se continuar falhando, confira data e hora deste PC e tente de novo. Ainda travado? O código do erro está no Hundy, em Configurações &rarr; Conta.</p></div>"##),
+        };
+        return login_return_document(title, main, accent, "pt-BR");
+    }
     let (title, main) = match state {
         LoginReturn::Success => (
             "You&rsquo;re in &middot; Hundy",
@@ -964,7 +987,12 @@ fn login_return_page(state: LoginReturn, accent: AccentColor) -> String {
           </div>"##,
         ),
     };
+    login_return_document(title, main, accent, "en")
+}
+
+fn login_return_document(title: &str, main: &str, accent: AccentColor, lang: &str) -> String {
     let head = LOGIN_RETURN_HEAD
+        .replace("__LANG__", lang)
         .replace("__TITLE__", title)
         .replace("__ACCENT_BRIGHT__", &accent.bright_hex())
         .replace("__ACCENT_NOHASH__", &accent.hex()[1..])
@@ -988,7 +1016,7 @@ fn login_return_page(state: LoginReturn, accent: AccentColor) -> String {
 /// values are the prototype's own (its space scale included); the
 /// accent tokens are filled from the Settings accent.
 const LOGIN_RETURN_HEAD: &str = r##"<!doctype html>
-<html lang="en">
+<html lang="__LANG__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1119,9 +1147,9 @@ const LOGIN_RETURN_TAIL: &str = r##"
 /// Writes the return page as the whole HTTP response. No-store and
 /// no-referrer: the callback URL carried a one-time code, and
 /// nothing about this exchange belongs in a cache or a Referer.
-fn write_login_return(stream: &mut std::net::TcpStream, state: LoginReturn, accent: AccentColor) {
+fn write_login_return(stream: &mut std::net::TcpStream, state: LoginReturn, accent: AccentColor, lang: AppLanguage) {
     use std::io::Write as _;
-    let page = login_return_page(state, accent);
+    let page = login_return_page(state, accent, lang);
     let header = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'\r\nConnection: close\r\n\r\n",
         page.len()
@@ -1172,11 +1200,11 @@ async fn oauth_loopback(state: State<'_, AppState>, url: String) -> Result<Strin
     // The return page mirrors the accent chosen in Settings. Read
     // it here, in-process: only the validated enum crosses into
     // the page, never a user-supplied string.
-    let accent = state
+    let (accent, lang) = state
         .settings
         .lock()
-        .map(|store| store.get().accent_color)
-        .unwrap_or_default();
+        .map(|store| { let s = store.get(); (s.accent_color, s.language.unwrap_or(AppLanguage::En)) })
+        .unwrap_or((AccentColor::default(), AppLanguage::En));
     tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
         use std::io::{Read, Write};
         if !url.starts_with("https://") {
@@ -1223,15 +1251,15 @@ async fn oauth_loopback(state: State<'_, AppState>, url: String) -> Result<Strin
                 .filter(|error| !error.is_empty())
                 .or_else(|| query_param(query, "error_code").filter(|e| !e.is_empty()));
             if let Some(code) = code.filter(|_| error.is_none()) {
-                write_login_return(&mut stream, LoginReturn::Success, accent);
+                write_login_return(&mut stream, LoginReturn::Success, accent, lang);
                 return Ok(code);
             }
             if let Some(error) = error {
                 if error == "access_denied" {
-                    write_login_return(&mut stream, LoginReturn::Cancelled, accent);
+                    write_login_return(&mut stream, LoginReturn::Cancelled, accent, lang);
                     return Err("Sign-in cancelled".into());
                 }
-                write_login_return(&mut stream, LoginReturn::Failed, accent);
+                write_login_return(&mut stream, LoginReturn::Failed, accent, lang);
                 // The code, sanitized to a bounded token, is for
                 // Settings -> Account only (the page points there);
                 // the raw error_description never leaves this fn.
@@ -2199,8 +2227,8 @@ fn set_settings(
         if let Ok(mut current) = state.current_hotkey.lock() {
             *current = saved.hotkey.clone();
         }
-        refresh_tray(&app);
     }
+    refresh_tray(&app);
     if let Ok(mut dir) = state.clips_dir.lock() {
         *dir = resolved.clone();
     }
@@ -2509,6 +2537,9 @@ fn burn_watermark_file(
             title
         };
         let score = seal_score_text(rating);
+        let score_display = if settings.language.map(|l| l.is_pt()).unwrap_or(false) {
+            score.replace('.', ",")
+        } else { score.clone() };
         // Entry date when it parses, today otherwise; the barcode
         // code carries the same date the meta line prints.
         let today = finished_at_or_now(None);
@@ -2530,7 +2561,7 @@ fn burn_watermark_file(
         let score_file = temp_dir.join("score.txt");
         let meta_file = temp_dir.join("meta.txt");
         std::fs::write(&title_file, &display_title).map_err(|e| e.to_string())?;
-        std::fs::write(&score_file, &score).map_err(|e| e.to_string())?;
+        std::fs::write(&score_file, &score_display).map_err(|e| e.to_string())?;
         std::fs::write(&meta_file, &meta).map_err(|e| e.to_string())?;
         let encoder = capture::available_encoders()
             .into_iter()
@@ -2542,7 +2573,7 @@ fn burn_watermark_file(
         let card = WatermarkCard {
             title: &display_title,
             title_file: &title_file,
-            score: &score,
+            score: &score_display,
             score_file: &score_file,
             is_eleven: rating >= 11.0,
             meta: &meta,
@@ -2552,6 +2583,7 @@ fn burn_watermark_file(
             mono_fontfile: mono_fontfile.as_deref(),
             duration_secs: settings.watermark_duration_secs,
             accent: settings.accent_color,
+            language: settings.language.unwrap_or(AppLanguage::En),
             encoder,
             audio_titles: &titles,
         };
@@ -2851,12 +2883,13 @@ fn save_entry_background(
                             warning: warning.clone(),
                         },
                     );
+                    let lang = app_language(&app);
                     notify_toast(
                         &app,
-                        &format!("Saved to diary — {game_name}"),
+                        &format!("{} — {game_name}", tr(lang, "Saved to diary", "Salvo no diário")),
                         warning
                             .as_deref()
-                            .unwrap_or("Clip processed in the background."),
+                            .unwrap_or(tr(lang, "Clip processed in the background.", "Clipe processado em segundo plano.")),
                         warning.is_some(),
                     );
                 }
@@ -2877,7 +2910,7 @@ fn save_entry_background(
                     );
                     notify_toast(
                         &app,
-                        &format!("Could not finish saving — {game_name}"),
+                        &format!("{} — {game_name}", tr(app_language(&app), "Could not finish saving", "Não deu pra terminar de salvar")),
                         &message,
                         true,
                     );
@@ -3012,12 +3045,16 @@ fn refresh_tray(app: &tauri::AppHandle) {
                 .map(|mut capture| capture.running())
         })
         .unwrap_or(false);
+    let lang = app_language(app);
     if let Some(handles) = app.try_state::<TrayHandles>() {
+        let _ = handles.open_item.set_text(tr(lang, "Open Hundy", "Abrir o Hundy"));
         let _ = handles.capture_item.set_text(if running {
-            "Stop recording"
+            tr(lang, "Stop recording", "Parar de gravar")
         } else {
-            "Start recording"
+            tr(lang, "Start recording", "Começar a gravar")
         });
+        let _ = handles.autostart_item.set_text(tr(lang, "Start with Windows", "Iniciar com o Windows"));
+        let _ = handles.quit_item.set_text(tr(lang, "Quit Hundy", "Sair do Hundy"));
     }
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let tooltip = if running {
@@ -3025,9 +3062,9 @@ fn refresh_tray(app: &tauri::AppHandle) {
                 .try_state::<AppState>()
                 .map(|state| hotkey_label(&current_hotkey(&state)))
                 .unwrap_or_else(|| "Ctrl+Alt+F9".to_owned());
-            format!("Hundy — recording ({label})")
+            format!("Hundy — {} ({label})", tr(lang, "recording", "gravando"))
         } else {
-            "Hundy — not recording".to_owned()
+            format!("Hundy — {}", tr(lang, "not recording", "sem gravar"))
         };
         let _ = tray.set_tooltip(Some(tooltip.as_str()));
     }
@@ -3221,9 +3258,12 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     builder.build(app)?;
 
     app.manage(TrayHandles {
+        open_item,
         capture_item,
         autostart_item,
+        quit_item,
     });
+    refresh_tray(app);
     Ok(())
 }
 
@@ -3785,7 +3825,7 @@ fn spawn_buffer_guard(app: tauri::AppHandle) {
                     warned = false;
                 } else if !warned {
                     warned = true;
-                    notify_toast(&app, "Not recording", "Capture Game stopped recording. Open Hundy to see why.", true);
+                    let lang = app_language(&app); notify_toast(&app, tr(lang, "Not recording", "Sem gravar"), tr(lang, "Capture Game stopped recording. Open Hundy to see why.", "A captura parou de gravar. Abra o Hundy pra ver o motivo."), true);
                 }
             }
         }

@@ -165,21 +165,20 @@
   }
   function askOnce() {
     if (!configured || choice() !== null || !document.querySelector('main')) return;
-    const d = document.createElement('dialog');
-    d.className = 'legal';
-    const add = (tag, text) => d.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
-    add('h2', 'Share usage statistics?');
-    add('p', 'If you allow it, Hundy sends which screens and actions get used, tied to a random ID, ' +
-      'to PostHog servers in ' + (host.includes('eu.') ? 'Germany' : 'the United States') + '. It helps decide what to improve.');
-    add('p', 'Never game names, reviews, clips or files; ratings only as a range. No cookies; the choice and a small queue stay in local storage.');
-    add('p', 'Off unless you allow it. The app works the same either way, and you can change this in Settings.');
-    const form = add('form', '');
-    form.method = 'dialog';
-    form.innerHTML = '<button class="btn btn-ghost" value="off">Don\u2019t share</button><button class="btn btn-ghost" value="on">Share statistics</button>';
-    // Escape closes without deciding: stays off and asks again next launch.
-    d.onclose = () => { if (d.returnValue) setOptIn(d.returnValue === 'on'); d.remove(); };
-    document.body.append(d);
-    d.showModal();
+    window.SPDialog.openLegal({
+      title: 'Share usage statistics?',
+      paragraphs: [
+        'If you allow it, Hundy sends which screens and actions get used, tied to a random ID, ' +
+          'to PostHog servers in ' + (host.includes('eu.') ? 'Germany' : 'the United States') + '. It helps decide what to improve.',
+        'Never game names, reviews, clips or files; ratings only as a range. No cookies; the choice and a small queue stay in local storage.',
+        'Off unless you allow it. The app works the same either way, and you can change this in Settings.',
+      ],
+      actions: [
+        { label: 'Don\u2019t share', value: 'off' },
+        { label: 'Share statistics', value: 'on' },
+      ],
+      // Escape closes without deciding: stays off and asks again next launch.
+    }).then((value) => { if (value) setOptIn(value === 'on'); });
   }
 
   window.SPAnalytics = { track, setOptIn, enabled, configured };

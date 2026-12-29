@@ -309,15 +309,23 @@
     const snap = await api.core.invoke('sync_snapshot');
     const diary = rows(snap?.diary).length, shelf = rows(snap?.shelf).length;
     if (!diary && !shelf) { rememberOwner(s.id); return true; }
-    const ok = window.confirm(
-      'Different account signed in\n\n' +
-      'The diary and shelf on this PC were last synced with a different ' +
-      'account (' + diary + ' diary ' + (diary === 1 ? 'entry' : 'entries') +
-      ', ' + shelf + ' shelf ' + (shelf === 1 ? 'item' : 'items') + ').\n\n' +
-      'Syncing now will merge them with this account and upload the local ' +
-      'entries to it. Choose OK to merge and upload, or Cancel to pause ' +
-      'sync for this session — cancelling leaves the local diary ' +
-      'untouched and uploads nothing.');
+    const choice = await window.SPDialog.openLegal({
+      title: 'Different account signed in',
+      paragraphs: [
+        'The diary and shelf on this PC were last synced with a different ' +
+          'account (' + diary + ' diary ' + (diary === 1 ? 'entry' : 'entries') +
+          ', ' + shelf + ' shelf ' + (shelf === 1 ? 'item' : 'items') + ').',
+        'Syncing now will merge them with this account and upload the local ' +
+          'entries to it. Choose Merge and upload, or Cancel to pause ' +
+          'sync for this session — cancelling leaves the local diary ' +
+          'untouched and uploads nothing.',
+      ],
+      actions: [
+        { label: 'Cancel', value: 'cancel' },
+        { label: 'Merge and upload', value: 'merge' },
+      ],
+    });
+    const ok = choice === 'merge';
     if (!ok) { declinedOwners.add(s.id); return false; }
     rememberOwner(s.id);
     return true;
