@@ -1,4 +1,4 @@
-/* Savepoint accent colours — Poster & Blueprint (docs/DESIGN-SYSTEM.md).
+/* Hundy accent colours — Poster & Blueprint (docs/DESIGN-SYSTEM.md).
    One accent at a time, chosen by the user in Settings; Ultraviolet
    is the brand default. The accent means score / recording-live /
    selection, whatever hue carries it. Every colour here clears

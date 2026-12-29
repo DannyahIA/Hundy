@@ -9,7 +9,7 @@ changes; a flow not listed here should not exist.
 | Data | Where | Notes |
 |---|---|---|
 | Diary entries (game, rating, review, dates, lists, hours, replay flag) | `diary.json` in the app data dir | Local-first. When signed in, metadata (never clip/screenshot files or paths) syncs to the private, owner-only `diary_entries` table (migration 011) so the diary follows the account across devices. Sharing to Community/Friends is a separate explicit copy, below. |
-| Clips (captured or attached) | Clips folder (default `Videos\Savepoint`, configurable) | Full files stay local. Sharing uploads a prepared copy: first 30 s, 720p, game audio only. Exception: an attached mp4 ≤5 MiB uploads whole if ffmpeg is missing (user's explicit file; UI says so). |
+| Clips (captured or attached) | Clips folder (default `Videos\Hundy`, configurable) | Full files stay local. Sharing uploads a prepared copy: first 30 s, 720p, game audio only. Exception: an attached mp4 ≤5 MiB uploads whole if ffmpeg is missing (user's explicit file; UI says so). |
 | Screenshots | Same clips folder | Uploaded only when the entry is shared. |
 | Shelf / wishlist | `wishlist.json` | Want/Playing/Abandoned. When signed in, syncs to the private, owner-only `shelf_items` table (migration 011). |
 | Settings | settings JSON in app data dir | Includes accent, buffer length, default share audience, card author name. Per-device on purpose (clips folder, capture, hotkey are machine facts); not synced. |
@@ -25,14 +25,14 @@ storage like cookies:
 
 | Key | Contents | Purpose |
 |---|---|---|
-| `savepoint.session` | Supabase access + refresh tokens, Discord display name, avatar URL | Staying signed in. Deleted on sign-out and on account deletion. |
-| `savepoint.webhook` | Discord webhook URL the user pasted | "Send to Discord" button. A webhook URL is a secret; it never leaves the PC except to Discord itself. |
-| `savepoint.analytics_choice` | `on`/`off` | Analytics consent record. |
-| `savepoint.analytics_id` | Random UUID, created only after opt-in | Anonymous analytics id. Deleted on opt-out. |
-| `savepoint.analytics_queue` | Queued analytics events (max 100, 7-day expiry) | Offline batching. Deleted on opt-out. |
-| `savepoint.igdb.client_id` / `.client_secret` / `.token` | User's own Twitch/IGDB key + OAuth token | Catalog search (docs/CATALOG.md). Only sent to Twitch/IGDB. Removing the key in Settings deletes them. |
-| `savepoint.discord_notify` | `on`/`off` | Whether shared endings announce in linked Discord channels. |
-| Cover thumbnail cache | Cache Storage `savepoint-covers-v1` (WebP, 300px, 90-day TTL) | Fast/offline covers. Clearable in Settings. |
+| `hundy.session` | Supabase access + refresh tokens, Discord display name, avatar URL | Staying signed in. Deleted on sign-out and on account deletion. |
+| `hundy.webhook` | Discord webhook URL the user pasted | "Send to Discord" button. A webhook URL is a secret; it never leaves the PC except to Discord itself. |
+| `hundy.analytics_choice` | `on`/`off` | Analytics consent record. |
+| `hundy.analytics_id` | Random UUID, created only after opt-in | Anonymous analytics id. Deleted on opt-out. |
+| `hundy.analytics_queue` | Queued analytics events (max 100, 7-day expiry) | Offline batching. Deleted on opt-out. |
+| `hundy.igdb.client_id` / `.client_secret` / `.token` | User's own Twitch/IGDB key + OAuth token | Catalog search (docs/CATALOG.md). Only sent to Twitch/IGDB. Removing the key in Settings deletes them. |
+| `hundy.discord_notify` | `on`/`off` | Whether shared endings announce in linked Discord channels. |
+| Cover thumbnail cache | Cache Storage `hundy-covers-v1` (WebP, 300px, 90-day TTL) | Fast/offline covers. Clearable in Settings. |
 | Catalog search cache | Recent IGDB results (7 days) | Instant repeat searches; queries only go to IGDB when searching. |
 
 ## Supabase (community backend) — only after Discord sign-in

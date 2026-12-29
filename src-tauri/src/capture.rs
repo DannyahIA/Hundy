@@ -6,11 +6,11 @@
 //! records game/Discord/microphone layers as WAV segments on the same
 //! grid. Old segments are pruned, keeping roughly the last
 //! `buffer_minutes + 1` minutes (Settings, default 5; see
-//! `savepoint_core::Settings::buffer_minutes` for the disk estimate).
+//! `hundy_core::Settings::buffer_minutes` for the disk estimate).
 //! Saving a clip concatenates the video segments covering the last
 //! `buffer_minutes` minutes with stream copy
 //! (no re-encode) and muxes each audio layer that covers the window
-//! as its own AAC track — see `savepoint_core::build_mux_args`.
+//! as its own AAC track — see `hundy_core::build_mux_args`.
 //!
 //! Video encoder: probed from `ffmpeg -encoders`, preferring
 //! NVENC > AMF > libx264. Hardware encoders consume `ddagrab`'s D3D11
@@ -28,7 +28,7 @@
 //!   (see docs/FFMPEG.md); resolution order is bundled sidecar,
 //!   next to the executable, then PATH. A dev build without the
 //!   bundle falls back to PATH and says so honestly in the UI.
-//! - `SAVEPOINT_AUDIO_DEVICE` (DirectShow) still works as a legacy
+//! - `HUNDY_AUDIO_DEVICE` (DirectShow) still works as a legacy
 //!   single audio input baked into the TS segments; when WASAPI layers
 //!   exist they take precedence in the saved clip.
 //!
@@ -43,7 +43,7 @@
 pub mod audio;
 
 use audio::AudioCapture;
-use savepoint_core::{
+use hundy_core::{
     buffer_clip_secs, buffer_ring_keep_secs, build_mux_args, concat_list_contents, ddagrab_filter,
     encoder_args, parse_encoders, plan_audio_track, plan_audio_tracks, plan_clip_segments,
     segments_to_prune, AudioTrackKind, GameAudioMode, MuxTrackInput, Segment, VideoEncoder,
@@ -59,7 +59,7 @@ pub const SEGMENT_SECS: u32 = 10;
 /// Hard ceiling for assembling a default-length clip. Stream-copy
 /// concat plus AAC encoding of three layers takes seconds on a
 /// healthy disk; anything near this is a hung ffmpeg, and a hung
-/// ffmpeg must never hang Savepoint (it froze the app on
+/// ffmpeg must never hang Hundy (it froze the app on
 /// Ctrl+Alt+F9 once). Longer buffers scale it (see
 /// [`Capture::assemble_timeout_secs`]): a 30-minute save moves
 /// gigabytes and legitimately needs longer.
@@ -181,7 +181,7 @@ fn now_unix() -> u64 {
 }
 
 /// Locate ffmpeg, in product order (docs/FFMPEG.md):
-/// 1. `SAVEPOINT_FFMPEG` explicit override (dev/support escape hatch);
+/// 1. `HUNDY_FFMPEG` explicit override (dev/support escape hatch);
 /// 2. the bundled sidecar shipped by the installer
 ///    (`ffmpeg/ffmpeg.exe` beside the app, or under `resources/`);
 /// 3. `ffmpeg.exe` next to the executable (manual drop-in);
@@ -190,7 +190,7 @@ fn now_unix() -> u64 {
 /// the bundled LGPL build, and every ffmpeg caller (capture, share
 /// preparation, screenshot, trim, burn) goes through this resolver.
 pub fn ffmpeg_path() -> PathBuf {
-    if let Ok(override_path) = std::env::var("SAVEPOINT_FFMPEG") {
+    if let Ok(override_path) = std::env::var("HUNDY_FFMPEG") {
         let candidate = PathBuf::from(override_path.trim());
         if candidate.exists() {
             return candidate;
@@ -331,7 +331,7 @@ pub fn capture_args(
             ]);
         }
     }
-    if let Ok(device) = std::env::var("SAVEPOINT_AUDIO_DEVICE") {
+    if let Ok(device) = std::env::var("HUNDY_AUDIO_DEVICE") {
         if !device.trim().is_empty() {
             args.extend(["-f".into(), "dshow".into(), "-i".into(), format!("audio={device}")]);
         }
@@ -634,7 +634,7 @@ impl Capture {
         // Plan audio layers against the exact video window.
         let mut track_inputs: Vec<MuxTrackInput> = Vec::new();
         let mut temp_lists: Vec<PathBuf> = vec![video_list.clone()];
-        let mut planned: Vec<(AudioTrackKind, savepoint_core::PlannedAudioTrack)> = Vec::new();
+        let mut planned: Vec<(AudioTrackKind, hundy_core::PlannedAudioTrack)> = Vec::new();
         for kind in AudioTrackKind::ALL {
             let audio_segments =
                 audio::read_audio_segments(&self.ring_dir, kind, SEGMENT_SECS, now);

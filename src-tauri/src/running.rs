@@ -4,7 +4,7 @@
 //! matched against the Steam library by install directory. Other platforms
 //! return None — an honest stub, capture and diary still work.
 
-use savepoint_core::{match_running_game, InstalledGame};
+use hundy_core::{match_running_game, InstalledGame};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -74,8 +74,8 @@ fn foreground() -> Option<(String, String, u32)> {
 /// Raw foreground snapshot: window title + owning process path.
 ///
 /// Cheap enough to take synchronously in the hotkey handler, BEFORE any
-/// Savepoint window is shown — once our toast/main window takes focus the
-/// foreground process is Savepoint itself and the game is undetectable.
+/// Hundy window is shown — once our toast/main window takes focus the
+/// foreground process is Hundy itself and the game is undetectable.
 /// Matching against the library (which may need a disk scan) happens later,
 /// off the event loop, via [`match_snapshot`].
 #[derive(Clone, Debug)]
@@ -100,14 +100,16 @@ pub fn match_snapshot(
     games: &[InstalledGame],
     snapshot: &ForegroundSnapshot,
 ) -> Option<RunningGame> {
-    // Ignore Savepoint itself when the player alt-tabs to log manually.
+    // Ignore Hundy itself when the player alt-tabs to log manually.
     let process_name = snapshot
         .process_path
         .rsplit(['\\', '/'])
         .next()
         .unwrap_or("")
         .to_string();
-    if process_name.eq_ignore_ascii_case("savepoint.exe") {
+    if process_name.eq_ignore_ascii_case("hundy.exe")
+        || process_name.eq_ignore_ascii_case("savepoint.exe")
+    {
         return None;
     }
     let matched = match_running_game(games, &snapshot.process_path, &snapshot.title);

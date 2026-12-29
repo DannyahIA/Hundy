@@ -7,7 +7,7 @@ SHA256="ee25bbe9f737686b2184ff119cada3f3db3371e73d9a5839c63feaee84537d4e"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/src-tauri/binaries/ffmpeg"
 [ -f "$DEST/ffmpeg.exe" ] && { echo "Bundled ffmpeg already present at $DEST"; exit 0; }
-ZIP="${SAVEPOINT_FFMPEG_ZIP:-$(mktemp -d)/$ASSET}"
+ZIP="${HUNDY_FFMPEG_ZIP:-$(mktemp -d)/$ASSET}"
 [ -f "$ZIP" ] || curl -fL -o "$ZIP" "https://github.com/BtbN/FFmpeg-Builds/releases/download/$TAG/$ASSET"
 echo "$SHA256  $ZIP" | sha256sum -c -
 TMP="$(mktemp -d)"; unzip -q "$ZIP" -d "$TMP"

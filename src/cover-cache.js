@@ -1,4 +1,4 @@
-/* Savepoint cover cache: disk cache for cover art (Steam CDN, IGDB, ...).
+/* Hundy cover cache: disk cache for cover art (Steam CDN, IGDB, ...).
    Cache Storage API when available, in-memory Map otherwise. Covers are
    downscaled to max 300px wide WebP thumbnails before storing. Everything
    here is best-effort: no function throws to the caller, and any failure
@@ -7,8 +7,8 @@
    No analytics, no content leaves the device. See docs/CATALOG.md. */
 (() => {
   'use strict';
-  const CACHE_NAME = 'savepoint-covers-v1';
-  const INDEX_KEY = 'savepoint.covers.index'; // {url: {at, bytes}} sidecar
+  const CACHE_NAME = 'hundy-covers-v1';
+  const INDEX_KEY = 'hundy.covers.index'; // {url: {at, bytes}} sidecar
   const TTL_MS = 90 * 24 * 3600 * 1000;
   const MAX_WIDTH = 300;
   const QUALITY = 0.85;

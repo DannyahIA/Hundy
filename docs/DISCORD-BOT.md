@@ -1,6 +1,6 @@
 # Discord bot: setup and operation
 
-What it does: a user links one Discord channel to their Savepoint
+What it does: a user links one Discord channel to their Hundy
 account, and sharing an entry in the app also posts an embed (game,
 rating, review excerpt, cover, external media link) into that
 channel. The bot has no gateway connection and no privileged
@@ -12,14 +12,14 @@ Pieces, all server-side except the app calls:
 | Piece | Role |
 | --- | --- |
 | `supabase/012_discord_bot_media.sql` | `discord_links`, `discord_link_codes`, external-media + platform columns |
-| `supabase/functions/discord-interactions` | `/savepoint link` / `/savepoint unlink`, Ed25519-verified |
+| `supabase/functions/discord-interactions` | `/hundy link` / `/hundy unlink`, Ed25519-verified |
 | `supabase/functions/discord-notify` | app calls it after a share; posts embeds to the caller's linked channels |
 
 **Name first.** Decide the app's final name before inviting the bot
 anywhere public. The bot's username/avatar are what every server
 sees, renaming later is rate-limited and confusing for servers that
 already added it, and the invite link carries the app identity. If
-the Savepoint-vs-alternative name question is still open, set
+the Hundy-vs-alternative name question is still open, set
 everything up in a private test server and wait.
 
 ## 1. Discord application
@@ -127,20 +127,20 @@ Command definition (one command, two subcommands):
 
 ```json
 {
-  "name": "savepoint",
-  "description": "Link this channel to your Savepoint account",
+  "name": "hundy",
+  "description": "Link this channel to your Hundy account",
   "dm_permission": false,
   "default_member_permissions": "16",
   "options": [
     {
       "type": 1,
       "name": "link",
-      "description": "Link this channel using a code from the Savepoint app",
+      "description": "Link this channel using a code from the Hundy app",
       "options": [
         {
           "type": 3,
           "name": "code",
-          "description": "6-character code from Savepoint Settings > Discord",
+          "description": "6-character code from Hundy Settings > Discord",
           "required": true,
           "min_length": 6,
           "max_length": 6
@@ -150,7 +150,7 @@ Command definition (one command, two subcommands):
     {
       "type": 1,
       "name": "unlink",
-      "description": "Stop Savepoint posts in this channel"
+      "description": "Stop Hundy posts in this channel"
     }
   ]
 }
@@ -169,17 +169,17 @@ curl -X PUT \
   "https://discord.com/api/v10/applications/CLIENT_ID/guilds/GUILD_ID/commands" \
   -H "Authorization: Bot DISCORD_BOT_TOKEN" \
   -H "Content-Type: application/json" \
-  -d @savepoint-command.json
+  -d @hundy-command.json
 
 # Global (when ready for everyone):
 curl -X PUT \
   "https://discord.com/api/v10/applications/CLIENT_ID/commands" \
   -H "Authorization: Bot DISCORD_BOT_TOKEN" \
   -H "Content-Type: application/json" \
-  -d @savepoint-command.json
+  -d @hundy-command.json
 ```
 
-Save the JSON above as `savepoint-command.json` first. `PUT`
+Save the JSON above as `hundy-command.json` first. `PUT`
 replaces the whole command set, so re-running it after an edit is
 the update path. Do not commit a filled-in token anywhere; the
 placeholders above are deliberate. (Guild ID: enable Developer Mode
@@ -188,12 +188,12 @@ ID.)
 
 ## 6. How linking works for a user
 
-1. In Savepoint (Settings > Discord), the app inserts a row into
+1. In Hundy (Settings > Discord), the app inserts a row into
    `discord_link_codes` with a random 6-character code (A–Z, 0–9;
    avoid look-alikes like `0/O` and `1/I` when generating) and
    shows the code with a 15-minute countdown. Regenerating deletes
    the old code first.
-2. The user runs `/savepoint link code:XXXXXX` in the target
+2. The user runs `/hundy link code:XXXXXX` in the target
    channel. They need Manage Channels there.
 3. `discord-interactions` verifies the signature, consumes the
    code (single-use, expiry checked in the same delete), and
@@ -201,7 +201,7 @@ ID.)
    reply is ephemeral — only the user sees it.
 4. From then on, sharing an entry calls `discord-notify`, which
    posts the embed to every active linked channel (max 10).
-5. `/savepoint unlink` in the channel deactivates all links
+5. `/hundy unlink` in the channel deactivates all links
    pointing at it (a mod decision). A user can also toggle or
    delete only their own links in the app (owner-only RLS).
 
@@ -209,7 +209,7 @@ Why codes instead of mapping Discord user ids: login already goes
 through Discord OAuth, but the app never learns the Discord user id
 of the person running a command in a channel, and storing that
 mapping would be one more identifier to protect. The code proves
-both halves — "I own this Savepoint account" (generated while
+both halves — "I own this Hundy account" (generated while
 signed in) and "I can manage this channel" (ran the command there)
 — and then it is gone.
 
@@ -277,7 +277,7 @@ the UI should say that instead of showing success.
 - The bot asks for the least permissions that work, no privileged
   intents, and it cannot read message history. It can only post
   where a user linked it and a channel manager allowed it.
-- Deleting a Savepoint account cascades `discord_links` and
+- Deleting a Hundy account cascades `discord_links` and
   `discord_link_codes` (owner FK). The bot stays in the server —
   removing it is the server admin's action — but it will never
   post for that account again.
@@ -287,7 +287,7 @@ the UI should say that instead of showing success.
 | Symptom | Likely cause |
 | --- | --- |
 | Endpoint URL won't save in the portal | Wrong `DISCORD_PUBLIC_KEY`, or function deployed without `--no-verify-jwt` |
-| `/savepoint` doesn't appear | Bot invited without `applications.commands` scope, or global command still propagating (use guild registration to test) |
+| `/hundy` doesn't appear | Bot invited without `applications.commands` scope, or global command still propagating (use guild registration to test) |
 | Command hidden for a member | They lack Manage Channels (`default_member_permissions`) |
 | "code invalid or expired" | Code older than 15 min, already used, or regenerated (old code deleted) |
 | Share succeeds, no Discord post | Link deactivated after a 403/404, or notify returned 501/429 — check the response body and function logs |

@@ -1,4 +1,4 @@
-# Termos de Uso / Terms of Use — Savepoint
+# Termos de Uso / Terms of Use — Hundy
 
 > Rascunho de 2026-12-27.2, sem revisão jurídica. Revisar com
 > advogado antes de lançamento público, junto com docs/PRIVACY.md.
@@ -9,7 +9,7 @@ Contato / Contact: danieltavares.mata@gmail.com.
 
 ## PT-BR
 
-1. **O que é.** Savepoint é um app local-first para registrar jogos
+1. **O que é.** Hundy é um app local-first para registrar jogos
    zerados, com conta e comunidade opcionais. Sem login, seu
    diário, shelf e clipes ficam só no seu PC.
 2. **Conta e sincronização.** O login é opcional, via Discord
@@ -33,14 +33,14 @@ Contato / Contact: danieltavares.mata@gmail.com.
    outra pessoa (nem com a sua no PC de outra pessoa) se não quer
    essa mescla — o resultado é responsabilidade sua.
 4. **Conteúdo que você compartilha.** Você mantém os direitos sobre
-   suas reviews, clipes e prints, e concede ao Savepoint uma
+   suas reviews, clipes e prints, e concede ao Hundy uma
    licença não exclusiva e revogável para exibir esse conteúdo a
    quem você escolheu (amigos ou comunidade), para postá-lo pelo
    bot do Discord nos canais que você vinculou e, se o post for
    público, para incluí-lo nos agregados da página do jogo
    (média/distribuição/contagens calculadas só de posts públicos),
    enquanto ele estiver compartilhado. Apagar a entrada ou a conta
-   encerra a exibição no Savepoint; mensagens que o bot ou um
+   encerra a exibição no Hundy; mensagens que o bot ou um
    webhook já postaram no Discord não são recolhidas — apague-as
    no próprio Discord/servidor.
 5. **Bot do Discord e webhook.** Vincular um canal é opcional e só
@@ -108,13 +108,13 @@ Contato / Contact: danieltavares.mata@gmail.com.
    someone else's PC) unless you want that merge — the result is
    your responsibility.
 4. **Your content.** You keep your rights to your reviews, clips
-   and screenshots, and grant Savepoint a non-exclusive, revocable
+   and screenshots, and grant Hundy a non-exclusive, revocable
    license to display shared content to the audience you chose, to
    post it via the Discord bot to channels you linked, and, if the
    post is public, to include it in game-page aggregates (average/
    distribution/counts computed from public posts only), while it
    stays shared. Deleting the entry or account ends display in
-   Savepoint; messages the bot or a webhook already posted to
+   Hundy; messages the bot or a webhook already posted to
    Discord are not recalled — delete those in Discord/the server.
 5. **Discord bot and webhook.** Linking a channel is optional, and
    only shared entries are announced there (never the private

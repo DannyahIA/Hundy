@@ -14,7 +14,7 @@
   const el = (tag, text, cls) => Object.assign(document.createElement(tag),
     { textContent: text || '', className: cls || '' });
   const load = () => {
-    try { return JSON.parse(localStorage.getItem('savepoint.session')); }
+    try { return JSON.parse(localStorage.getItem('hundy.session')); }
     catch { return null; }
   };
   const claims = (s) => {
@@ -94,10 +94,10 @@
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'savepoint-my-data.json';
+    a.download = 'hundy-my-data.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    return 'Exported savepoint-my-data.json (local diary' +
+    return 'Exported hundy-my-data.json (local diary' +
       (data.server ? ' + server data' : '; not signed in, so local only') + ').';
   }
 
@@ -136,8 +136,8 @@
       }
       throw e;
     }
-    localStorage.removeItem('savepoint.session');
-    document.dispatchEvent(new CustomEvent('savepoint:session-changed'));
+    localStorage.removeItem('hundy.session');
+    document.dispatchEvent(new CustomEvent('hundy:session-changed'));
     return 'Account and server data deleted. Your local diary and clips are still on this PC.';
   }
 
@@ -254,7 +254,7 @@
     };
   }
 
-  document.addEventListener('savepoint:session-changed', () => render(true));
+  document.addEventListener('hundy:session-changed', () => render(true));
   window.addEventListener('focus', () => render(false));
   render(true);
 })();

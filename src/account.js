@@ -1,20 +1,20 @@
 /* Optional Discord sign-in (PKCE). The diary never depends on this
    file. Mounts into the Settings Account group slot: connected row
    while signed in, the approved signed-out slab otherwise. Login
-   and logout announce savepoint:session-changed so the audience
+   and logout announce hundy:session-changed so the audience
    row, Discord bot row, danger zone, status pill and sidebar card
    react without a reload. */
 (() => {
   const cfg = window.SUPABASE, api = window.__TAURI__;
   const mount = document.getElementById('accountMount');
   if (!mount) return;
-  const KEY = 'savepoint.session', redirect = 'http://127.0.0.1:43821';
+  const KEY = 'hundy.session', redirect = 'http://127.0.0.1:43821';
   const configured = Boolean(cfg?.url && cfg.key);
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
   const el = (tag, text, cls) => Object.assign(document.createElement(tag),
     { textContent: text || '', className: cls || '' });
   const announce = () =>
-    document.dispatchEvent(new CustomEvent('savepoint:session-changed'));
+    document.dispatchEvent(new CustomEvent('hundy:session-changed'));
 
   let busy = false;
   let note = '';
@@ -155,7 +155,7 @@
       if (kind === 'out' && session) {
         window.SPSettings?.saving();
         localStorage.removeItem(KEY); // local sign-out works offline
-        /* savepoint.sync-owner is kept on purpose: sync.js compares
+        /* hundy.sync-owner is kept on purpose: sync.js compares
            it against the next sign-in to gate account switches. */
         window.SPAnalytics?.track('account_signed_out');
         if (configured) {
@@ -240,7 +240,7 @@
     }
   }
 
-  document.addEventListener('savepoint:session-changed', render);
+  document.addEventListener('hundy:session-changed', render);
   let lastSignature = null;
   window.addEventListener('focus', () => {
     const session = load();

@@ -1,4 +1,4 @@
-# Savepoint — security model and audit notes
+# Hundy — security model and audit notes
 
 Hardening pass before anything public, with explicit XSS /
 SQL-injection validation. This file records what was checked,
@@ -199,7 +199,7 @@ service-role key or webhook. It also found, and v0.1.2 fixes:
   scrubbed tombstones (and re-scrubs legacy ones); migration 014
   strips content server-side on delete, cleans existing tombstones,
   and the purge hard-deletes empty tombstone shells after 90 days.
-- **Moderator `/savepoint unlink` was reversible** (`active=false`
+- **Moderator `/hundy unlink` was reversible** (`active=false`
   could be toggled back). Unlink now deletes the link rows.
 - Link-code flow now names the account being linked and requires
   a Confirm button click; bot embed escapes user markdown.

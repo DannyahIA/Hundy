@@ -1,6 +1,6 @@
 'use strict';
 
-/* Savepoint player (Poster & Blueprint).
+/* Hundy player (Poster & Blueprint).
    One component for the detail panel and the community feed.
    The whole container goes fullscreen — never the bare <video>
    (that was the old bug: native controls, no bar, no score).

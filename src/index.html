@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Savepoint</title>
+  <title>Hundy</title>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="layout.css">
@@ -34,7 +34,7 @@
   <header class="titlebar" id="titlebar">
     <div class="titlebar-brand" aria-hidden="true">
       <span class="brand-mark titlebar-mark"></span>
-      <span class="titlebar-title">Savepoint</span>
+      <span class="titlebar-title">Hundy</span>
     </div>
     <div class="titlebar-controls">
       <button id="windowMinimize" class="titlebar-btn" type="button"
@@ -54,12 +54,13 @@
   </header>
   <div class="app-shell">
     <header class="topbar">
+      <!-- Name lives in the titlebar only (Dan, 2026-12-29).
+           Sidebar carries the logo alone; final logo is still in
+           development, so this is a marked placeholder. -->
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <div>
-          <h1>Savepoint</h1>
-          <p class="tagline">Every ending, kept.</p>
-        </div>
+        <span class="logo-placeholder" role="img"
+              aria-label="Hundy logo (placeholder)"
+              title="Hundy logo — placeholder"></span>
       </div>
 
       <div class="capture-panel" aria-label="Capture Game status">
@@ -80,9 +81,9 @@
     </header>
 
     <div id="appWarning" class="banner banner-warning" role="note" hidden>
-      <strong>You are viewing Savepoint in a browser.</strong>
+      <strong>You are viewing Hundy in a browser.</strong>
       <span>
-        Open the Savepoint desktop app to detect your Steam library, capture clips,
+        Open the Hundy desktop app to detect your Steam library, capture clips,
         and save entries. This page is only the app interface.
       </span>
     </div>
@@ -103,7 +104,7 @@
       </button>
     </div>
 
-    <nav class="tabs" aria-label="Savepoint sections">
+    <nav class="tabs" aria-label="Hundy sections">
       <button class="tab-button is-active" type="button" data-view="diary" aria-selected="true">
         Diary <span id="diaryCount" class="tab-count">0</span>
       </button>
@@ -152,7 +153,7 @@
           <div class="empty-mark" aria-hidden="true"></div>
           <h3>No games logged yet</h3>
           <p>
-            Finish a game, press your Savepoint hotkey, and give it a score.
+            Finish a game, press your Hundy hotkey, and give it a score.
             Your covers, reviews, and ending clips will collect here.
           </p>
           <button id="diaryEmptyLog" class="btn btn-primary" type="button">
@@ -385,8 +386,8 @@
         <div id="settingsNote" class="banner banner-warning settings-note" role="note" hidden>
           <strong>Settings need the desktop app.</strong>
           <span>
-            You are viewing Savepoint in a browser, so these controls are
-            disabled. Open the Savepoint desktop app to change them.
+            You are viewing Hundy in a browser, so these controls are
+            disabled. Open the Hundy desktop app to change them.
           </span>
         </div>
 
@@ -424,7 +425,7 @@
           <div class="set-row" id="discordBotRow" hidden>
             <div class="set-copy">
               <p class="set-label">Discord bot</p>
-              <p class="set-desc">Add the Savepoint bot to your server and link a channel: endings you share can be announced there. Only what you share is sent — your private Diary, never.</p>
+              <p class="set-desc">Add the Hundy bot to your server and link a channel: endings you share can be announced there. Only what you share is sent — your private Diary, never.</p>
             </div>
             <div class="set-control set-control-wide">
               <div id="discordBotMount"></div>
@@ -570,7 +571,7 @@
           <div class="set-row">
             <div class="set-copy">
               <p class="set-label" id="bufferLabel">Recording length</p>
-              <p class="set-desc">While Capture Game records, Savepoint keeps the last <span id="bufferMinutesText">5 minutes</span> on disk. The hotkey saves that whole window as the ending clip — you can trim it in the quick-log before saving. <span id="bufferEstimate" role="status"></span></p>
+              <p class="set-desc">While Capture Game records, Hundy keeps the last <span id="bufferMinutesText">5 minutes</span> on disk. The hotkey saves that whole window as the ending clip — you can trim it in the quick-log before saving. <span id="bufferEstimate" role="status"></span></p>
             </div>
             <div class="set-control set-control-stack">
               <div class="set-segmented" role="radiogroup" aria-labelledby="bufferLabel">
@@ -664,7 +665,7 @@
           <div class="set-row">
             <div class="set-copy">
               <p class="set-label">Start with Windows</p>
-              <p class="set-desc">Savepoint starts minimized in the tray when Windows boots, so the hotkey and recording are ready before you play.</p>
+              <p class="set-desc">Hundy starts minimized in the tray when Windows boots, so the hotkey and recording are ready before you play.</p>
             </div>
             <div class="set-control">
               <label class="set-switch">
@@ -687,7 +688,7 @@
           <div class="set-row set-row-full">
             <div class="set-copy">
               <p class="set-label">Clips folder</p>
-              <p class="set-desc">Where ending clips are written. The default is your Videos folder, in a Savepoint subfolder. Changing it applies to new clips only — saved ones stay where they are and keep working in the Diary.</p>
+              <p class="set-desc">Where ending clips are written. The default is your Videos folder, in a Hundy subfolder. Changing it applies to new clips only — saved ones stay where they are and keep working in the Diary.</p>
             </div>
             <div class="set-control set-control-full">
               <div class="set-path-row">
@@ -697,13 +698,13 @@
                 <button id="clipsDirBrowse" class="set-outline-btn" type="button" disabled>Change</button>
                 <button id="clipsDirOpen" class="set-outline-btn" type="button" disabled>Open</button>
               </div>
-              <button id="clipsDirDefault" class="set-word-btn" type="button" disabled>Use default (Videos\Savepoint)</button>
+              <button id="clipsDirDefault" class="set-word-btn" type="button" disabled>Use default (Videos\Hundy)</button>
             </div>
           </div>
           <div class="set-row">
             <div class="set-copy">
               <p class="set-label">Storage used</p>
-              <p class="set-desc">What the clips folder takes up on this PC today. No invented limit: Savepoint never deletes a clip on its own.</p>
+              <p class="set-desc">What the clips folder takes up on this PC today. No invented limit: Hundy never deletes a clip on its own.</p>
             </div>
             <div class="set-control set-control-stack">
               <p class="set-readout set-readout-strong" id="clipsStorageUsed" role="status">Counting…</p>
@@ -792,7 +793,7 @@
           <div class="set-row">
             <div class="set-copy">
               <p class="set-label">Anonymous analytics</p>
-              <p class="set-desc">Off until you turn it on. On, Savepoint sends only named events — which screens and actions are used, whether a log had a clip, a score band. Never a game name, review, clip, file path or username, and no click tracking. Turning it off stops it at once and erases whatever was queued on this PC.</p>
+              <p class="set-desc">Off until you turn it on. On, Hundy sends only named events — which screens and actions are used, whether a log had a clip, a score band. Never a game name, review, clip, file path or username, and no click tracking. Turning it off stops it at once and erases whatever was queued on this PC.</p>
               <p id="analyticsNote" class="set-desc" hidden>
                 Not configured in this build (posthog-config.js is empty),
                 so nothing can be sent either way.
@@ -827,7 +828,7 @@
           </div>
           <div class="set-row">
             <div class="set-copy">
-              <p class="set-about-version">Savepoint <span id="appVersion">—</span></p>
+              <p class="set-about-version">Hundy <span id="appVersion">—</span></p>
               <p class="set-desc">Every ending, kept.</p>
               <p class="set-readout" id="updateStatus" role="status"></p>
             </div>
@@ -858,7 +859,7 @@
 
     <footer class="app-footer">
       <span class="app-footer-note">
-        Savepoint lives in the system tray — closing this window keeps the
+        Hundy lives in the system tray — closing this window keeps the
         hotkey and game recording running. Quit from the tray icon.
         Local-first: your diary and clips stay on this PC.
       </span>

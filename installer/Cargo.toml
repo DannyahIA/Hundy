@@ -1,0 +1,17 @@
+[package]
+name = "hundy-installer"
+version = "0.1.0"
+edition = "2021"
+description = "Hundy custom installer core: argument protocol, install/uninstall plans, payload manifest"
+license = "MIT"
+
+# Detached from the app workspace on purpose: app builds never
+# wait on the installer, and the installer never inherits the
+# app's dependency graph. Slice 2 adds the Tauri shell here.
+[workspace]
+
+[lib]
+name = "hundy_installer"
+path = "src/lib.rs"
+
+[dependencies]

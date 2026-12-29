@@ -1,5 +1,34 @@
 # Publicar uma versão
 
+## v0.5.0 — Savepoint agora é Hundy (rename completo)
+
+Rename total, sem shim de dados antigos (decisão do Dan,
+2026-12-29: ninguém usando com dado salvo que importe; o que tem
+que funcionar é o auto-updater). Identifier
+`dev.dannyahia.hundy`, productName/exe/pasta `Hundy`,
+`Videos\Hundy`, chaves `hundy.*`, eventos `hundy://*`, env
+`HUNDY_*`, crates `hundy`/`hundy-core`/`hundy-installer`, comando
+Discord `/hundy`. Dados da instalação antiga não migram: o app
+abre fresco; a pasta antiga de app data e `Videos\Savepoint`
+ficam no disco, intocadas.
+
+O salto do updater, desenhado pra não quebrar: versões antigas
+consultam o endpoint gravado nelas
+(`DannyahIA/savepoint/releases/latest/download/latest.json`),
+verificam a assinatura com a mesma chave de sempre e baixam o
+artefato que o `latest.json` aponta — agora
+`Hundy_0.5.0_x64-setup.exe`. O setup roda passivo sobre a
+instalação Savepoint: o hook mata Savepoint/ffmpeg da pasta
+antiga e Hundy/ffmpeg da nova, instala em
+`%LOCALAPPDATA%\Hundy` e remove a instalação antiga (pasta,
+atalhos, entrada de desinstalação e Run key). O endpoint no
+código continua apontando pro repo `savepoint` de propósito:
+funciona antes do rename do repo e depois, pelo redirect do
+GitHub. Ordem dos flips externos: publicar a v0.5.0 primeiro,
+renomear o repo pra `hundy` depois, nunca reusar o nome
+`savepoint`. Comando `/hundy` exige registrar no Discord e
+redeploy da Edge Function.
+
 ## v0.4.1 — instalador mata o ffmpeg órfão de verdade
 
 Correção do update vindo de versão antiga: atualizar 0.2.0 →

@@ -1,6 +1,6 @@
 /* Unrated endings survive a dismissed or ignored overlay. Local only. */
 (() => {
-  const KEY = 'savepoint.drafts';
+  const KEY = 'hundy.drafts';
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
   const write = (list) => { try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 20))); } catch {} };
   const remove = (clip) => write(read().filter((d) => d.clip_path !== clip));
@@ -74,6 +74,6 @@
   }
   addEventListener('storage', (e) => e.key === KEY && render());
   addEventListener('focus', render);
-  api.event.listen('savepoint://diary-changed', render);
+  api.event.listen('hundy://diary-changed', render);
   render();
 })();

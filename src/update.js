@@ -1,4 +1,4 @@
-/* Savepoint auto-update — quiet card + Settings > About home
+/* Hundy auto-update — quiet card + Settings > About home
    (docs/DESIGN-SYSTEM.md, Auto-update).
 
    Checks are automatic: on launch, every 6 hours, and when the
@@ -37,11 +37,11 @@
   const invoke = (command, args) => core().invoke(command, args);
 
   const KEYS = {
-    postponed: 'savepoint.update.postponed', // {version, until}
-    dismissed: 'savepoint.update.dismissedVersion',
-    lastCheck: 'savepoint.update.lastCheckAt',
+    postponed: 'hundy.update.postponed', // {version, until}
+    dismissed: 'hundy.update.dismissedVersion',
+    lastCheck: 'hundy.update.lastCheckAt',
   };
-  const DEFER_KEY = 'savepoint.update.deferReadyVersion';
+  const DEFER_KEY = 'hundy.update.deferReadyVersion';
   const POSTPONE_MS = 7 * 24 * 3600 * 1000;
   const PERIODIC_MS = 6 * 3600 * 1000;
   const FOCUS_RECHECK_MS = 3600 * 1000;
@@ -354,7 +354,7 @@
   function buildCard(surface) {
     const card = el('section', 'update-card' +
       (state.phase === 'error' ? ' is-error' : ''));
-    card.setAttribute('aria-label', 'Savepoint update');
+    card.setAttribute('aria-label', 'Hundy update');
     const head = el('div', 'update-head');
     const kickers = {
       idle: 'Update', checking: 'Update', unavailable: 'Update',
@@ -429,7 +429,7 @@
         body('Checking for updates…');
         break;
       case 'idle':
-        body('Savepoint checks on launch and every 6 hours. Nothing ' +
+        body('Hundy checks on launch and every 6 hours. Nothing ' +
           'downloads or restarts until you choose it.');
         detail(state.lastCheckAt
           ? 'Last checked ' + formatTime(state.lastCheckAt) + '.'
@@ -437,14 +437,14 @@
         break;
       case 'up-to-date':
         title([["You're up to date", false]]);
-        body('Savepoint ' + (state.currentVersion || '') +
+        body('Hundy ' + (state.currentVersion || '') +
           ' is the latest version.');
         if (state.lastCheckAt) {
           detail('Checked ' + formatTime(state.lastCheckAt) + '.');
         }
         break;
       case 'available': {
-        title([['Savepoint ', false], [state.version || '', true],
+        title([['Hundy ', false], [state.version || '', true],
                [' is ready to download', false]]);
         body("You're on " + (state.currentVersion || 'this version') +
           '. Nothing downloads or restarts until you say so.');
@@ -470,9 +470,9 @@
         break;
       }
       case 'downloading': {
-        title([['Downloading Savepoint ', false],
+        title([['Downloading Hundy ', false],
                [state.version || '', true]]);
-        body('Keep using Savepoint. We will tell you when it is ' +
+        body('Keep using Hundy. We will tell you when it is ' +
           'ready to restart.');
         card.append(squares());
         const pct = percent();
@@ -490,7 +490,7 @@
         break;
       }
       case 'ready': {
-        title([['Savepoint ', false], [state.version || '', true],
+        title([['Hundy ', false], [state.version || '', true],
                [' is downloaded', false]]);
         body(state.persisted
           ? 'Restart now to finish, or keep going — it will be ' +
@@ -512,14 +512,14 @@
         break;
       }
       case 'installing':
-        title([['Installing Savepoint ', false],
+        title([['Installing Hundy ', false],
                [state.version || '', true]]);
-        body('Capture Game is paused for the install. Savepoint ' +
+        body('Capture Game is paused for the install. Hundy ' +
           'will restart on its own — your diary and clips are untouched.');
         break;
       case 'postponed':
         title([['Postponed for 7 days', false]]);
-        body('Savepoint ' + (state.version || '') + ' will wait. You ' +
+        body('Hundy ' + (state.version || '') + ' will wait. You ' +
           'can still get it any time in Settings → About.');
         if (state.postponed) {
           detail('We will ask again after ' +
@@ -541,7 +541,7 @@
             ? "The install did not finish. You're still on " +
               (state.currentVersion || 'this version') +
               ', and Capture Game is back as it was.'
-            : 'Savepoint could not check for updates. Check your ' +
+            : 'Hundy could not check for updates. Check your ' +
               'connection and try again.');
         if (state.error?.message) detail(state.error.message);
         queuedNote();
@@ -551,7 +551,7 @@
         break;
       }
       default:
-        body('Savepoint checks on launch and every 6 hours. Nothing ' +
+        body('Hundy checks on launch and every 6 hours. Nothing ' +
           'downloads or restarts until you choose it.');
     }
     return card;
@@ -631,7 +631,7 @@
 
   const listen = window.__TAURI__?.event?.listen;
   if (isTauri && typeof listen === 'function') {
-    listen('savepoint://update-progress', (event) => {
+    listen('hundy://update-progress', (event) => {
       const payload = (event && event.payload) || {};
       if (typeof payload.downloaded === 'number') {
         state.progress = {
@@ -642,14 +642,14 @@
         render();
       }
     }).catch(() => {});
-    listen('savepoint://capture-changed', (event) => {
+    listen('hundy://capture-changed', (event) => {
       const payload = (event && event.payload) || {};
       if (typeof payload.running === 'boolean') {
         hold.captureRunning = payload.running;
         render();
       }
     }).catch(() => {});
-    listen('savepoint://quick-log', (event) => {
+    listen('hundy://quick-log', (event) => {
       hold.quickLogOpen = Boolean(event?.payload?.open);
       render();
     }).catch(() => {});

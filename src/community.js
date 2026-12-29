@@ -65,7 +65,7 @@
   };
   const load = () => {
     try {
-      const s = JSON.parse(localStorage.getItem('savepoint.session'));
+      const s = JSON.parse(localStorage.getItem('hundy.session'));
       return s && typeof s.access === 'string' && typeof s.refresh === 'string' ? s : null;
     } catch { return null; }
   };
@@ -90,7 +90,7 @@
     if (!res.ok) throw new Error('Session expired. Sign out and in again in Settings.');
     const d = await res.json().catch(() => null);
     if (!d?.access_token) throw new Error('Session expired. Sign out and in again in Settings.');
-    localStorage.setItem('savepoint.session', JSON.stringify({ ...s, access: d.access_token, refresh: d.refresh_token || s.refresh }));
+    localStorage.setItem('hundy.session', JSON.stringify({ ...s, access: d.access_token, refresh: d.refresh_token || s.refresh }));
     return session(true);
   }
   async function call(path, { method = 'GET', body, headers = {}, raw, signal } = {}) {
@@ -434,7 +434,7 @@
   }
   /* Avatar: Discord CDN image, square with the system notch (the
      design system allows circles for avatars, but square+notch is
-     the Savepoint signature; documented in DESIGN-SYSTEM.md).
+     the Hundy signature; documented in DESIGN-SYSTEM.md).
      Broken/expired URL falls back to a monogram slab. */
   function avatarEl(profile, cls) {
     const wrap = el('span', '', 'avatar ' + (cls || ''));
@@ -595,7 +595,7 @@
     }
   }
   async function toDiscord(entry) {
-    const hook = localStorage.getItem('savepoint.webhook') || '';
+    const hook = localStorage.getItem('hundy.webhook') || '';
     if (!hook.startsWith('https://discord.com/api/webhooks/')) throw new Error('Add a webhook in Friends');
     const form = new FormData();
     form.append('payload_json', JSON.stringify({ content: entry.game_name + ': ' + entry.rating + '/10', allowed_mentions: { parse: [] } }));
@@ -753,7 +753,7 @@
   }
   const eventApi = api.event;
   if (eventApi?.listen) {
-    eventApi.listen('savepoint://entry-saved', async (event) => {
+    eventApi.listen('hundy://entry-saved', async (event) => {
       const entryId = event?.payload?.entry_id;
       if (!entryId || !configured() || !load()) return;
       const st = await readSettings();
@@ -777,7 +777,7 @@
         console.info('[community] auto-shared', entryId, result);
       } catch (e) { console.warn('[community] auto-share failed (manual share still works)', e); }
     }).catch(() => {});
-    eventApi.listen('savepoint://settings-changed', (event) => {
+    eventApi.listen('hundy://settings-changed', (event) => {
       const st = event?.payload;
       if (st?.share_audience) { defaultAudience = st.share_audience; applyDefaultAudience(); }
     }).catch(() => {});
@@ -827,7 +827,7 @@
       }
     } catch (e) { console.warn('[community] favorites sync skipped (005 migration?)', e); }
   }
-  document.addEventListener('savepoint:favorites-changed', (e) => {
+  document.addEventListener('hundy:favorites-changed', (e) => {
     syncFavorites(Array.isArray(e.detail) ? e.detail : []);
   });
 
@@ -1460,7 +1460,7 @@
         btn('Try again', () => openGamePage(game)));
     }
   }
-  document.addEventListener('savepoint:open-game-page', (e) => {
+  document.addEventListener('hundy:open-game-page', (e) => {
     openGamePage(e.detail || {}).catch((err) => console.warn('[community]', err));
   });
 
@@ -1539,7 +1539,7 @@
           'Server-side cleanup while the app is closed needs ' +
           'supabase/008_soft_delete.sql plus the purge Edge Function ' +
           '(supabase/README.md). Until then, expired posts are purged ' +
-          'when you open Savepoint.', 'community-lede trash-note'));
+          'when you open Hundy.', 'community-lede trash-note'));
       }
       trashSection.replaceChildren(...nodes);
     } catch (e) {
@@ -2156,8 +2156,8 @@
       const hook = el('input');
       hook.type = 'password';
       hook.placeholder = 'https://discord.com/api/webhooks/…';
-      hook.value = localStorage.getItem('savepoint.webhook') || '';
-      hook.onchange = () => localStorage.setItem('savepoint.webhook', hook.value.trim());
+      hook.value = localStorage.getItem('hundy.webhook') || '';
+      hook.onchange = () => localStorage.setItem('hundy.webhook', hook.value.trim());
       const hookLabel = el('label', 'Discord channel webhook');
       hookLabel.append(hook);
       field.append(hookLabel);

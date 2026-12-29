@@ -1,8 +1,8 @@
-# Savepoint Design System — Editorial organizado (B+C)
+# Hundy Design System — Editorial organizado (B+C)
 
 **Editorial organizado** — B Brutalismo editorial as the soul, C Launcher moderno as the organisation (quiet sidebar, minimal chrome, air). Modern brutalism/maximalism without clutter: one huge thing per screen, the rest quiet. Blueprint is seasoning for specific things only (year card, empty, celebration, ticket), never the base.
 
-Source of truth for Savepoint's visual system. The specimens and sizes here are contract — the app repeats sizes, outlined/filled numbers, buttons, tags and spacing, and divergence is a bug. Tokens live in `src/tokens.css`; layers load `base.css` → `layout.css` → `system.css` → `editorial.css` (the B+C layer, last).
+Source of truth for Hundy's visual system. The specimens and sizes here are contract — the app repeats sizes, outlined/filled numbers, buttons, tags and spacing, and divergence is a bug. Tokens live in `src/tokens.css`; layers load `base.css` → `layout.css` → `system.css` → `editorial.css` (the B+C layer, last).
 
 ## 0. Foundation contract
 
@@ -378,7 +378,7 @@ near-black ink); select only for long lists; switch = square track
    `Type DELETE to confirm` + input + `Delete forever` disabled
    until exact `DELETE` + `Cancel`) over the real deletion flow
    (storage files first, RPC second, local diary intact).
-7. **About** / "Version and terms" — `Savepoint <version>` Anton 30
+7. **About** / "Version and terms" — `Hundy <version>` Anton 30
    with the number in accent-bright (real version from the app,
    honest dash if unreadable), "Every ending, kept.",
    `Check for updates` outline running the real updater, the
@@ -400,7 +400,7 @@ zone. Export and analytics work signed out, because they belong
 to this PC." Everything
 local stays operable. Login/logout/delete re-render the account
 surfaces, danger zone, status pill and sidebar card in place, no
-reload (`savepoint:session-changed`).
+reload (`hundy:session-changed`).
 
 **Honest degradations (prototype rows with no real control).**
 Omitted, not faked: Language select (no i18n yet -- the screen
@@ -430,7 +430,7 @@ as such in the slab.
   every 6 hours, and on focus after an hour. Download and restart
   only on an explicit click, in either home. The old blocking
   native dialog (download + install + restart in one step) is gone.
-- **States, in words:** available (`Savepoint <v> is ready to
+- **States, in words:** available (`Hundy <v> is ready to
   download`, expandable `What's new` release notes as plain text,
   `Download update` / `Remind me in 7 days` / dismiss-this-version
   ×); downloading (ten squares lighting in the accent + mono
@@ -461,6 +461,7 @@ as such in the slab.
 ## Fixed sidebar + family notch (2026-12-28)
 
 - **The sidebar is structure apart from the pages.** The shell is exactly the window height; only the content column scrolls. Brand, Capture Game, navigation and the user block never scroll away, in any view, narrow or wide, panel open or closed. Banners belong to the scrolling content. Narrow windows keep the same rule: topbar and tab row fixed, content scrolls, user block anchored at the foot. The sidebar Log button reserves its space on every screen: while the Diary hero carries its own Log, the sidebar one hides with `visibility` (never `display`), keeping its exact box, so nothing in the sidebar hops when entering or leaving the Diary.
+- **Name in the titlebar only** (Dan, 2026-12-29): the app is Hundy; the written name lives in the titlebar, never duplicated in the sidebar. The sidebar carries the logo alone — a marked placeholder (dashed square + accent diamond) until the final logo lands.
 - **Sidebar user:** identity anchored at the foot of the fixed sidebar. Square avatar with the diagonal notch, name in body type, @username in mono meta, separation by mass (surface slab), no line stack. Signed in, it opens Profile; signed out it is a quiet door to Settings, where sign-in lives. **Profile has no sidebar item** (Dan, 2026-12-28): the user card is its only door -- chevron affordance, hover mass, and while Profile is up the card carries the active state (surface + accent bar, like the selected nav item). The command palette's Go to Profile goes through the same card; number keys follow the sidebar order (Diary 1 ... Settings 7). Switching Overview/Diary/Deleted never hops: panels reserve a viewport of height, scroll anchoring is off in the content column, the switch pins scrollTop, and hanging tabs are one weight (active is colour only, never width).
 - **Family notch:** Library, Discover and Shelf covers carry a diagonal cut at the top right and bottom left of the art (18px). The cut is on art and overlay only: score badge, want toggle and status chip sit outside the clip and stay whole. Hover and focus draw an intentional **X** at each cut corner: one 3px stroke closing the cut along its diagonal, one shorter 3px stroke crossing it, centred on the cut and clipped by the silhouette, symmetric in both corners, identical for hover and focus. Diary covers do not carry it yet; spreading it is a separate decision.
 
@@ -525,7 +526,7 @@ If a change introduces any of these, it is wrong regardless of how it looks in i
 
 Square with the cut notch, monogram slab fallback when the Discord
 CDN URL dies. Circles are allowed for avatars by the corner rule,
-but square+notch is the Savepoint signature, so identity surfaces
+but square+notch is the Hundy signature, so identity surfaces
 (feed author, friends, invites, profile) all use the square. Avatar
 refreshes at sign-in/share; a stale URL degrades to the monogram,
 never to a broken-image icon.
@@ -535,9 +536,9 @@ never to a broken-image icon.
 The standalone local page the browser shows after Discord OAuth,
 served by the loopback listener (`oauth_loopback` in
 `src-tauri/src/lib.rs`) in place of the old raw
-"Done. Return to Savepoint." text. Approved prototype, implemented
+"Done. Return to Hundy." text. Approved prototype, implemented
 as designed: brand + ghost SP, Anton state ("You're in."), one
-instruction (return to Savepoint), `Close this tab`, and on success
+instruction (return to Hundy), `Close this tab`, and on success
 a 5s countdown bar that tries to auto-close the tab and honestly
 rewrites its note ("If this tab stays open, close it by hand…") if
 the browser refuses; `prefers-reduced-motion` stops the countdown
@@ -594,7 +595,7 @@ hero; wide cards (center, center-top, center-bottom) 640x404
 with a 168px hero and two-column body. Corners sit 48px from
 the perpendicular edge; left/right-middle 32px below exact
 center. No border on the wall side: pulled out of the wall.
-No SAVEPOINT header, no close button; click outside, Esc or
+No HUNDY header, no close button; click outside, Esc or
 save closes. Rails and edge are decoration (pointer-events:
 none); the transparent work-area stage backdrop owns the
 outside click and never covers the taskbar.
@@ -658,7 +659,7 @@ burns bottom-left only, with the entry's real score.
   `11`/`10` bare, otherwise one decimal (`9.0`).
 - **Slab:** solid Night with a bone hairline inset, so the seal
   reads on light and dark frames alike -- no blur, no acrylic, no
-  shadow. Mono kicker `Finished · Savepoint` in accent-bright,
+  shadow. Mono kicker `Finished · Hundy` in accent-bright,
   Anton uppercase title (ellipsized, never wrapped), mono meta
   `Dec 27, 2026 · @signature` in muted, and the contained
   128x14 barcode in accent generated deterministically from the
@@ -721,7 +722,13 @@ burns bottom-left only, with the entry's real score.
   processes the clip in background. Density with hierarchy, empty
   states that teach, feedback without modal interruption.
 
-## Installer (approved prototype, implemented 2026-12-28)
+## Installer (approved prototype; custom installer decided 2026-12-28)
+
+Dan decided on a custom installer: stock NSIS inner pages are
+native Win32 and never reach the prototype. Plan, architecture
+and slices in `docs/INSTALLER.md`; slice 1 (core + screens) is
+in `installer/`. Until it passes the Windows matrix, releases
+ship the stock NSIS mapping described below.
 
 The prototype's five screens (Welcome poster, Folder & options,
 Installing, Done, Uninstall) mapped onto stock Tauri NSIS — the
@@ -760,7 +767,7 @@ for poster type is a bad trade. What entered, screen by screen:
 - **Folder & options:** stock directory page with the prototype's
   folder-row text ("Just the app... reinstalling never touches
   them", no admin, current-user install). Desktop shortcut and
-  "Open Savepoint when done" are the finish page's own checkboxes
+  "Open Hundy when done" are the finish page's own checkboxes
   (Tauri desktop-shortcut checkbox; `MUI_FINISHPAGE_RUN` relabelled
   in `NSIS_HOOK_PREFINISHPAGE`). Start Menu shortcut always created.
   **Start with Windows is not switched on by the installer** — stock
@@ -779,20 +786,20 @@ for poster type is a bad trade. What entered, screen by screen:
   .Path`: this 32-bit installer launches 32-bit PowerShell, whose
   `.Path` is empty for the 64-bit app/ffmpeg, which made the first
   version of the hook a silent no-op (0.2.0 -> 0.4.0 update died
-  on avcodec-62.dll). It kills only Savepoint/ffmpeg under the
+  on avcodec-62.dll). It kills only Hundy/ffmpeg under the
   install folder, app first, and polls until none remain.
 - **Done:** finish title "You're kept.", prototype lede with
   Ctrl+Alt+F9, Capture/Hotkey/Account meta as text, run checkbox
-  "Open Savepoint when done - straight into your diary". Finish
+  "Open Hundy when done - straight into your diary". Finish
   texts ride `NSIS_HOOK_PREFINISHPAGE` (tauri-bundler >= 2.11; older
   bundlers never insert the macro and stock texts show — harmless).
 - **Uninstall:** Tauri's confirm page already asks with an
   unchecked-by-default "Delete the application data" checkbox —
   unchecked is "Keep my endings" (the default), checked deletes
-  `%APPDATA%\dev.dannyahia.savepoint` (diary, shelf, settings,
+  `%APPDATA%\dev.dannyahia.hundy` (diary, shelf, settings,
   capture ring, legacy clips). The confirm text spells both choices
   in the prototype's words. Finished clips live outside app data
-  (`Videos\Savepoint`, or the Settings clips folder captured in
+  (`Videos\Hundy`, or the Settings clips folder captured in
   PREUNINSTALL before settings are deleted), so POSTUNINSTALL asks
   about that folder separately — only when app data was deleted,
   exact path shown, default No/keep, broad folders (profile/Videos/

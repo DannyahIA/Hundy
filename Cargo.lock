@@ -2575,10 +2575,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "savepoint"
-version = "0.4.1"
+name = "hundy"
+version = "0.5.0"
 dependencies = [
- "savepoint-core",
+ "hundy-core",
  "serde",
  "serde_json",
  "tauri",
@@ -2592,8 +2592,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "savepoint-core"
-version = "0.4.1"
+name = "hundy-core"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",

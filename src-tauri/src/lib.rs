@@ -3,7 +3,7 @@ mod running;
 
 use capture::Capture;
 use running::RunningGame;
-use savepoint_core::{
+use hundy_core::{
     attached_clip_file_name, attached_image_file_name, clean_igdb_id, build_track_select_args, build_trim_args, build_watermark_args,
     clip_path_within_roots, default_steam_roots,
     modal_position_xy, parse_clip_audio_tracks, parse_store_item_covers, parse_store_popular,
@@ -160,7 +160,7 @@ struct AppState {
     capture: Arc<Mutex<Capture>>,
     settings: Arc<Mutex<SettingsStore>>,
     /// Where new clips are written: the folder picked in Settings,
-    /// or `<Videos>/Savepoint` by default. Behind a lock because
+    /// or `<Videos>/Hundy` by default. Behind a lock because
     /// Settings can change it at runtime; Capture mirrors it.
     clips_dir: Arc<Mutex<PathBuf>>,
     /// Pre-move clips folder (`<app_data>/clips`). Never written to
@@ -404,7 +404,7 @@ async fn list_installed_games(state: State<'_, AppState>) -> Result<Vec<Installe
 fn fetch_store_body(url: &str, label: &str) -> Result<String, String> {
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(8))
-        .user_agent("Savepoint/0.1 (local game diary)")
+        .user_agent("Hundy/0.1 (local game diary)")
         .build();
     agent
         .get(url)
@@ -580,12 +580,12 @@ async fn store_page(state: State<'_, AppState>, term: String, page: u32) -> Resu
     let wishlist = state.wishlist.clone();
     let cover_cache = state.cover_cache.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<StorePage, String> {
-        let url = savepoint_core::store_page_url(&term, page);
+        let url = hundy_core::store_page_url(&term, page);
         let body = fetch_store_body(&url, "Steam catalog")?;
-        let (mut games, raw) = savepoint_core::parse_store_page(&body)?;
+        let (mut games, raw) = hundy_core::parse_store_page(&body)?;
         enrich_store_covers(&mut games, &cover_cache);
         annotate_store_games(&mut games, &games_cache, &diary, &wishlist);
-        Ok(StorePage { games, has_more: raw >= savepoint_core::STORE_PAGE_SIZE })
+        Ok(StorePage { games, has_more: raw >= hundy_core::STORE_PAGE_SIZE })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -624,7 +624,7 @@ impl IgdbError {
 fn igdb_agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(10))
-        .user_agent("Savepoint/0.1 (local game diary)")
+        .user_agent("Hundy/0.1 (local game diary)")
         .build()
 }
 
@@ -832,19 +832,19 @@ async fn prepare_share_clip(app: tauri::AppHandle, path: String) -> Result<Strin
                     .args(["-map", "0:v:0", "-map", "0:a:0?"])
                     .args(["-vf", "scale=-2:'min(720,ih)',fps=30", "-c:v", encoder.ffmpeg_name()]);
                 match encoder {
-                    savepoint_core::VideoEncoder::Nvenc => {
+                    hundy_core::VideoEncoder::Nvenc => {
                         cmd.args(["-preset", "p5", "-rc", "vbr", "-cq", "28", "-b:v", "0"]);
                     }
-                    savepoint_core::VideoEncoder::Amf => {
+                    hundy_core::VideoEncoder::Amf => {
                         cmd.args(["-quality", "balanced", "-rc", "vbr_peak", "-b:v", maxrate]);
                     }
-                    savepoint_core::VideoEncoder::Qsv => {
+                    hundy_core::VideoEncoder::Qsv => {
                         cmd.args(["-preset", "medium", "-global_quality", "28", "-b:v", "0"]);
                     }
-                    savepoint_core::VideoEncoder::X264 => {
+                    hundy_core::VideoEncoder::X264 => {
                         cmd.args(["-preset", "veryfast", "-crf", "26"]);
                     }
-                    savepoint_core::VideoEncoder::OpenH264 => {
+                    hundy_core::VideoEncoder::OpenH264 => {
                         // No CRF: capped VBR, target = the cap.
                         cmd.args(["-b:v", maxrate]);
                     }
@@ -930,37 +930,37 @@ fn base64_encode(bytes: &[u8]) -> String {
 fn login_return_page(state: LoginReturn, accent: AccentColor) -> String {
     let (title, main) = match state {
         LoginReturn::Success => (
-            "You&rsquo;re in &middot; Savepoint",
+            "You&rsquo;re in &middot; Hundy",
             r##"<div class="lp-main">
             <span class="lp-kicker">Signed in &middot; Discord</span>
             <h1 class="lp-title"><span class="o">You're</span> <span class="a">in.</span></h1>
-            <p class="lp-body"><strong>Return to Savepoint</strong> &mdash; your endings are syncing to this account now. Nothing else to do here.</p>
-            <div class="lp-actions"><button class="scr-cta" type="button" data-close>Close this tab</button><span class="mono faint">Savepoint already has you</span></div>
+            <p class="lp-body"><strong>Return to Hundy</strong> &mdash; your endings are syncing to this account now. Nothing else to do here.</p>
+            <div class="lp-actions"><button class="scr-cta" type="button" data-close>Close this tab</button><span class="mono faint">Hundy already has you</span></div>
             <div class="lp-count" aria-hidden="true">
               <div class="bar"><i id="lpCountBar"></i></div>
               <div class="cap"><span id="lpCountCap">Trying to close this tab</span><span id="lpCountNum">5</span></div>
             </div>
-            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. Savepoint already has you.">If your browser keeps this tab open, close it by hand &mdash; browsers only auto-close tabs the sign-in flow opened.</p>
+            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. Hundy already has you.">If your browser keeps this tab open, close it by hand &mdash; browsers only auto-close tabs the sign-in flow opened.</p>
           </div>"##,
         ),
         LoginReturn::Cancelled => (
-            "Sign-in cancelled &middot; Savepoint",
+            "Sign-in cancelled &middot; Hundy",
             r##"<div class="lp-main">
             <span class="lp-kicker">Sign-in cancelled</span>
             <h1 class="lp-title"><span class="o">No hard</span> feelings.</h1>
             <p class="lp-body">You closed the Discord window before finishing. <strong>Nothing changed on this PC</strong> &mdash; your diary, clips and settings are exactly where you left them.</p>
-            <div class="lp-actions"><button class="scr-cta" type="button" data-close>Close this tab</button><span class="mono faint">Try again from Savepoint, any time</span></div>
-            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. Signing in is only for sync, publishing and your circle. Savepoint works fully without an account.">Signing in is only for sync, publishing and your circle. Savepoint works fully without an account.</p>
+            <div class="lp-actions"><button class="scr-cta" type="button" data-close>Close this tab</button><span class="mono faint">Try again from Hundy, any time</span></div>
+            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. Signing in is only for sync, publishing and your circle. Hundy works fully without an account.">Signing in is only for sync, publishing and your circle. Hundy works fully without an account.</p>
           </div>"##,
         ),
         LoginReturn::Failed => (
-            "Sign-in failed &middot; Savepoint",
+            "Sign-in failed &middot; Hundy",
             r##"<div class="lp-main">
             <span class="lp-kicker bad">Sign-in failed</span>
             <h1 class="lp-title"><span class="o">That didn't</span> land.</h1>
-            <p class="lp-body">Discord answered, but Savepoint couldn't finish the handshake &mdash; usually an expired link or a clock out of sync. <strong>Your endings on this PC are safe.</strong></p>
+            <p class="lp-body">Discord answered, but Hundy couldn't finish the handshake &mdash; usually an expired link or a clock out of sync. <strong>Your endings on this PC are safe.</strong></p>
             <div class="lp-actions"><button class="scr-cta" type="button" data-close>Close this tab</button><span class="mono faint">Then sign in again from Settings</span></div>
-            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. If it keeps failing, check this PC's date and time, then retry. Still stuck? The error code is in Savepoint, under Settings &rarr; Account.">If it keeps failing, check this PC's date and time, then retry. Still stuck? The error code is in Savepoint, under Settings &rarr; Account.</p>
+            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. If it keeps failing, check this PC's date and time, then retry. Still stuck? The error code is in Hundy, under Settings &rarr; Account.">If it keeps failing, check this PC's date and time, then retry. Still stuck? The error code is in Hundy, under Settings &rarr; Account.</p>
           </div>"##,
         ),
     };
@@ -1055,7 +1055,7 @@ button{font:inherit;cursor:pointer;min-height:40px}
 <div class="login-page">
   <span class="lp-ghost" aria-hidden="true">SP</span>
   <div class="lp-top">
-    <span class="lp-brand"><span class="mark" aria-hidden="true"><i></i></span><span><b>Savepoint</b><span>Every ending, kept.</span></span></span>
+    <span class="lp-brand"><span class="mark" aria-hidden="true"><i></i></span><span><b>Hundy</b><span>Every ending, kept.</span></span></span>
     <span class="mono">Discord sign-in</span>
   </div>
   "##;
@@ -1074,7 +1074,7 @@ button{font:inherit;cursor:pointer;min-height:40px}
 /// motion stops the countdown entirely, as in the prototype; the
 /// close button stays. Cancelled and error pages never auto-close.
 const LOGIN_RETURN_TAIL: &str = r##"
-  <div class="lp-foot"><span class="mono">Savepoint &middot; local sign-in page</span><span class="mono">No password ever touches this page</span></div>
+  <div class="lp-foot"><span class="mono">Hundy &middot; local sign-in page</span><span class="mono">No password ever touches this page</span></div>
 </div>
 <script>
 (function(){
@@ -1408,7 +1408,7 @@ fn add_entry(app: tauri::AppHandle, state: State<'_, AppState>, entry: NewEntry)
         grant_clip_scope(&app, shot);
     }
     // The toast can add entries too; keep the main window in sync.
-    let _ = app.emit("savepoint://diary-changed", ());
+    let _ = app.emit("hundy://diary-changed", ());
     Ok(saved)
 }
 
@@ -1478,7 +1478,7 @@ fn update_entry(
     if let Some(shot) = &saved.screenshot_path {
         grant_clip_scope(&app, shot);
     }
-    let _ = app.emit("savepoint://diary-changed", ());
+    let _ = app.emit("hundy://diary-changed", ());
     Ok(saved)
 }
 
@@ -1518,7 +1518,7 @@ fn attach_clip_file_to(
 ) -> Result<PathBuf, String> {
     use std::io::Write;
     let source = PathBuf::from(source_path.trim());
-    if savepoint_core::attachable_clip_extension(&source).is_none() {
+    if hundy_core::attachable_clip_extension(&source).is_none() {
         return Err(format!(
             "only {} video files can be attached",
             ATTACHABLE_CLIP_EXTENSIONS.join(", ")
@@ -1634,7 +1634,7 @@ fn attach_image_file_to(
 ) -> Result<PathBuf, String> {
     use std::io::Write;
     let source = PathBuf::from(source_path.trim());
-    if savepoint_core::attachable_image_extension(&source).is_none() {
+    if hundy_core::attachable_image_extension(&source).is_none() {
         return Err(format!(
             "only {} image files can be attached",
             ATTACHABLE_IMAGE_EXTENSIONS.join(", ")
@@ -1811,7 +1811,7 @@ fn add_to_wishlist(
             igdb_id: clean_igdb_id(entry.igdb_id),
         })?
     };
-    let _ = app.emit("savepoint://wishlist-changed", ());
+    let _ = app.emit("hundy://wishlist-changed", ());
     Ok(added)
 }
 
@@ -1831,7 +1831,7 @@ fn remove_from_wishlist(
         wishlist.remove(&id, &chrono_like_now())?
     };
     if removed {
-        let _ = app.emit("savepoint://wishlist-changed", ());
+        let _ = app.emit("hundy://wishlist-changed", ());
     }
     Ok(removed)
 }
@@ -1851,7 +1851,7 @@ fn set_favorite(
             .set_favorite(&id, favorite)?
             .ok_or_else(|| "diary entry not found".to_string())?
     };
-    let _ = app.emit("savepoint://diary-changed", ());
+    let _ = app.emit("hundy://diary-changed", ());
     Ok(saved)
 }
 
@@ -1868,7 +1868,7 @@ fn reorder_favorites(
         let mut diary = state.diary.lock().map_err(|_| "diary lock poisoned")?;
         diary.reorder_favorites(&ids)?
     };
-    let _ = app.emit("savepoint://diary-changed", ());
+    let _ = app.emit("hundy://diary-changed", ());
     Ok(saved)
 }
 
@@ -1891,7 +1891,7 @@ fn set_wishlist_status(
             .set_shelf_status(&id, status, &chrono_like_now())?
             .ok_or_else(|| "shelf entry not found".to_string())?
     };
-    let _ = app.emit("savepoint://wishlist-changed", ());
+    let _ = app.emit("hundy://wishlist-changed", ());
     Ok(saved)
 }
 
@@ -1916,7 +1916,7 @@ fn drop_from_wishlist(
         })
         .unwrap_or(false);
     if removed {
-        let _ = app.emit("savepoint://wishlist-changed", ());
+        let _ = app.emit("hundy://wishlist-changed", ());
     }
 }
 
@@ -1999,7 +1999,7 @@ fn get_settings(state: State<'_, AppState>) -> Settings {
 }
 
 /// Current clips folder as a display string (resolved: the picked
-/// folder, or `<Videos>/Savepoint` by default). Settings stores
+/// folder, or `<Videos>/Hundy` by default). Settings stores
 /// only the user's pick (`None` = default); this is what the
 /// Settings field shows.
 #[tauri::command]
@@ -2019,7 +2019,7 @@ async fn pick_clips_dir(app: tauri::AppHandle) -> Result<Option<String>, String>
     tauri::async_runtime::spawn_blocking(move || {
         app.dialog()
             .file()
-            .set_title("Choose where Savepoint saves clips")
+            .set_title("Choose where Hundy saves clips")
             .blocking_pick_folder()
             .and_then(|path| path.into_path().ok())
             .map(|path| path.to_string_lossy().into_owned())
@@ -2142,7 +2142,7 @@ fn set_settings(
     })?;
     // Writability probe: a folder we cannot write to would only
     // fail later, mid-save, when the moment is already gone.
-    let probe = resolved.join(".savepoint-write-probe");
+    let probe = resolved.join(".hundy-write-probe");
     std::fs::write(&probe, b"").map_err(|e| {
         format!("clips folder {} is not writable: {e}", resolved.display())
     })?;
@@ -2218,7 +2218,7 @@ fn set_settings(
         Err(_) => None,
     };
     let _ = app.asset_protocol_scope().allow_directory(&resolved, false);
-    let _ = app.emit("savepoint://settings-changed", saved.clone());
+    let _ = app.emit("hundy://settings-changed", saved.clone());
     if let Some(status) = capture_status {
         publish_capture(&app, &status);
     }
@@ -2289,7 +2289,7 @@ fn resize_toast(app: tauri::AppHandle, expanded: bool) {
 /// clips root (current folder or legacy AppData folder, so clips
 /// saved before the move to Videos keep working). Trim/watermark
 /// only ever operate on clips
-/// Savepoint saved — a path from the frontend is never trusted to
+/// Hundy saved — a path from the frontend is never trusted to
 /// point anywhere else on disk.
 fn validated_clip_path(roots: &[PathBuf], clip_path: &str) -> Result<PathBuf, String> {
     let clip = PathBuf::from(clip_path)
@@ -2400,7 +2400,7 @@ fn select_audio_tracks_file(
 }
 
 /// Cut `start_secs..end_secs` out of a saved clip (stream copy,
-/// ~2 s keyframe precision; see `savepoint_core::build_trim_args`).
+/// ~2 s keyframe precision; see `hundy_core::build_trim_args`).
 /// `duration_secs` is the clip duration the editor was given; the
 /// range is validated/clamped against it, so a cut can never reach
 /// past the end. The original clip is preserved; returns the new
@@ -2497,7 +2497,7 @@ fn burn_watermark_file(
         .map(|d| d.as_millis())
         .unwrap_or(0);
     let temp_dir = std::env::temp_dir().join(format!(
-        "savepoint-card-{}-{stamp}",
+        "hundy-card-{}-{stamp}",
         std::process::id()
     ));
     let work = (|| -> Result<PathBuf, String> {
@@ -2535,7 +2535,7 @@ fn burn_watermark_file(
         let encoder = capture::available_encoders()
             .into_iter()
             .next()
-            .unwrap_or(savepoint_core::VideoEncoder::OpenH264);
+            .unwrap_or(hundy_core::VideoEncoder::OpenH264);
         let out = derived_clip_path(clips_dir, "card");
         let display_fontfile = seal_display_fontfile();
         let mono_fontfile = seal_mono_fontfile();
@@ -2670,7 +2670,7 @@ fn finished_at_or_now(finished_at: Option<&str>) -> String {
 /// otherwise — so it shows in the diary while the job thread
 /// runs. The thread then flips it to ready with the processed
 /// clip, or failed keeping the best clip available, emitting
-/// `savepoint://diary-changed` and `savepoint://entry-saved`,
+/// `hundy://diary-changed` and `hundy://entry-saved`,
 /// plus a small completion notification in the toast window
 /// (unless a new modal is up). The processing state is
 /// persisted: closing the app mid-job recovers the entry as
@@ -2737,10 +2737,10 @@ fn save_entry_background(
     }
     drop_from_wishlist(&app, &state, saved.igdb_id, saved.appid, &saved.game_name);
     // Visible in the diary from this moment, processing or not.
-    let _ = app.emit("savepoint://diary-changed", ());
+    let _ = app.emit("hundy://diary-changed", ());
     if !needs_processing {
         let _ = app.emit(
-            "savepoint://entry-saved",
+            "hundy://entry-saved",
             EntrySavedEvent {
                 entry_id: saved.id.clone(),
                 game_name: saved.game_name.clone(),
@@ -2760,7 +2760,7 @@ fn save_entry_background(
     let job_diary = diary.clone();
     let job_app = app.clone();
     let spawned = std::thread::Builder::new()
-        .name("savepoint-save-job".into())
+        .name("hundy-save-job".into())
         .spawn(move || {
             let entry_id = job_entry_id;
             let app = job_app;
@@ -2841,9 +2841,9 @@ fn save_entry_background(
                     if let Some(clip) = &clip_path {
                         grant_clip_scope(&app, clip);
                     }
-                    let _ = app.emit("savepoint://diary-changed", ());
+                    let _ = app.emit("hundy://diary-changed", ());
                     let _ = app.emit(
-                        "savepoint://entry-saved",
+                        "hundy://entry-saved",
                         EntrySavedEvent {
                             entry_id: entry_id.clone(),
                             game_name: game_name.clone(),
@@ -2867,7 +2867,7 @@ fn save_entry_background(
                     let message =
                         format!("could not update entry after processing: {e}");
                     let _ = app.emit(
-                        "savepoint://entry-saved",
+                        "hundy://entry-saved",
                         EntrySavedEvent {
                             entry_id: entry_id.clone(),
                             game_name: game_name.clone(),
@@ -2897,7 +2897,7 @@ fn save_entry_background(
                 Some(message.clone()),
             );
         }
-        let _ = app.emit("savepoint://diary-changed", ());
+        let _ = app.emit("hundy://diary-changed", ());
         return Err(message);
     }
     Ok(())
@@ -2927,7 +2927,7 @@ fn hide_toast(app: tauri::AppHandle) {
     }
     // The update card queues while the quick-log is up and surfaces
     // after it closes (src/update.js).
-    let _ = app.emit("savepoint://quick-log", serde_json::json!({ "open": false }));
+    let _ = app.emit("hundy://quick-log", serde_json::json!({ "open": false }));
 }
 
 /// Toast asked for the full log form: bring the main window forward and
@@ -2943,7 +2943,7 @@ fn open_log_from_toast(
     hide_toast(app.clone());
     show_main(&app);
     let _ = app.emit(
-        "savepoint://open-log",
+        "hundy://open-log",
         serde_json::json!({
             "game": game,
             "clip_path": clip_path,
@@ -2965,7 +2965,7 @@ fn get_autostart(app: tauri::AppHandle) -> Result<bool, String> {
 #[tauri::command]
 fn set_autostart(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
     let now = apply_autostart(&app, enabled)?;
-    let _ = app.emit("savepoint://autostart-changed", now);
+    let _ = app.emit("hundy://autostart-changed", now);
     Ok(now)
 }
 
@@ -3025,9 +3025,9 @@ fn refresh_tray(app: &tauri::AppHandle) {
                 .try_state::<AppState>()
                 .map(|state| hotkey_label(&current_hotkey(&state)))
                 .unwrap_or_else(|| "Ctrl+Alt+F9".to_owned());
-            format!("Savepoint — recording ({label})")
+            format!("Hundy — recording ({label})")
         } else {
-            "Savepoint — not recording".to_owned()
+            "Hundy — not recording".to_owned()
         };
         let _ = tray.set_tooltip(Some(tooltip.as_str()));
     }
@@ -3038,7 +3038,7 @@ fn refresh_tray(app: &tauri::AppHandle) {
 /// from the tray (or vice versa).
 fn publish_capture(app: &tauri::AppHandle, status: &CaptureStatus) {
     refresh_tray(app);
-    let _ = app.emit("savepoint://capture-changed", status.clone());
+    let _ = app.emit("hundy://capture-changed", status.clone());
 }
 
 /// Tray menu "Start/Stop recording". ffmpeg start/stop can block
@@ -3074,7 +3074,7 @@ fn toggle_capture_from_tray(app: tauri::AppHandle) {
     });
 }
 
-/// Tray menu "Quit Savepoint": the only real exit. Stops the capture
+/// Tray menu "Quit Hundy": the only real exit. Stops the capture
 /// buffer first so no ffmpeg child is orphaned, then exits.
 fn quit_from_tray(app: tauri::AppHandle) {
     std::thread::spawn(move || {
@@ -3154,7 +3154,7 @@ fn resume_capture_after_failed_update(app: &tauri::AppHandle, was_wanted: bool) 
 /// still works windowed, it just cannot hide to a tray that is not
 /// there — close-to-tray is only wired when this succeeds.
 fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
-    let open_item = MenuItem::with_id(app, "open", "Open Savepoint", true, None::<&str>)?;
+    let open_item = MenuItem::with_id(app, "open", "Open Hundy", true, None::<&str>)?;
     let capture_item = MenuItem::with_id(
         app,
         "toggle-capture",
@@ -3170,7 +3170,7 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         app.autolaunch().is_enabled().unwrap_or(false),
         None::<&str>,
     )?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit Savepoint", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit Hundy", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,
@@ -3184,7 +3184,7 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     )?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-        .tooltip("Savepoint — not recording")
+        .tooltip("Hundy — not recording")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -3197,9 +3197,9 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
                 let want = !app.autolaunch().is_enabled().unwrap_or(false);
                 match apply_autostart(app, want) {
                     Ok(now) => {
-                        let _ = app.emit("savepoint://autostart-changed", now);
+                        let _ = app.emit("hundy://autostart-changed", now);
                     }
-                    Err(e) => eprintln!("Savepoint: could not change autostart: {e}"),
+                    Err(e) => eprintln!("Hundy: could not change autostart: {e}"),
                 }
             }
             "quit" => quit_from_tray(app.clone()),
@@ -3336,7 +3336,7 @@ fn show_toast(app: &tauri::AppHandle) {
     if let Some(toast) = app.get_webview_window("toast") {
         let _ = toast.show();
     }
-    let _ = app.emit("savepoint://quick-log", serde_json::json!({ "open": true }));
+    let _ = app.emit("hundy://quick-log", serde_json::json!({ "open": true }));
 }
 
 #[derive(Clone, Serialize)]
@@ -3362,7 +3362,7 @@ fn notify_toast(app: &tauri::AppHandle, title: &str, body: &str, warning: bool) 
         let _ = toast.show();
     }
     let _ = app.emit(
-        "savepoint://notify",
+        "hundy://notify",
         NotifyEvent {
             title: title.to_owned(),
             body: body.to_owned(),
@@ -3380,7 +3380,7 @@ fn notify_toast(app: &tauri::AppHandle, title: &str, body: &str, warning: bool) 
 /// matched game does, so the layer stays on the game.
 fn spawn_game_audio_watcher(app: tauri::AppHandle) {
     std::thread::Builder::new()
-        .name("savepoint-game-audio-watcher".into())
+        .name("hundy-game-audio-watcher".into())
         .spawn(move || loop {
             std::thread::sleep(Duration::from_secs(2));
             let Some(state) = app.try_state::<AppState>() else {
@@ -3609,7 +3609,7 @@ async fn check_for_updates(
 
 /// Download the pending update. User action only — the frontend
 /// calls this from the card / About button, never on a timer.
-/// Progress rides `savepoint://update-progress` (throttled to whole
+/// Progress rides `hundy://update-progress` (throttled to whole
 /// percent changes; the plugin's chunk callback is the real count,
 /// and `total` is None when the server sends no content length).
 #[tauri::command]
@@ -3648,7 +3648,7 @@ async fn download_update(
                 if percent != last_percent || percent < 0 {
                     last_percent = percent;
                     let _ = app_for_progress.emit(
-                        "savepoint://update-progress",
+                        "hundy://update-progress",
                         UpdateProgress { downloaded, total: content_length },
                     );
                 }
@@ -3785,7 +3785,7 @@ fn spawn_buffer_guard(app: tauri::AppHandle) {
                     warned = false;
                 } else if !warned {
                     warned = true;
-                    notify_toast(&app, "Not recording", "Capture Game stopped recording. Open Savepoint to see why.", true);
+                    notify_toast(&app, "Not recording", "Capture Game stopped recording. Open Hundy to see why.", true);
                 }
             }
         }
@@ -3831,7 +3831,7 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 /// `setup` raced the webview: config windows load their JS and invoke
 /// commands (get_settings first) before setup finishes, which failed
 /// with "state not managed for field `state`".
-const APP_IDENTIFIER: &str = "dev.dannyahia.savepoint";
+const APP_IDENTIFIER: &str = "dev.dannyahia.hundy";
 
 fn env_data_dir() -> PathBuf {
     #[cfg(target_os = "windows")]
@@ -3861,7 +3861,7 @@ fn env_data_dir() -> PathBuf {
                 .join(APP_IDENTIFIER);
         }
     }
-    PathBuf::from(".savepoint")
+    PathBuf::from(".hundy")
 }
 
 fn env_video_dir() -> Option<PathBuf> {
@@ -3924,7 +3924,7 @@ pub fn run() {
     // matters); fall back to an empty list on a side file rather
     // than overwriting whatever is there.
     let wishlist = WishlistStore::open(&data_dir.join("wishlist.json")).unwrap_or_else(|e| {
-        eprintln!("Savepoint: could not open wishlist.json ({e}); starting with an empty list");
+        eprintln!("Hundy: could not open wishlist.json ({e}); starting with an empty list");
         WishlistStore::open(&data_dir.join(format!("wishlist-recovered-{}.json", std::process::id())))
             .expect("empty wishlist")
     });
@@ -3970,7 +3970,7 @@ pub fn run() {
             update: Arc::new(Mutex::new(UpdateSlot::default())),
         })
         .plugin(tauri_plugin_dialog::init())
-        // Registered with --minimized: when Windows autostarts Savepoint
+        // Registered with --minimized: when Windows autostarts Hundy
         // it comes up in the tray only (see setup). Enabling/disabling is
         // the user's call from the tray menu or the main window; nothing
         // here turns it on by itself.
@@ -4010,7 +4010,7 @@ pub fn run() {
                     }
                     MODAL_UP.store(false, Ordering::SeqCst);
                     let _ = window.emit(
-                        "savepoint://quick-log",
+                        "hundy://quick-log",
                         serde_json::json!({ "open": false }),
                     );
                 }
@@ -4029,14 +4029,14 @@ pub fn run() {
                         return;
                     }
                     // Snapshot the foreground window NOW, synchronously and
-                    // cheaply, before any Savepoint window appears. All
+                    // cheaply, before any Hundy window appears. All
                     // heavy work (library scan, matching, ffmpeg concat)
                     // runs on a background thread: doing it here, on the
                     // event loop, is what froze the app on the hotkey.
                     if MODAL_UP.load(Ordering::SeqCst) {
                         if let Some(toast) = app.get_webview_window("toast") {
                             let _ = toast.set_focus();
-                            let _ = app.emit("savepoint://focus", ());
+                            let _ = app.emit("hundy://focus", ());
                         }
                         return;
                     }
@@ -4064,7 +4064,7 @@ pub fn run() {
                             .and_then(|snap| running::match_snapshot(&games, snap));
                         show_toast(&app);
                         let _ = app.emit(
-                            "savepoint://clip-saving",
+                            "hundy://clip-saving",
                             ClipEvent {
                                 game: game.clone(),
                                 clip_path: None,
@@ -4101,7 +4101,7 @@ pub fn run() {
                             },
                         };
                         show_toast(&app);
-                        let _ = app.emit("savepoint://clip-saved", event);
+                        let _ = app.emit("hundy://clip-saved", event);
                     });
                 })
                 .build(),
@@ -4117,7 +4117,7 @@ pub fn run() {
             }
             if let Some(message) = diary_warning.take() {
                 use tauri_plugin_dialog::DialogExt;
-                app.dialog().message(message).title("Savepoint").show(|_| {});
+                app.dialog().message(message).title("Hundy").show(|_| {});
             }
             // AppState is already managed (see run()); here we only
             // reconcile the default clips folder with Tauri's known
@@ -4187,16 +4187,16 @@ pub fn run() {
             if let Some(shortcut) = parse_shortcut(&startup_hotkey) {
                 if let Err(e) = app.global_shortcut().register(shortcut) {
                     eprintln!(
-                        "Savepoint: could not register {}: {e}",
+                        "Hundy: could not register {}: {e}",
                         hotkey_label(&startup_hotkey)
                     );
                 }
             }
-            // System tray: Savepoint is a background app now. Failure
+            // System tray: Hundy is a background app now. Failure
             // must not kill it either — it just runs windowed, and
             // close-to-tray stays off (see on_window_event).
             if let Err(e) = build_tray(app.handle()) {
-                eprintln!("Savepoint: could not create the system tray icon: {e}");
+                eprintln!("Hundy: could not create the system tray icon: {e}");
             }
             // Isolated game audio follows the foreground game.
             spawn_game_audio_watcher(app.handle().clone());
@@ -4261,7 +4261,7 @@ pub fn run() {
             set_autostart
         ])
         .build(tauri::generate_context!())
-        .expect("error while building Savepoint")
+        .expect("error while building Hundy")
         .run(|app, event| {
             // Every exit path stops capture, not just tray Quit:
             // app.exit, app.restart (updater) and last-window-close
@@ -4294,7 +4294,7 @@ mod tests {
         static COUNTER: std::sync::atomic::AtomicU64 =
             std::sync::atomic::AtomicU64::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "savepoint-shell-test-{name}-{}-{}",
+            "hundy-shell-test-{name}-{}-{}",
             std::process::id(),
             COUNTER.fetch_add(1, Ordering::SeqCst)
         ));

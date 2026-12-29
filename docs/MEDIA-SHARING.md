@@ -6,7 +6,7 @@ The existing clip flow is unchanged — the prepared 30s/720p clip
 still uploads to the private `clips` bucket exactly as today. The
 external link is the path for full endings, longer captures and
 anything the user already published somewhere, at zero storage and
-bandwidth cost to Savepoint: the provider transcodes, serves and
+bandwidth cost to Hundy: the provider transcodes, serves and
 absorbs the traffic, and the user keeps ownership of the video on
 their own channel.
 
@@ -64,13 +64,13 @@ blur the thumbnail the same way screenshots blur today.
   `loading="lazy"` and a minimal `allow` list
   (`autoplay; encrypted-media; picture-in-picture` — no
   `camera`/`microphone`/`geolocation`).
-- **Audience mismatch warning**: a friends-only Savepoint entry
+- **Audience mismatch warning**: a friends-only Hundy entry
   pointing at an unlisted/public video is only as private as the
   video link. Anyone with the link can watch and reshare it
-  outside Savepoint's audience rules. When the user attaches an
+  outside Hundy's audience rules. When the user attaches an
   external link to a non-public entry, the UI should say so in one
   line before saving. The reverse also holds: deleting the
-  Savepoint entry does not delete the video — account deletion
+  Hundy entry does not delete the video — account deletion
   cascades the row, the provider copy is the user's to remove.
 - Discord notify uses the external URL as the embed URL plus a
   "Watch" field; Discord unfurls the provider link itself.
@@ -78,11 +78,11 @@ blur the thumbnail the same way screenshots blur today.
 ## Moderation
 
 Reports already target the entry; removing the entry (or clearing
-its `external_media_url`) removes the link everywhere Savepoint
+its `external_media_url`) removes the link everywhere Hundy
 shows it. The video itself is the provider's jurisdiction — a
 takedown there turns the embed into a dead player, which the
 facade should render as "video unavailable" with the cover
-thumbnail rather than a broken frame. No Savepoint-side copy
+thumbnail rather than a broken frame. No Hundy-side copy
 exists to purge, which is the point.
 
 ## Why not the alternatives

@@ -231,7 +231,7 @@
     librarySort: 'name',
     listFilter: (() => {
       try {
-        return localStorage.getItem('savepoint.diaryListFilter') || null;
+        return localStorage.getItem('hundy.diaryListFilter') || null;
       } catch { return null; }
     })(),
     /* Grouping default is All (Dan, 2026-12-28): no separators
@@ -240,7 +240,7 @@
        real choice and keeps winning over the default. */
     diaryGrouping: (() => {
       try {
-        const saved = localStorage.getItem('savepoint.diaryGrouping');
+        const saved = localStorage.getItem('hundy.diaryGrouping');
         return ['months', 'years', 'all'].includes(saved) ? saved : 'all';
       } catch { return 'all'; }
     })(),
@@ -267,7 +267,7 @@
       share_audience_asked: false,
       hotkey: 'ctrl+alt+f9',
     },
-    // Resolved clips folder (picked folder or Videos\Savepoint),
+    // Resolved clips folder (picked folder or Videos\Hundy),
     // shown in Settings; settings.clips_dir stays null for default.
     resolvedClipsDir: '',
     settingsKnown: false,
@@ -330,7 +330,7 @@
     const core = tauriCore();
     if (!core || typeof core.invoke !== 'function') {
       throw new Error(
-        'Savepoint needs the desktop app for this. Open Savepoint on your PC instead of the browser.'
+        'Hundy needs the desktop app for this. Open Hundy on your PC instead of the browser.'
       );
     }
     const ms = SLOW_COMMANDS.has(command) ? 120000
@@ -341,7 +341,7 @@
         core.invoke(command, args),
         new Promise((_, reject) => {
           timer = window.setTimeout(() => reject(new Error(
-            'Savepoint took too long to answer (' + command + '). Try again.'
+            'Hundy took too long to answer (' + command + '). Try again.'
           )), ms);
         }),
       ]);
@@ -392,7 +392,7 @@
     kicker.className = 'toast-kicker';
     kicker.textContent = kind === 'celebrate' ? 'Kept'
       : kind === 'warning' ? 'Heads up'
-      : kind === 'error' ? 'Error' : 'Savepoint';
+      : kind === 'error' ? 'Error' : 'Hundy';
     const body = document.createElement('span');
     body.textContent = message;
     toast.append(kicker, body);
@@ -610,7 +610,7 @@
   }
 
   // Cover-art fallback chain, best first. Mirrors cover_urls() in
-  // savepoint-core: not every game has the portrait library capsule, so
+  // hundy-core: not every game has the portrait library capsule, so
   // the UI walks down to landscape art before giving up to the designed
   // placeholder. A cover is never a broken-image square.
   const COVER_FILES = [
@@ -760,7 +760,7 @@
       // Newer games only have art on the store_item_assets host (the
       // tiny_image host); older ones only on the legacy CDN. Interleave
       // per file so portrait art on either host beats landscape on the
-      // other. Mirrors cover_urls() in savepoint-core.
+      // other. Mirrors cover_urls() in hundy-core.
       const bases = [
         'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + id + '/',
         'https://cdn.cloudflare.steamstatic.com/steam/apps/' + id + '/',
@@ -1191,7 +1191,7 @@
     ctx.fillStyle = window.SPAccent.current().hex; ctx.fillRect(0, 0, 1080, 14);
     ctx.strokeStyle = '#f4f2ec'; ctx.lineWidth = 2;
     ctx.font = '400 92px Anton, Inter, sans-serif';
-    ctx.strokeText('SAVEPOINT', 72, 150);
+    ctx.strokeText('HUNDY', 72, 150);
     ctx.fillStyle = window.SPAccent.current().hex;
     ctx.font = '400 210px Anton, Inter, sans-serif';
     ctx.fillText(String(st.year), 68, 340);
@@ -1249,7 +1249,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'savepoint-' + st.year + '.png';
+      a.download = 'hundy-' + st.year + '.png';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       window.SPAnalytics?.track('year_card_downloaded');
@@ -1282,7 +1282,7 @@
   }
 
   function announceFavorites() {
-    document.dispatchEvent(new CustomEvent('savepoint:favorites-changed', {
+    document.dispatchEvent(new CustomEvent('hundy:favorites-changed', {
       detail: favoriteEntries(),
     }));
   }
@@ -1312,7 +1312,7 @@
       previous.forEach((entry, rank) => { entry.favorite_position = rank; });
       renderTopFour();
       showToast('Could not save the new Top 10 order.', 'warning');
-      console.error('[savepoint] reorder favorites', err);
+      console.error('[hundy] reorder favorites', err);
     }
   }
 
@@ -1320,7 +1320,7 @@
     const meta = $('profileHangMeta');
     if (!meta) return;
     let session = null;
-    try { session = JSON.parse(localStorage.getItem('savepoint.session')); } catch { /* offline */ }
+    try { session = JSON.parse(localStorage.getItem('hundy.session')); } catch { /* offline */ }
     const pinned = favoriteEntries().length;
     meta.textContent = (session?.username ? '@' + session.username + ' · ' : '') +
       'Top 10 · ' + pinned + ' pinned';
@@ -1330,7 +1330,7 @@
     if (!els.profileHead) return;
     if (state.profileTab === 'shelf') state.profileTab = 'overview';
     let session = null;
-    try { session = JSON.parse(localStorage.getItem('savepoint.session')); } catch { /* offline */ }
+    try { session = JSON.parse(localStorage.getItem('hundy.session')); } catch { /* offline */ }
     const count = state.entries.length;
     const rated = state.entries.map((e) => clampRating(e.rating)).filter((r) => r !== null);
     const average = rated.length
@@ -1584,7 +1584,7 @@
       els.profileStats.hidden = count === 0;
     }
     renderTopFour();
-    try { renderInsights(); } catch (err) { console.error('[savepoint] insights', err); }
+    try { renderInsights(); } catch (err) { console.error('[hundy] insights', err); }
     if (els.profileYearEmpty) {
       els.profileYearEmpty.hidden = !(els.profileInsights?.hidden);
     }
@@ -1804,7 +1804,7 @@
       /* Saved filter whose list no longer exists: drop it and
          forget it, so a stale choice cannot empty the grid. */
       state.listFilter = null;
-      try { localStorage.removeItem('savepoint.diaryListFilter'); } catch { /* session only */ }
+      try { localStorage.removeItem('hundy.diaryListFilter'); } catch { /* session only */ }
     }
     els.listFilters.hidden = lists.length === 0;
     els.listFilters.textContent = '';
@@ -1817,8 +1817,8 @@
       b.addEventListener('click', () => {
         state.listFilter = value;
         try {
-          if (value) localStorage.setItem('savepoint.diaryListFilter', value);
-          else localStorage.removeItem('savepoint.diaryListFilter');
+          if (value) localStorage.setItem('hundy.diaryListFilter', value);
+          else localStorage.removeItem('hundy.diaryListFilter');
         } catch { /* blocked storage: choice lasts the session */ }
         renderDiary();
       });
@@ -2096,7 +2096,7 @@
     /* Filters first: renderListFilters validates the restored
        saved filter against the lists that still exist, so the
        visible set below never uses a stale choice. */
-    try { renderListFilters(); } catch (err) { console.error('[savepoint] list filters', err); }
+    try { renderListFilters(); } catch (err) { console.error('[hundy] list filters', err); }
     const visible = state.listFilter
       ? state.entries.filter((e) => entryLists(e).includes(state.listFilter))
       : state.entries;
@@ -2104,7 +2104,7 @@
     els.diaryEmpty.hidden = state.loadingEntries || count > 0;
     els.diaryGrid.hidden = state.loadingEntries || visible.length === 0;
     if (state.view === 'profile') {
-      try { renderProfile(); } catch (err) { console.error('[savepoint] profile', err); }
+      try { renderProfile(); } catch (err) { console.error('[hundy] profile', err); }
     }
 
     if (els.diaryGrouping) els.diaryGrouping.hidden = count === 0;
@@ -2152,7 +2152,7 @@
       }
       els.diaryGrid.appendChild(createEntryCard(entry));
     });
-    try { renderDiaryHero(); } catch (err) { console.error('[savepoint] diary hero', err); }
+    try { renderDiaryHero(); } catch (err) { console.error('[hundy] diary hero', err); }
   }
 
   /* ---------------- Shelf (want / playing / abandoned) ---------------- */
@@ -2606,7 +2606,7 @@
       els.libraryEmptyTitle.textContent = 'Steam library not found';
       els.libraryEmptyText.textContent = isTauri
         ? 'No installed Steam games were detected. You can still log a finished game by entering its title manually.'
-        : 'Open the Savepoint desktop app so it can look for your Steam library. You can still preview the log form here.';
+        : 'Open the Hundy desktop app so it can look for your Steam library. You can still preview the log form here.';
       els.libraryEmptyLog.hidden = false;
     } else if (games.length === 0) {
       els.libraryEmptyTitle.textContent = state.libraryFilter === 'all' ? 'No games match your search' : 'Nothing in this filter';
@@ -3175,7 +3175,7 @@
   /* ---------------- Start with Windows ----------------
      The autostart plugin's registration is the source of truth; this
      checkbox and the tray check item both mirror it, and Rust emits
-     savepoint://autostart-changed when either side flips it. */
+     hundy://autostart-changed when either side flips it. */
 
   function updateAutostartUI() {
     els.autostartToggle.checked = state.autostart.enabled;
@@ -3212,8 +3212,8 @@
       setSettingsStatus('', 'saved');
       showToast(
         state.autostart.enabled
-          ? 'Savepoint will start with Windows, minimized to the tray.'
-          : 'Savepoint will no longer start with Windows.'
+          ? 'Hundy will start with Windows, minimized to the tray.'
+          : 'Hundy will no longer start with Windows.'
       );
     } catch (err) {
       setSettingsStatus('Could not change autostart: ' + errorMessage(err), 'error');
@@ -3227,7 +3227,7 @@
   /* ---------------- Settings ----------------
      Rust owns the persisted settings; this view mirrors them. Every
      change saves immediately via set_settings, and the
-     savepoint://settings-changed event (also fired by our own save)
+     hundy://settings-changed event (also fired by our own save)
      keeps this window and the toast in sync. */
 
   const MODAL_POSITIONS = [
@@ -3344,11 +3344,11 @@
   /* Session truth for Settings: signed in, account rows exist and
      the status pill reads "All changes saved"; signed out, only
      this PC is saved and the pill says so. account.js/privacy.js
-     announce login/logout/delete with savepoint:session-changed
+     announce login/logout/delete with hundy:session-changed
      so every Settings surface reacts without a reload. */
   function settingsSession() {
     try {
-      const session = JSON.parse(localStorage.getItem('savepoint.session'));
+      const session = JSON.parse(localStorage.getItem('hundy.session'));
       return session && typeof session.access === 'string' ? session : null;
     } catch { return null; }
   }
@@ -3631,7 +3631,7 @@
     els.bufferEstimate.textContent =
       'About ' + estimate.typical + ' of disk for a typical 1080p60 ' +
       'recording, up to about ' + estimate.max + ' at the encoder ' +
-      'bitrate cap. Savepoint holds roughly that much on disk ' +
+      'bitrate cap. Hundy holds roughly that much on disk ' +
       'while Capture Game is recording.';
   }
 
@@ -3747,7 +3747,7 @@
   }
 
   const PRIVACY_SUMMARY = [
-    ['Who runs it', 'Savepoint is maintained by Daniel Tavares, an individual. Data contact: danieltavares.mata@gmail.com.'],
+    ['Who runs it', 'Hundy is maintained by Daniel Tavares, an individual. Data contact: danieltavares.mata@gmail.com.'],
     ['Local first', 'Signed out, your diary, shelf, clips, screenshots and settings stay only on this PC and nothing uploads.'],
     ['Account sync', 'Signing in with Discord turns on private sync automatically: diary and shelf metadata (game, rating, review, dates, platform) upload to your account on Supabase and merge across your devices. Clip and screenshot files and their local paths never sync. The synced copy is private, only you can read it; syncing publishes nothing.'],
     ['Switching accounts', 'The local diary belongs to this PC, and signing out does not erase it. Signing in with a different account here warns first: continuing merges this PC\u2019s diary and shelf into that account.'],
@@ -3881,7 +3881,7 @@
       loadRunningGame().then(() => null),
     ])).filter(Boolean);
     if (errors.length) {
-      showError('Some Savepoint data could not be loaded: ' + errors.join('; ') + '.');
+      showError('Some Hundy data could not be loaded: ' + errors.join('; ') + '.');
     }
   }
 
@@ -3915,17 +3915,17 @@
       const avatar = meta.avatar_url || meta.picture ||
         identity.avatar_url || identity.picture || null;
       if (!avatar) return;
-      const current = JSON.parse(localStorage.getItem('savepoint.session'));
+      const current = JSON.parse(localStorage.getItem('hundy.session'));
       if (!current) return;
       current.avatar = avatar;
-      localStorage.setItem('savepoint.session', JSON.stringify(current));
+      localStorage.setItem('hundy.session', JSON.stringify(current));
       renderSidebarUser();
     } catch { /* offline: monogram stays */ }
   }
   function renderSidebarUser() {
     if (!els.sidebarUser) return;
     let session = null;
-    try { session = JSON.parse(localStorage.getItem('savepoint.session')); } catch { /* offline */ }
+    try { session = JSON.parse(localStorage.getItem('hundy.session')); } catch { /* offline */ }
     const name = session?.name || 'Player';
     els.sidebarUserName.textContent = name;
     els.sidebarUserMeta.textContent = session
@@ -3964,7 +3964,7 @@
     }
     els.sidebarUser.onclick = () => {
       let current = null;
-      try { current = JSON.parse(localStorage.getItem('savepoint.session')); } catch { /* offline */ }
+      try { current = JSON.parse(localStorage.getItem('hundy.session')); } catch { /* offline */ }
       switchView(current ? 'profile' : 'settings');
     };
   }
@@ -4523,7 +4523,7 @@
       if (updated.favorite) window.SPAnalytics?.track('favorite_pinned');
       renderDiary();
       renderProfile();
-      document.dispatchEvent(new CustomEvent('savepoint:favorites-changed', {
+      document.dispatchEvent(new CustomEvent('hundy:favorites-changed', {
         detail: favoriteEntries(),
       }));
       renderDetail(updated);
@@ -5088,7 +5088,7 @@
       // detects the game, saves the clip in the background and shows the
       // compact toast. The main window only reacts when the toast asks
       // for the full log, or when an entry was added from the toast.
-      await eventApi.listen('savepoint://open-log', (event) => {
+      await eventApi.listen('hundy://open-log', (event) => {
         const payload = (event && event.payload) || {};
         const running = payload.game || null;
         updateNowPlaying(running);
@@ -5116,12 +5116,12 @@
         }
         if (payload.review) els.reviewInput.value = payload.review;
       });
-      await eventApi.listen('savepoint://wishlist-changed', async () => {
+      await eventApi.listen('hundy://wishlist-changed', async () => {
         await loadWishlist();
         renderLibrary();
         renderDiscover();
       });
-      await eventApi.listen('savepoint://diary-changed', async () => {
+      await eventApi.listen('hundy://diary-changed', async () => {
         await loadEntries();
         // Logging a game also drops it from Want to play.
         await loadWishlist();
@@ -5133,7 +5133,7 @@
       });
       // Background save finished (modal or this form): diary is
       // already refreshed via diary-changed; surface warnings.
-      await eventApi.listen('savepoint://entry-saved', (event) => {
+      await eventApi.listen('hundy://entry-saved', (event) => {
         const payload = (event && event.payload) || {};
         if (payload.warning) {
           showToast(
@@ -5144,7 +5144,7 @@
       });
       // Tray toggles land here so the capture panel and the autostart
       // checkbox never disagree with the tray menu.
-      await eventApi.listen('savepoint://capture-changed', (event) => {
+      await eventApi.listen('hundy://capture-changed', (event) => {
         const payload = (event && event.payload) || {};
         if (typeof payload.running === 'boolean') {
           state.capture = {
@@ -5155,18 +5155,18 @@
           updateCaptureUI();
         }
       });
-      await eventApi.listen('savepoint://autostart-changed', (event) => {
+      await eventApi.listen('hundy://autostart-changed', (event) => {
         state.autostart.enabled = Boolean(event && event.payload);
         state.autostart.known = true;
         updateAutostartUI();
       });
-      await eventApi.listen('savepoint://settings-changed', (event) => {
+      await eventApi.listen('hundy://settings-changed', (event) => {
         state.settings = normalizeSettings(event && event.payload);
         state.settingsKnown = true;
         renderSettings();
       });
     } catch (err) {
-      showError('The Savepoint hotkey could not be registered: ' + errorMessage(err));
+      showError('The Hundy hotkey could not be registered: ' + errorMessage(err));
     }
   }
 
@@ -5182,7 +5182,7 @@
       button.addEventListener('click', () => {
         state.diaryGrouping = button.dataset.diaryGrouping;
         try {
-          localStorage.setItem('savepoint.diaryGrouping', state.diaryGrouping);
+          localStorage.setItem('hundy.diaryGrouping', state.diaryGrouping);
         } catch { /* blocked storage: choice lasts the session */ }
         renderDiary();
       });
@@ -5388,7 +5388,7 @@
     /* Login/logout/delete announce themselves; Settings rows, the
        status pill, the sidebar card and the Discord bot mount all
        react in place, no reload. */
-    document.addEventListener('savepoint:session-changed', () => {
+    document.addEventListener('hundy:session-changed', () => {
       renderSettingsSession();
       renderSidebarUser();
       window.SPDiscordBot?.mount?.();
@@ -5649,9 +5649,9 @@
        runs, and each section settles on its own. */
     const step = (label, fn) => {
       try { fn(); } catch (err) {
-        console.error('[savepoint] boot step failed:', label, err);
+        console.error('[hundy] boot step failed:', label, err);
         try {
-          showError('Part of Savepoint could not start (' + label +
+          showError('Part of Hundy could not start (' + label +
             '). Your diary data is untouched — restart the app, and ' +
             'if it persists, report this message.');
         } catch { /* banner itself broken; console has it */ }
@@ -5679,11 +5679,11 @@
     /* Account sync (src/sync.js): when rows arrive from another
        device, reload diary + shelf in place. A missing 011
        migration is named once, calmly. */
-    document.addEventListener('savepoint:sync-applied', () => {
+    document.addEventListener('hundy:sync-applied', () => {
       loadEntries();
       loadWishlist();
     });
-    document.addEventListener('savepoint:sync-needs-migration', () => {
+    document.addEventListener('hundy:sync-needs-migration', () => {
       showToast('Cross-device sync needs supabase/011_sync.sql run in the Supabase SQL editor. Until then this device keeps its own diary and shelf.', 'warning');
     });
   }

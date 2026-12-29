@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Savepoint design system — Hermes "Prancheta" x Steam/G Hub
+   Hundy design system — Hermes "Prancheta" x Steam/G Hub
    --------------------------------------------------------------------------
    Base: Hermes design tokens, dark theme, copied from
    hermes-rewritten/src/app/globals.css (.dark) on 2026-12-22, per Dan:
@@ -12,7 +12,7 @@
    Radii (Hermes): tag 6 - control 8 - card/panel 12 - dialog 16.
    Cover artwork keeps an 8px radius so corners crop less of the art.
 
-   Kept from the approved Steam/G Hub direction, as Savepoint's own
+   Kept from the approved Steam/G Hub direction, as Hundy's own
    meaning colour: the user-chosen accent (Ultraviolet by default)
    for selection, live capture,
    the active-tab underline, high rating tier, the brand diamond and the
@@ -28,9 +28,9 @@
    12 meta - 14 body/controls - 15 heading - 20 figure - 22 title -
    30 headline - 40 display; score figures may exceed it (protagonist).
    --faint is lifted from Hermes #6b6b6b to #7d7d7d: Hermes reserves
-   faint for decoration, Savepoint uses it for readable meta text.
+   faint for decoration, Hundy uses it for readable meta text.
    Hermes --accent (hover surface #232323) is named --surface-hover
-   here because --accent is Savepoint's cyan.
+   here because --accent is Hundy's cyan.
    Plain CSS, no build step. Everything visual derives from the tokens.
    ========================================================================== */
 

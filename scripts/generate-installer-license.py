@@ -35,7 +35,7 @@ TERMS = ROOT / "docs" / "TERMS.md"
 PRIVACY = ROOT / "docs" / "PRIVACY.md"
 OUT = ROOT / "src-tauri" / "windows" / "LICENSE.rtf"
 
-HEADER = """Savepoint — Terms of Use and Privacy Policy
+HEADER = """Hundy — Terms of Use and Privacy Policy
 Termos de Uso e Política de Privacidade
 
 Please read the Terms of Use and the Privacy Policy below. Clicking

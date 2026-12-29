@@ -38,7 +38,7 @@ select cron.schedule(
        body := '{}'::jsonb) $$);
 ```
 
-Sem pg_cron no plano: qualquer agendador externo que faça POST na URL da função com o header serve; sem agendador nenhum, o expurgo oportunista do app cobre quem abre o Savepoint, e posts de quem nunca volta ficam na lixeira até o job existir — por isso o agendamento faz parte do lançamento, não é opcional.
+Sem pg_cron no plano: qualquer agendador externo que faça POST na URL da função com o header serve; sem agendador nenhum, o expurgo oportunista do app cobre quem abre o Hundy, e posts de quem nunca volta ficam na lixeira até o job existir — por isso o agendamento faz parte do lançamento, não é opcional.
 
 Sync entre dispositivos (011): diário (metadados, sem arquivos nem caminhos de clipe/print) e shelf sincronizam pras tabelas privadas `diary_entries`/`shelf_items`, RLS só do dono — sincronizar não publica nada; compartilhar continua sendo ação explícita nas tabelas de comunidade. Merge last-write-wins por `updated_at`, exclusão via tombstone. Sem a 011, o app avisa uma vez nomeando o arquivo e cada dispositivo fica com seu diário/shelf local. Settings não sincronizam (pasta de clips, captura e atalho são fatos da máquina).
 

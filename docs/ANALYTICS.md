@@ -1,6 +1,6 @@
 # Analytics — named events, opt-in, no content
 
-Savepoint is local-first, so analytics is built to be boring to audit:
+Hundy is local-first, so analytics is built to be boring to audit:
 one file (`src/analytics.js`), a closed event taxonomy, no SDK, no
 autocapture, and nothing sent until the person says yes.
 
@@ -94,11 +94,14 @@ Counts are only ever ranges (`0`, `1-9`, `10+`, `50-199`, `200+`),
 never exact numbers; the enum check allows `+`/`-` for those buckets
 and still rejects spaces, capitals and other punctuation.
 
-Reading notes: `sync_completed` fires per completed run (boot,
-window focus, every 5 minutes while signed in), so read it as
-unique users and as the `sync_failed`/`sync_completed` ratio, not
-raw volume; skipped runs (signed out, terms not accepted) emit
-nothing. `draft_created` fires when the overlay closes unsaved —
+Reading notes: sync runs on boot, window focus and every
+5 minutes while signed in, but `sync_completed` fires only when
+data actually moved (applied or pushed above zero) — an idle app
+in the tray emits nothing. `sync_failed` fires at most once per
+reason per session, so an offline retry loop cannot flood either.
+Skipped runs (signed out, terms not accepted) emit nothing.
+`app_opened` fires once per window load; an app left open
+overnight correctly shows no new `app_opened` the next day. `draft_created` fires when the overlay closes unsaved —
 the provisional draft written at clip-saved only becomes a rescue
 draft then, so overlay saves never inflate it.
 

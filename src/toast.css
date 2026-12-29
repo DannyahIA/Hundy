@@ -1,4 +1,4 @@
-/* Savepoint Friday modal — Medal-style quick-log overlay card.
+/* Hundy Friday modal — Medal-style quick-log overlay card.
    Lives in its own transparent, always-on-top Tauri window (480x480,
    position configurable in Settings; 560x660 while trimming); the
    Rust side owns window placement and resizing. Confirm the game

@@ -30,7 +30,7 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const BOT_TOKEN = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
 
 const DISCORD_API = "https://discord.com/api/v10";
-const EMBED_COLOR = 0xb84bf0; // Savepoint ultraviolet
+const EMBED_COLOR = 0xb84bf0; // Hundy ultraviolet
 const MAX_LINKS = 10; // fan-out cap per notify
 const RATE_LIMIT_MS = 30_000;
 
@@ -131,7 +131,7 @@ async function postToChannel(
       // headers, never echo them in errors or results.
       Authorization: `Bot ${BOT_TOKEN}`,
       "Content-Type": "application/json",
-      "User-Agent": "DiscordBot (savepoint, 0.1)",
+      "User-Agent": "DiscordBot (hundy, 0.1)",
     },
     body: JSON.stringify(payload),
   });
@@ -297,7 +297,7 @@ Deno.serve(async (req) => {
     title: escapeMarkdown(title).slice(0, 256),
     color: EMBED_COLOR,
     timestamp: new Date().toISOString(),
-    footer: { text: audience ? `Savepoint · ${audience}` : "Savepoint" },
+    footer: { text: audience ? `Hundy · ${audience}` : "Hundy" },
   };
   // Author/footer names are plain text in Discord (no markdown),
   // so they are not escaped — backslashes would show literally.

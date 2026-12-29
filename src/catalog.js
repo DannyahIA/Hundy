@@ -1,4 +1,4 @@
-/* Savepoint catalog: find any game (not just Steam) via IGDB, or add it
+/* Hundy catalog: find any game (not just Steam) via IGDB, or add it
    by hand. IGDB access uses the user's own free Twitch developer keys —
    there is deliberately no embedded key (see docs/CATALOG.md for why, and
    for the proxy upgrade path). Keys live only in this device's
@@ -7,10 +7,10 @@
    keys or no keys. */
 (() => {
   'use strict';
-  const ID_KEY = 'savepoint.igdb.client_id';
-  const SECRET_KEY = 'savepoint.igdb.client_secret';
-  const TOKEN_KEY = 'savepoint.igdb.token'; // legacy: token now cached in Rust memory; still cleared on key change
-  const RECENT_KEY = 'savepoint.catalog.recent'; // [{q, at, results}]
+  const ID_KEY = 'hundy.igdb.client_id';
+  const SECRET_KEY = 'hundy.igdb.client_secret';
+  const TOKEN_KEY = 'hundy.igdb.token'; // legacy: token now cached in Rust memory; still cleared on key change
+  const RECENT_KEY = 'hundy.catalog.recent'; // [{q, at, results}]
   const RECENT_MAX = 50;
   const RECENT_TTL_MS = 7 * 24 * 3600 * 1000;
   const COMMON_PLATFORMS = ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch', 'Mobile', 'Other'];
@@ -54,7 +54,7 @@
     }
     const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
     if (!invoke) {
-      const err = new Error('Catalog search only works inside the Savepoint desktop app — a browser preview is blocked by IGDB CORS rules. Manual entry still works.');
+      const err = new Error('Catalog search only works inside the Hundy desktop app — a browser preview is blocked by IGDB CORS rules. Manual entry still works.');
       err.code = 'cors';
       throw err;
     }
@@ -405,7 +405,7 @@
       const box = el('div', null, 'field');
       box.append(el('p', 'Search the full catalog with free IGDB keys', 'field-label'));
       box.append(el('p',
-        'Savepoint ships without a built-in key: a secret baked into a desktop app can be extracted by anyone, ' +
+        'Hundy ships without a built-in key: a secret baked into a desktop app can be extracted by anyone, ' +
         'so each person uses their own free keys. Create a Twitch developer app (dev.twitch.tv/console/apps), ' +
         'copy its Client ID and Client Secret, and paste them here. They are stored only on this device. ' +
         'Full walkthrough: docs/CATALOG.md. No keys? Manual entry below still works.',

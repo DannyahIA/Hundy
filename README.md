@@ -104,8 +104,7 @@ ships inside the installer, so there's nothing else to set up.
   fight the capture.
 - Disk space for your clips: a full five-minute 1080p60 clip is
   roughly 375 MB before trimming, less for quiet scenes. Clips live
-  in your Videos folder by default (`Videos\Savepoint` in current
-  builds, from before the rename) and the folder is configurable.
+  in your Videos folder by default (`Videos\Hundy` ) and the folder is configurable.
 
 ## Privacy, plainly
 
@@ -170,12 +169,12 @@ cargo tauri build --config src-tauri\tauri.release.conf.json
 **Tests**
 
 ```bash
-cargo test -p savepoint-core   # portable logic: Steam parsing, diary, clip ring planning
+cargo test -p hundy-core   # portable logic: Steam parsing, diary, clip ring planning
 ```
 
 **Layout**
 
-- `crates/savepoint-core` — portable, unit-tested logic (Steam
+- `crates/hundy-core` — portable, unit-tested logic (Steam
   library parsing, diary store, rating validation, segment ring
   planning, running-game matching, catalog parsing, settings, trim
   and score-seal planning).
@@ -184,10 +183,6 @@ cargo test -p savepoint-core   # portable logic: Steam parsing, diary, clip ring
   tray.
 - `src` — frontend, plain HTML/CSS/JS, no build step.
 
-Crate and identifier names still carry the old Savepoint name
-internally — they're invisible to users and renaming them would break
-installed copies' data and updates, so they stay. The rename plan and
-its reasoning are in [docs/RENAME-HUNDY.md](docs/RENAME-HUNDY.md).
 
 ## License
 

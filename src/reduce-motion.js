@@ -7,7 +7,7 @@
    SPMotion.reduced() instead of reading the media query alone. */
 (() => {
   'use strict';
-  const KEY = 'savepoint.reduce_motion';
+  const KEY = 'hundy.reduce_motion';
   const media = window.matchMedia
     ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let chosen = false;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the NSIS installer bitmaps in the Savepoint design language.
+"""Generate the NSIS installer bitmaps in the Hundy design language.
 
 Outputs (24-bit BMP, the sizes MUI2 expects):
   src-tauri/windows/sidebar.bmp  164x314  welcome/finish poster
@@ -81,7 +81,7 @@ def sidebar(anton: str) -> Image.Image:
            stroke_width=1, stroke_fill=(52, 58, 54))
 
     # Kicker + poster title. "Every ending," hollow, "kept." accent.
-    d.text((14, 16), "SAVEPOINT SETUP", font=mono(9), fill=ACCENT_BRIGHT)
+    d.text((14, 16), "HUNDY SETUP", font=mono(9), fill=ACCENT_BRIGHT)
     title = ImageFont.truetype(anton, 34)
     d.text((13, 34), "EVERY", font=title, fill=NIGHT,
            stroke_width=1, stroke_fill=BONE)
@@ -109,7 +109,7 @@ def header(anton: str) -> Image.Image:
     d = ImageDraw.Draw(img)
     # Accent slab with the notch square, then the wordmark.
     d.rectangle([0, 0, 9, 56], fill=ACCENT)
-    d.text((18, 10), "SAVEPOINT", font=ImageFont.truetype(anton, 21), fill=BONE)
+    d.text((18, 10), "HUNDY", font=ImageFont.truetype(anton, 21), fill=BONE)
     d.text((19, 38), "EVERY ENDING, KEPT.", font=mono(7), fill=ACCENT_BRIGHT)
     squares(d, 122, 12, cell=7, gap=3, cols=2, lit=2)
     return img

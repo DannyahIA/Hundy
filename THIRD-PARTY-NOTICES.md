@@ -1,8 +1,8 @@
 # Third-party notices
 
-Savepoint itself is MIT (see LICENSE). Release builds bundle the
+Hundy itself is MIT (see LICENSE). Release builds bundle the
 following third-party software as separate processes/files; none of
-it is linked into the Savepoint binary.
+it is linked into the Hundy binary.
 
 ## FFmpeg (bundled, LGPL)
 

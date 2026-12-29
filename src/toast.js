@@ -140,7 +140,7 @@
   async function invoke(command, args) {
     const core = tauri() && tauri().core;
     if (!core || typeof core.invoke !== 'function') {
-      throw new Error('Savepoint desktop app unavailable.');
+      throw new Error('Hundy desktop app unavailable.');
     }
     const ms = SLOW_COMMANDS.has(command) ? 120000
       : MEDIUM_COMMANDS.has(command) ? 30000 : 15000;
@@ -150,7 +150,7 @@
         core.invoke(command, args),
         new Promise((_, reject) => {
           timer = window.setTimeout(() => reject(new Error(
-            'Savepoint took too long to answer (' + command + '). Try again.'
+            'Hundy took too long to answer (' + command + '). Try again.'
           )), ms);
         }),
       ]);
@@ -1584,7 +1584,7 @@
     const eventApi = tauri() && tauri().event;
     if (!eventApi || typeof eventApi.listen !== 'function') return;
     try {
-      await eventApi.listen('savepoint://clip-saving', (event) => {
+      await eventApi.listen('hundy://clip-saving', (event) => {
         const payload = payloadOf(event) || {};
         state.holding = isHolding();
         if (state.holding) {
@@ -1593,17 +1593,17 @@
         }
         showSaving(payload.game || null);
       });
-      await eventApi.listen('savepoint://clip-saved', (event) => {
+      await eventApi.listen('hundy://clip-saved', (event) => {
         if (state.holding && isHolding()) {
           state.holding = false;
           return;
         }
         showSaved(payloadOf(event) || {});
       });
-      await eventApi.listen('savepoint://settings-changed', (event) => {
+      await eventApi.listen('hundy://settings-changed', (event) => {
         applySettings(payloadOf(event));
       });
-      await eventApi.listen('savepoint://notify', (event) => {
+      await eventApi.listen('hundy://notify', (event) => {
         showNotify(payloadOf(event) || {});
       });
     } catch (err) {
@@ -1863,7 +1863,7 @@
       input.addEventListener('blur', resumeAutoHide);
     });
 
-    window.__TAURI__?.event.listen('savepoint://focus', () => {
+    window.__TAURI__?.event.listen('hundy://focus', () => {
       markInteracted();
       els.rating.focus();
       els.rating.select();

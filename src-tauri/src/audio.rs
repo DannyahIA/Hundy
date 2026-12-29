@@ -5,7 +5,7 @@
 //! as the video (`ring/audio-{game,discord,mic}/seg-<unix>.wav`, start
 //! aligned to `unix % 10 == 0`). Saving a clip muxes whichever layers
 //! cover the window as separate AAC tracks (see
-//! `savepoint_core::build_mux_args`); nothing is mixed at capture time.
+//! `hundy_core::build_mux_args`); nothing is mixed at capture time.
 //!
 //! Layer sources:
 //! * **Game** — isolated by default (`GameAudioMode::Isolated`):
@@ -50,9 +50,9 @@
 //! encoding in the ring; pruning keeps it bounded.
 //!
 //! Non-Windows: honest stub — `start` errors, clips stay silent, the
-//! rest of Savepoint works. Process loopback needs Windows 10 2004+.
+//! rest of Hundy works. Process loopback needs Windows 10 2004+.
 
-use savepoint_core::{
+use hundy_core::{
     aligned_segment_start, audio_segment_filename, parse_audio_segment_filename, segments_to_prune,
     wav_header, AudioTrackKind, GameAudioMode, Segment, AUDIO_BYTES_PER_FRAME, AUDIO_CHANNELS,
     AUDIO_SAMPLE_RATE,
@@ -384,7 +384,7 @@ impl AudioCapture {
         let dir = ring_dir.join(kind.dir_name());
         let thread_stop = stop.clone();
         let handle = std::thread::Builder::new()
-            .name(format!("savepoint-audio-{}", kind.dir_name()))
+            .name(format!("hundy-audio-{}", kind.dir_name()))
             .spawn(move || {
                 windows_impl::run_track(
                     kind,
@@ -756,7 +756,7 @@ mod windows_impl {
                             // grid padding absorbs the gap.
                             let bytes = frames as usize * AUDIO_BYTES_PER_FRAME;
                             if let Err(e) = writer.write(&buffer[..bytes], now_unix_f64()) {
-                                eprintln!("Savepoint audio {}: write failed: {e}", kind.title());
+                                eprintln!("Hundy audio {}: write failed: {e}", kind.title());
                                 stop.store(true, Ordering::SeqCst);
                                 break;
                             }
@@ -765,7 +765,7 @@ mod windows_impl {
                             // Device invalidated (unplugged, default
                             // changed hard, Discord exited): end the
                             // layer; saved segments stay valid.
-                            eprintln!("Savepoint audio {}: capture ended: {e}", kind.title());
+                            eprintln!("Hundy audio {}: capture ended: {e}", kind.title());
                             stop.store(true, Ordering::SeqCst);
                             break;
                         }
@@ -778,7 +778,7 @@ mod windows_impl {
                     // handle itself ever errors immediately.
                     std::thread::sleep(std::time::Duration::from_millis(50));
                     if let Err(e) = writer.catch_up_silence(now_unix_f64()) {
-                        eprintln!("Savepoint audio {}: write failed: {e}", kind.title());
+                        eprintln!("Hundy audio {}: write failed: {e}", kind.title());
                         break;
                     }
                 }
@@ -804,7 +804,7 @@ mod tests {
     #[test]
     fn writer_pads_rotates_and_patches_headers() {
         let dir = std::env::temp_dir().join(format!(
-            "savepoint-audio-test-{}",
+            "hundy-audio-test-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -833,7 +833,7 @@ mod tests {
     #[test]
     fn read_and_prune_audio_segments() {
         let dir = std::env::temp_dir().join(format!(
-            "savepoint-audio-prune-{}",
+            "hundy-audio-prune-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

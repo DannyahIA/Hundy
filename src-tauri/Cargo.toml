@@ -1,12 +1,12 @@
 [package]
-name = "savepoint"
-version = "0.4.1"
+name = "hundy"
+version = "0.5.0"
 edition = "2021"
-description = "Savepoint — a local Letterboxd for games: log finished games with a clip of the ending"
+description = "Hundy — a local Letterboxd for games: log finished games with a clip of the ending"
 license = "MIT"
 
 [lib]
-name = "savepoint_lib"
+name = "hundy_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -18,13 +18,13 @@ tauri-plugin-global-shortcut = "2"
 # Optional "Start with Windows" (off by default; the plugin's own
 # registration — Windows Run key — is the source of truth, no settings
 # file of our own). Registered with a --minimized arg so an autostarted
-# Savepoint lives in the tray until summoned.
+# Hundy lives in the tray until summoned.
 tauri-plugin-autostart = "2"
 # Native folder picker for the clips folder setting.
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
-savepoint-core = { path = "../crates/savepoint-core" }
+hundy-core = { path = "../crates/hundy-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Synchronous HTTP for the keyless Steam storefront endpoints (catalog

@@ -1,6 +1,6 @@
 # Roadmap
 
-Where Savepoint is headed, in rough order. Nothing here is a promise
+Where Hundy is headed, in rough order. Nothing here is a promise
 with a date; the app stays local-first and fully usable without an
 account at every step.
 
@@ -17,6 +17,8 @@ account at every step.
   (block/report; account deletion already exists).
 - Importing history (Steam library, CSV from other trackers).
 - Share card image (cover, score, one line).
+- Custom installer with the prototype's face (docs/INSTALLER.md),
+  replacing stock NSIS without breaking the updater.
 - Code signing for the installer, so SmartScreen stops warning
   about an unknown publisher.
 - Session storage in the Windows Credential Manager instead of

@@ -7,7 +7,7 @@ Release builds bundle it; dev builds fall back to PATH and say so.
 
 `capture::ffmpeg_path()` in `src-tauri/src/capture.rs`:
 
-1. `SAVEPOINT_FFMPEG` explicit override (dev/support escape hatch)
+1. `HUNDY_FFMPEG` explicit override (dev/support escape hatch)
 2. Bundled sidecar: `ffmpeg/ffmpeg.exe` beside the app, or under
    `resources/ffmpeg/` (installer resource layout)
 3. `ffmpeg.exe` next to the executable (manual drop-in)
@@ -28,7 +28,7 @@ keep working without it.
   SHA-256 `ee25bbe9f737686b2184ff119cada3f3db3371e73d9a5839c63feaee84537d4e`.
 - **LGPL, not GPL**: the lgpl variant excludes GPL-only components,
   notably **libx264/libx265**. gyan.dev builds are GPL and were
-  rejected for distribution. Savepoint itself is MIT; shipping a
+  rejected for distribution. Hundy itself is MIT; shipping a
   GPL ffmpeg as a separate process is legal with source offer, but
   LGPL removes the question entirely.
 - **Shared, not static**: `ffmpeg.exe` + `libav*.dll` family.

@@ -21,14 +21,14 @@
         "minHeight": 600,
         "minWidth": 860,
         "shadow": true,
-        "title": "Savepoint",
+        "title": "Hundy",
         "visible": false,
         "width": 1180
       },
       {
         "label": "toast",
         "url": "toast.html",
-        "title": "Savepoint",
+        "title": "Hundy",
         "width": 640,
         "height": 480,
         "resizable": false,
@@ -79,7 +79,8 @@
       }
     }
   },
-  "identifier": "dev.dannyahia.savepoint",
-  "productName": "Savepoint",
-  "version": "0.4.1"
+  "identifier": "dev.dannyahia.hundy",
+  "productName": "Hundy",
+  "mainBinaryName": "Hundy",
+  "version": "0.5.0"
 }

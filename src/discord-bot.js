@@ -1,6 +1,6 @@
 /* Discord bot linking (Settings) + notify client.
    Flow: signed-in user generates a short link code here, runs
-   `/savepoint link code:XXXXXX` in the Discord channel they want,
+   `/hundy link code:XXXXXX` in the Discord channel they want,
    the discord-interactions Edge Function consumes the code and
    stores the guild/channel link. Sharing an ending then asks the
    discord-notify Edge Function to post the embed — the bot token
@@ -10,11 +10,11 @@
 (() => {
   'use strict';
   const cfg = window.SUPABASE || {};
-  const NOTIFY_KEY = 'savepoint.discord_notify';
+  const NOTIFY_KEY = 'hundy.discord_notify';
 
   const load = () => {
     try {
-      const s = JSON.parse(localStorage.getItem('savepoint.session'));
+      const s = JSON.parse(localStorage.getItem('hundy.session'));
       return s && typeof s.access === 'string' ? s : null;
     } catch { return null; }
   };
@@ -123,7 +123,7 @@
             expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
           },
         });
-        codeOut.textContent = 'In the Discord channel you want, run:  /savepoint link code:' +
+        codeOut.textContent = 'In the Discord channel you want, run:  /hundy link code:' +
           code + '   (valid 15 minutes, one use)';
         status.textContent = '';
       } catch (e) {
@@ -146,8 +146,8 @@
              first time this device sees an active link is the
              client-side completion signal, counted once. */
           try {
-            if (!localStorage.getItem('savepoint.discord_linked_counted')) {
-              localStorage.setItem('savepoint.discord_linked_counted', '1');
+            if (!localStorage.getItem('hundy.discord_linked_counted')) {
+              localStorage.setItem('hundy.discord_linked_counted', '1');
               window.SPAnalytics?.track('discord_bot_linked');
             }
           } catch { /* ignore */ }

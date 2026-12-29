@@ -2,7 +2,7 @@
 -- media links and platform tags.
 --
 -- What this enables (see docs/DISCORD-BOT.md, docs/MEDIA-SHARING.md):
---   * discord_links: a user points the Savepoint bot at one channel
+--   * discord_links: a user points the Hundy bot at one channel
 --     in one server; sharing an entry can then post an embed there
 --     via the discord-notify Edge Function. A link is created only
 --     by the discord-interactions function after the user proves

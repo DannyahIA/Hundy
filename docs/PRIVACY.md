@@ -1,4 +1,4 @@
-# Política de Privacidade / Privacy Policy — Savepoint
+# Política de Privacidade / Privacy Policy — Hundy
 
 > **Aviso honesto / Honest notice:** este texto foi redigido a partir
 > do inventário real de dados do app (docs/DATA-INVENTORY.md) e
@@ -15,7 +15,7 @@
 
 ### Quem é o controlador
 
-Savepoint é mantido por Daniel Tavares (pessoa física).
+Hundy é mantido por Daniel Tavares (pessoa física).
 Contato do encarregado de dados (DPO): danieltavares.mata@gmail.com.
 
 ### O princípio: local primeiro, sincronização ao entrar
@@ -200,7 +200,7 @@ no e-mail acima.
 
 ### Menores de idade
 
-O Savepoint não é direcionado a menores de 13 anos. Menores de 18
+O Hundy não é direcionado a menores de 13 anos. Menores de 18
 devem usar com consentimento de um responsável, conforme o
 art. 14 da LGPD.
 
@@ -220,7 +220,7 @@ sua conta e dados pelo app a qualquer momento.
 
 ### Controller
 
-Savepoint is maintained by Daniel Tavares (an individual).
+Hundy is maintained by Daniel Tavares (an individual).
 Data protection contact: danieltavares.mata@gmail.com.
 
 ### Local first, sync on sign-in

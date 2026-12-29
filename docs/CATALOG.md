@@ -1,6 +1,6 @@
 # Game catalog (IGDB) and cover cache
 
-Savepoint's diary and shelf started Steam-shaped (`appid` + Steam cover).
+Hundy's diary and shelf started Steam-shaped (`appid` + Steam cover).
 The catalog widens that: search **any** game — console, mobile, retro,
 itch.io-only — through [IGDB](https://www.igdb.com/), pick the platform you
 played it on, or add a game by hand with no search at all.
@@ -15,7 +15,7 @@ Modules:
 IGDB access goes through Twitch OAuth: every request needs a **Client ID**
 and a bearer token minted from a **Client Secret**. A secret shipped inside
 a desktop app is not a secret — anyone can extract it from the binary or
-the webview bundle in minutes. If Savepoint embedded one key for everyone:
+the webview bundle in minutes. If Hundy embedded one key for everyone:
 
 - anyone could lift it and burn the quota (IGDB allows ~4 requests/second
   per client) or get it revoked for abuse, breaking catalog search for
@@ -27,7 +27,7 @@ the webview bundle in minutes. If Savepoint embedded one key for everyone:
 
 So the honest v1 is **bring your own free key**: each user creates their
 own Twitch developer app (2 minutes, below) and pastes the keys into
-Savepoint once. Manual entry works with no keys at all, so the catalog is
+Hundy once. Manual entry works with no keys at all, so the catalog is
 an enhancement, never a gate.
 
 ## Getting your free Twitch / IGDB keys (step by step)
@@ -41,9 +41,9 @@ IGDB has no separate signup: IGDB API access *is* a Twitch developer app.
    and sign in.
 3. Click **Register Your Application**.
 4. Fill in:
-   - **Name:** anything unique, e.g. `Savepoint (yourname)`. If the name is
+   - **Name:** anything unique, e.g. `Hundy (yourname)`. If the name is
      taken, add a suffix.
-   - **OAuth Redirect URLs:** `http://localhost` — Savepoint uses the
+   - **OAuth Redirect URLs:** `http://localhost` — Hundy uses the
      client-credentials flow, which never redirects; Twitch just requires
      a value here.
    - **Category:** `Application Integration` (or anything; it doesn't
@@ -52,7 +52,7 @@ IGDB has no separate signup: IGDB API access *is* a Twitch developer app.
 6. Copy the **Client ID**. Click **New Secret** and copy the
    **Client Secret** (shown once — if you lose it, generate a new one;
    the old one stops working).
-7. In Savepoint, open the catalog ("add a game"), paste both values into
+7. In Hundy, open the catalog ("add a game"), paste both values into
    the key fields, and click **Save keys**. Search should work
    immediately; the first search mints an access token (valid ~60 days,
    cached in memory by the Rust shell and refreshed automatically).
@@ -65,8 +65,8 @@ result caching uses.
 
 Keys are stored **only** in this device's `localStorage`:
 
-- `savepoint.igdb.client_id`
-- `savepoint.igdb.client_secret`
+- `hundy.igdb.client_id`
+- `hundy.igdb.client_secret`
 
 They are never synced. Per search they are handed to the Rust shell's
 `igdb_search` command, which talks to Twitch (`id.twitch.tv`, to mint
@@ -105,14 +105,14 @@ and paste it in; the old one dies instantly.
   whether a platform was marked, `catalog_manual_entry`) — never the query
   text or the game's name. See `docs/ANALYTICS.md`.
 
-## Upgrade path: a proxy, when/if Savepoint ships to others
+## Upgrade path: a proxy, when/if Hundy ships to others
 
 BYO-key is right for a personal/finished-repo release, but it's friction
 for a public launch. The upgrade is a tiny server-side proxy that holds
 one secret properly:
 
 1. Deploy a small function (Cloudflare Worker, Supabase Edge Function —
-   Savepoint already uses Supabase for community features) with the Twitch
+   Hundy already uses Supabase for community features) with the Twitch
    Client ID/Secret in server-side env vars.
 2. The function mints/caches the Twitch token server-side, accepts a
    search query from the app, forwards the Apicalypse request to IGDB,
@@ -160,12 +160,12 @@ Rules of thumb for integration:
 Covers from any source (Steam CDN, IGDB) are cached on disk so the diary
 and shelf render instantly and offline:
 
-- Backing store: Cache Storage (`savepoint-covers-v1`) when available,
+- Backing store: Cache Storage (`hundy-covers-v1`) when available,
   in-memory `Map` otherwise. Key is the cover URL.
 - On fetch, covers wider than 300px are downscaled on a canvas and stored
   as WebP (quality 0.85; JPEG fallback where WebP encoding is
   unavailable). Already-small images, GIFs, and SVGs are stored as-is.
-- A `localStorage` index sidecar (`savepoint.covers.index`) tracks
+- A `localStorage` index sidecar (`hundy.covers.index`) tracks
   timestamps/sizes; entries older than **90 days** are pruned at startup.
 - Everything is best-effort and never throws: if a CDN refuses CORS, the
   canvas is tainted, or storage is full, callers silently get the

@@ -1,4 +1,4 @@
-/* Savepoint custom window chrome (main window only).
+/* Hundy custom window chrome (main window only).
    The main window is undecorated (tauri.conf.json), so this
    titlebar is the window frame: drag to move, double-click to
    maximize/restore, minimize / maximize-restore / close on the

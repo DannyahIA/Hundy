@@ -1,4 +1,4 @@
-/* Savepoint analytics: named events only, opt-in, local-first.
+/* Hundy analytics: named events only, opt-in, local-first.
    No autocapture, no content. See docs/ANALYTICS.md for the contract.
    Empty posthog-config.js = total no-op (no banner, no queue). */
 (() => {
@@ -7,9 +7,9 @@
   const configured = typeof cfg.key === 'string' && cfg.key.trim() !== '';
   const host = (typeof cfg.host === 'string' && /^https:\/\//.test(cfg.host)
     ? cfg.host : 'https://us.i.posthog.com').replace(/\/+$/, '');
-  const CHOICE = 'savepoint.analytics_choice'; // 'on' | 'off' | absent
-  const ID = 'savepoint.analytics_id';
-  const QUEUE = 'savepoint.analytics_queue';
+  const CHOICE = 'hundy.analytics_choice'; // 'on' | 'off' | absent
+  const ID = 'hundy.analytics_id';
+  const QUEUE = 'hundy.analytics_queue';
   const MAX_QUEUE = 100, MAX_AGE_MS = 7 * 24 * 3600 * 1000;
 
   /* Closed taxonomy: event -> allowed property keys. Anything else is
@@ -106,7 +106,7 @@
           api_key: cfg.key.trim(),
           batch: batch.map((e) => ({
             event: e.event, distinct_id: distinctId(),
-            properties: { ...e.props, $lib: 'savepoint', $geoip_disable: true },
+            properties: { ...e.props, $lib: 'hundy', $geoip_disable: true },
             timestamp: new Date(e.t).toISOString(),
           })),
         }),
@@ -169,7 +169,7 @@
     d.className = 'legal';
     const add = (tag, text) => d.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
     add('h2', 'Share usage statistics?');
-    add('p', 'If you allow it, Savepoint sends which screens and actions get used, tied to a random ID, ' +
+    add('p', 'If you allow it, Hundy sends which screens and actions get used, tied to a random ID, ' +
       'to PostHog servers in ' + (host.includes('eu.') ? 'Germany' : 'the United States') + '. It helps decide what to improve.');
     add('p', 'Never game names, reviews, clips or files; ratings only as a range. No cookies; the choice and a small queue stay in local storage.');
     add('p', 'Off unless you allow it. The app works the same either way, and you can change this in Settings.');

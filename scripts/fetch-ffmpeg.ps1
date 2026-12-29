@@ -2,7 +2,7 @@
 # Pinned BtbN LGPL-shared win64 build, checksum-verified before
 # extraction. The binary is never committed to git; this script is
 # the only way it enters a build. Idempotent: a verified existing
-# bundle is kept. Set SAVEPOINT_FFMPEG_ZIP to reuse a local download.
+# bundle is kept. Set HUNDY_FFMPEG_ZIP to reuse a local download.
 $ErrorActionPreference = 'Stop'
 $Tag = 'autobuild-2026-11-30-12-45'
 $Asset = 'ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-shared-8.1.zip'
@@ -14,7 +14,7 @@ if (Test-Path (Join-Path $Dest 'ffmpeg.exe')) {
   Write-Host "Bundled ffmpeg already present at $Dest (delete it to re-fetch)."
   exit 0
 }
-$Zip = $env:SAVEPOINT_FFMPEG_ZIP
+$Zip = $env:HUNDY_FFMPEG_ZIP
 if (-not $Zip) {
   $Zip = Join-Path $env:TEMP $Asset
   Write-Host "Downloading $Url"
@@ -22,7 +22,7 @@ if (-not $Zip) {
 }
 $Hash = (Get-FileHash -Algorithm SHA256 $Zip).Hash.ToLower()
 if ($Hash -ne $Sha256) { throw "Checksum mismatch: got $Hash, expected $Sha256. Refusing to extract." }
-$Tmp = Join-Path $env:TEMP ('savepoint-ffmpeg-' + [guid]::NewGuid())
+$Tmp = Join-Path $env:TEMP ('hundy-ffmpeg-' + [guid]::NewGuid())
 Expand-Archive -Path $Zip -DestinationPath $Tmp
 $Bin = Get-ChildItem -Path $Tmp -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1
 if (-not $Bin) { throw 'ffmpeg.exe not found inside the archive.' }

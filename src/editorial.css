@@ -1,4 +1,4 @@
-/* Savepoint — Editorial organizado (B+C), 2026-12-27.
+/* Hundy — Editorial organizado (B+C), 2026-12-27.
    Loaded last. Alma: B Brutalismo editorial. Organização:
    C Launcher moderno (sidebar quieta tipo Hydra, chrome mínimo).
    Blueprint é tempero (year card, vazio, celebração, ticket),
@@ -4491,4 +4491,23 @@ body:has(.app-shell) .app-shell {
   .community-profile-hero {
     margin-top: calc(-1 * var(--space-md));
   }
+}
+
+/* Logo placeholder (Dan, 2026-12-29): the name lives in the
+   titlebar only; the sidebar carries the logo alone until the
+   final mark lands. Dashed square + diamond = clearly a
+   placeholder, in system colors, no wordmark. */
+.logo-placeholder {
+  position: relative;
+  display: block;
+  width: 56px; height: 56px;
+  border: 2px dashed var(--muted-foreground);
+  background: var(--surface-1);
+}
+.logo-placeholder::after {
+  content: "";
+  position: absolute; inset: 0; margin: auto;
+  width: 18px; height: 18px;
+  background: var(--accent);
+  transform: rotate(45deg);
 }

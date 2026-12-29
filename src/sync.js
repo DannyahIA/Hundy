@@ -28,7 +28,7 @@
   const configured = () => Boolean(cfg.url && cfg.key);
   const load = () => {
     try {
-      const s = JSON.parse(localStorage.getItem('savepoint.session'));
+      const s = JSON.parse(localStorage.getItem('hundy.session'));
       return s && typeof s.access === 'string' && typeof s.refresh === 'string' ? s : null;
     } catch { return null; }
   };
@@ -54,7 +54,7 @@
     if (!res?.ok) return null;
     const d = await res.json().catch(() => null);
     if (!d?.access_token) return null;
-    localStorage.setItem('savepoint.session', JSON.stringify(
+    localStorage.setItem('hundy.session', JSON.stringify(
       { ...s, access: d.access_token, refresh: d.refresh_token || s.refresh }));
     return session(true);
   }
@@ -291,7 +291,7 @@
      The stored owner is only replaced once the user approves
      (or there is no local data to protect), so a declined switch
      is asked again next launch. */
-  const OWNER_KEY = 'savepoint.sync-owner';
+  const OWNER_KEY = 'hundy.sync-owner';
   let memoryOwner = null; // fallback if localStorage is blocked
   const declinedOwners = new Set();
   const lastOwner = () => {
@@ -358,6 +358,7 @@
 
   let running = null;
   let warnedMigration = false;
+  const reportedFailures = new Set();
 
   async function run() {
     if (running) return running;
@@ -464,29 +465,40 @@
 
       const changed = (applied?.diary_changed || 0) + (applied?.shelf_changed || 0);
       if (changed > 0) {
-        document.dispatchEvent(new CustomEvent('savepoint:sync-applied', {
+        document.dispatchEvent(new CustomEvent('hundy:sync-applied', {
           detail: { diary: applied.diary_changed, shelf: applied.shelf_changed },
         }));
       }
-      window.SPAnalytics?.track('sync_completed', {
-        applied_bucket: bucket(changed),
-        pushed_bucket: bucket(pushed),
-      });
+      /* Analytics only when data actually moved. Sync runs on
+         boot, focus and every 5 minutes; tracking every run made
+         an idle tray app emit ~12 events/hour forever and drowned
+         real usage in PostHog (145 sync_completed, nothing else,
+         2026-12-29). A no-change run is not a usage signal. */
+      if (changed > 0 || pushed > 0) {
+        window.SPAnalytics?.track('sync_completed', {
+          applied_bucket: bucket(changed),
+          pushed_bucket: bucket(pushed),
+        });
+      }
       return { pulled: changed, pushed };
     })().catch((e) => {
       const missing = e?.code === 'PGRST205' || e?.code === '42P01' ||
         /diary_entries|shelf_items/.test(String(e?.serverMessage || ''));
       if (hadSession) {
-        window.SPAnalytics?.track('sync_failed', {
-          reason_bucket: missing ? 'migration'
-            : e?.status === 401 || e?.status === 403 ? 'auth'
-            : e instanceof TypeError || /network unreachable/i.test(String(e?.message || ''))
-              ? 'network' : 'other',
-        });
+        /* Once per reason per session: a 5-minute retry loop
+           offline must not emit 12 failures an hour either. */
+        const reason = missing ? 'migration'
+          : e?.status === 401 || e?.status === 403 ? 'auth'
+          : e instanceof TypeError || /network unreachable/i.test(String(e?.message || ''))
+            ? 'network' : 'other';
+        if (!reportedFailures.has(reason)) {
+          reportedFailures.add(reason);
+          window.SPAnalytics?.track('sync_failed', { reason_bucket: reason });
+        }
       }
       if (missing && !warnedMigration) {
         warnedMigration = true;
-        document.dispatchEvent(new CustomEvent('savepoint:sync-needs-migration'));
+        document.dispatchEvent(new CustomEvent('hundy:sync-needs-migration'));
       }
       console.warn('[sync]', e);
       return { error: e?.message || String(e) };

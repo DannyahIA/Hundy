@@ -1,10 +1,10 @@
-// Discord interactions endpoint: /savepoint link + /savepoint unlink.
+// Discord interactions endpoint: /hundy link + /hundy unlink.
 //
-// This is how a Discord channel gets attached to a Savepoint
+// This is how a Discord channel gets attached to a Hundy
 // account without ever mapping Discord user ids: the app generates
 // a 6-character code (discord_link_codes, migration 012), the user
-// runs `/savepoint link code:XXXXXX` in the target channel. The
-// bot first replies (ephemerally) naming the Savepoint account
+// runs `/hundy link code:XXXXXX` in the target channel. The
+// bot first replies (ephemerally) naming the Hundy account
 // the code belongs to and asks for confirmation with buttons —
 // a code pasted into the wrong channel, or someone else's code,
 // must not silently attach this channel to that account. Only
@@ -188,7 +188,7 @@ function channelGate(
 }
 
 const INVALID_CODE =
-  "That code is invalid or expired. Generate a fresh one in Savepoint " +
+  "That code is invalid or expired. Generate a fresh one in Hundy " +
   "(Settings > Discord) and run the command again within 15 minutes.";
 
 // Step 1: look the code up WITHOUT consuming it, name the account
@@ -201,7 +201,7 @@ async function handleLink(
   if (gate) return gate;
   const normalized = code.trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(normalized)) {
-    return ephemeral("That code does not look right: it is 6 letters/digits from the Savepoint app.");
+    return ephemeral("That code does not look right: it is 6 letters/digits from the Hundy app.");
   }
 
   const nowIso = new Date().toISOString();
@@ -211,7 +211,7 @@ async function handleLink(
   );
   if (!lookupRes.ok) {
     console.error(`link code lookup failed: ${lookupRes.status}`);
-    return ephemeral("Savepoint could not check that code right now. Try again in a minute.");
+    return ephemeral("Hundy could not check that code right now. Try again in a minute.");
   }
   const found = (await lookupRes.json().catch(() => [])) as Array<
     { owner?: string }
@@ -220,10 +220,10 @@ async function handleLink(
   if (!owner) return ephemeral(INVALID_CODE);
 
   const label = await accountLabel(owner);
-  const who = label ? `the Savepoint account **${label}**` : "a Savepoint account";
+  const who = label ? `the Hundy account **${label}**` : "a Hundy account";
   return ephemeral(
     `Link this channel to ${who}? When that account shares an entry ` +
-      "in Savepoint, it will also post here. " +
+      "in Hundy, it will also post here. " +
       "Confirm within 15 minutes, before the code expires.",
     [{
       type: 1, // action row
@@ -232,13 +232,13 @@ async function handleLink(
           type: 2, // button
           style: 3, // success
           label: "Confirm link",
-          custom_id: `savepoint:link-confirm:${normalized}`,
+          custom_id: `hundy:link-confirm:${normalized}`,
         },
         {
           type: 2,
           style: 2, // secondary
           label: "Cancel",
-          custom_id: "savepoint:link-cancel",
+          custom_id: "hundy:link-cancel",
         },
       ],
     }],
@@ -270,7 +270,7 @@ async function handleLinkConfirm(
   if (!consumeRes.ok) {
     console.error(`link code consume failed: ${consumeRes.status}`);
     return updatePrompt(
-      "Savepoint could not check that code right now. Generate a new code and try again.",
+      "Hundy could not check that code right now. Generate a new code and try again.",
     );
   }
   const consumed = (await consumeRes.json().catch(() => [])) as Array<
@@ -308,8 +308,8 @@ async function handleLinkConfirm(
     (label
       ? `Linked this channel to **${label}**. `
       : "Linked. ") +
-      "When that account shares an entry in Savepoint, it will also " +
-      "post here. Run /savepoint unlink in this channel to stop.",
+      "When that account shares an entry in Hundy, it will also " +
+      "post here. Run /hundy unlink in this channel to stop.",
   );
 }
 
@@ -317,7 +317,7 @@ async function handleUnlink(interaction: Interaction): Promise<Response> {
   const gate = channelGate(interaction, "unlink");
   if (gate) return gate;
   const { guild_id: guildId, channel_id: channelId } = interaction;
-  // Deletes every Savepoint link pointing at this channel, active
+  // Deletes every Hundy link pointing at this channel, active
   // or not: a mod decision about the channel, not about one
   // account. Deleting (not active=false) is the point — an
   // inactive row could be switched back on from the app, quietly
@@ -334,14 +334,14 @@ async function handleUnlink(interaction: Interaction): Promise<Response> {
   );
   if (!deleteRes.ok) {
     console.error(`discord unlink failed: ${deleteRes.status}`);
-    return ephemeral("Unlinking failed on the Savepoint side. Try again in a minute.");
+    return ephemeral("Unlinking failed on the Hundy side. Try again in a minute.");
   }
   const rows = (await deleteRes.json().catch(() => [])) as unknown[];
   return ephemeral(
     rows.length
-      ? `Unlinked ${rows.length} Savepoint link(s) from this channel and removed them. ` +
+      ? `Unlinked ${rows.length} Hundy link(s) from this channel and removed them. ` +
         "Linking again needs a new code from the app."
-      : "This channel was not linked to Savepoint.",
+      : "This channel was not linked to Hundy.",
   );
 }
 
@@ -387,18 +387,18 @@ Deno.serve(async (req) => {
   // Button clicks from the link confirmation prompt.
   if (interaction.type === 3) {
     const customId = interaction.data?.custom_id ?? "";
-    if (customId === "savepoint:link-cancel") {
+    if (customId === "hundy:link-cancel") {
       return updatePrompt(
         "Cancelled; nothing was linked. The code stays valid until " +
           "it expires, so you can run the command again.",
       );
     }
-    const confirm = customId.match(/^savepoint:link-confirm:([A-Z0-9]{6})$/);
+    const confirm = customId.match(/^hundy:link-confirm:([A-Z0-9]{6})$/);
     if (confirm) return handleLinkConfirm(interaction, confirm[1]);
     return ephemeral("Unknown action.");
   }
 
-  if (interaction.type !== 2 || interaction.data?.name !== "savepoint") {
+  if (interaction.type !== 2 || interaction.data?.name !== "hundy") {
     return ephemeral("Unknown command.");
   }
 
@@ -408,5 +408,5 @@ Deno.serve(async (req) => {
     return handleLink(interaction, String(codeOption?.value ?? ""));
   }
   if (sub?.name === "unlink") return handleUnlink(interaction);
-  return ephemeral("Usage: /savepoint link code:XXXXXX, or /savepoint unlink.");
+  return ephemeral("Usage: /hundy link code:XXXXXX, or /hundy unlink.");
 });
