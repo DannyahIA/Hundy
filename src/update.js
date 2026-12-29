@@ -122,12 +122,14 @@
       document.querySelector('dialog[open]'));
   }
   function held() {
-    return hold.captureRunning !== false || hold.quickLogOpen ||
+    /* Capture is armed whenever the app runs, so it must not count:
+       it silenced the card for good. While a game is on screen the
+       window is unfocused, which already holds it. */
+    return hold.quickLogOpen ||
       panelOpen() || document.hidden || !document.hasFocus();
   }
   function holdReason() {
     if (hold.quickLogOpen) return 'the quick-log is open';
-    if (hold.captureRunning !== false) return 'Capture Game is recording';
     if (panelOpen()) return 'a panel is open';
     return 'the main window is in the background';
   }

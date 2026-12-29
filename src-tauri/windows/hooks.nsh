@@ -288,6 +288,20 @@ Var HundyOldInstDirPs
   ${If} $INSTDIR != "$LOCALAPPDATA\Savepoint"
   ${AndIf} ${FileExists} "$LOCALAPPDATA\Savepoint\Savepoint.exe"
     DetailPrint "$(HundyDetailOld)"
+    ; The updater runs with /UPDATE, where Tauri creates no
+    ; shortcuts (it assumes they exist). After a rename none does,
+    ; and the old ones are removed here: without this the app is
+    ; installed but nowhere to be found.
+    StrCpy $R9 0
+    ${If} ${FileExists} "$DESKTOP\Savepoint.lnk"
+      StrCpy $R9 1
+    ${EndIf}
+    CreateShortcut "$SMPROGRAMS\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+    ${If} $R9 = 1
+      CreateShortcut "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+      !insertmacro SetLnkAppUserModelId "$DESKTOP\${PRODUCTNAME}.lnk"
+    ${EndIf}
     RMDir /r "$LOCALAPPDATA\Savepoint"
     Delete "$DESKTOP\Savepoint.lnk"
     Delete "$SMPROGRAMS\Savepoint.lnk"

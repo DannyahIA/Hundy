@@ -116,6 +116,7 @@
   const friendly = (e) => {
     const m = String(e?.message || e || '');
     if (/sign in|session/i.test(m)) return 'Sign in with Discord in Settings to use Community and Friends. Your diary keeps working offline.';
+    if (/invalid code/i.test(m)) return 'That code does not match anyone.';
     if (/webhook/i.test(m)) return 'Add a Discord webhook in the Friends tab first.';
     if (/migration (\d{3}_[a-z_]+\.sql)/.test(m)) return 'That needs a database update first: run supabase/' + m.match(/migration (\d{3}_[a-z_]+\.sql)/)[1] + ' in the Supabase SQL editor, then try again.';
     /* A server answer is never a connection problem, whatever its
@@ -3153,9 +3154,6 @@
           friendIds.size + (friendIds.size === 1 ? ' friend' : ' friends') +
           ' · ' + pending.length +
           (pending.length === 1 ? ' invite waiting' : ' invites waiting')));
-        if (!friendIds.size && !pending.length) {
-          emptyState = stateBlock('empty', 'friends', myCode);
-        }
         /* Circle before feed (prototype): ticket + find box in
            full content width, invites, presence strip, feed. */
         const top = el('div', '', 'friends-top');
@@ -3195,7 +3193,7 @@
         const findBox = el('div', '', 'find-box');
         const findInput = el('input');
         findInput.type = 'text';
-        findInput.placeholder = '@username or SP-0000-X';
+        findInput.placeholder = '@username or friend code';
         findInput.setAttribute('aria-label', 'Find by username or code');
         const findResults = el('div', '', 'friend-search-results');
         let findTimer = 0;
@@ -3211,9 +3209,11 @@
           const q = findInput.value.trim().replace(/^@/, '');
           findResults.replaceChildren();
           if (q.length < 2) return;
-          if (/^SP-[A-Za-z0-9-]+$/i.test(q)) {
+          /* Codes are 12 hex characters (schema.sql default and
+             rotate_friend_code). */
+          if (/^[0-9a-f]{12}$/i.test(q)) {
             const invite = btn('Invite', async (b) => {
-              await call('/rest/v1/rpc/request_friend', { method: 'POST', body: { code: q } });
+              await call('/rest/v1/rpc/request_friend', { method: 'POST', body: { code: q.toLowerCase() } });
               window.SPAnalytics?.track('friend_invite_sent');
               b.textContent = 'Invite sent \u2713';
               b.classList.add('is-sent');
