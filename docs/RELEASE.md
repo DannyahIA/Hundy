@@ -1,5 +1,23 @@
 # Publicar uma versão
 
+## Site oficial (GitHub Pages)
+
+`site/` é a landing oficial, publicada pelo workflow
+`.github/workflows/pages.yml` em
+<https://dannyahia.github.io/Hundy/>. Servir do próprio repo é a
+defesa anti-cópia: download oficial é só o site e as releases
+deste repositório, e a página diz isso no topo. Ativação única:
+Settings → Pages → Build and deployment → Source: **GitHub
+Actions**; depois, push na main tocando `site/**` (ou rodar o
+workflow na mão) publica. Download aponta pra
+`releases/latest`, sem versão cravada. Termos e privacidade do
+site são gerados de `docs/TERMS.md`/`docs/PRIVACY.md` por
+`scripts/generate-legal-text.py`; o deploy roda `--check` e falha
+se divergirem. Links internos são relativos, então o domínio
+próprio futuro entra sem reescrever página: comprar, apontar o
+DNS pro Pages, cadastrar o domínio em Settings → Pages e commitar
+`site/CNAME` com o domínio (e atualizar canonical/OG/sitemap).
+
 ## v0.6.0 — English / Português (Brasil)
 
 Idioma no instalador (seletor NSIS English/PortugueseBR; MSI

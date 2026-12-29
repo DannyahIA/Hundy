@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hundy — Log the ending</title>
+<meta name="description" content="Hundy is a diary for the games you finish: one hotkey saves a clip of the final minutes, you add your rating and what you thought — without leaving the game.">
+<meta name="theme-color" content="#050807">
+<link rel="canonical" href="https://dannyahia.github.io/Hundy/">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hundy">
+<meta property="og:title" content="Hundy — Log the ending">
+<meta property="og:description" content="A diary for the games you finish, with the clip of the ending.">
+<meta property="og:url" content="https://dannyahia.github.io/Hundy/">
+<meta property="og:image" content="https://dannyahia.github.io/Hundy/assets/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face{font-family:Anton;src:url(assets/anton-latin.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Inter;src:url(assets/inter-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Inter;src:url(assets/inter-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F}
+:root{
+  --night:#050807;--slab:#0C100E;--slab2:#141A16;--slab3:#1B221D;
+  --bone:#F4F2EC;--muted:#A8B0A9;--faint:#7E877F;
+  --accent:#B84BF0;--accent-bright:#CE7BFF;--ink:#0A0510;
+  --line:rgb(244 242 236/.14);--rule:2px solid var(--bone);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--night);color:var(--bone);font:16px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent);color:var(--ink)}
+a{color:inherit}
+a:focus-visible,button:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.anton{font-family:Anton,Inter,sans-serif;text-transform:uppercase;line-height:.95;font-weight:400}
+.skip{position:absolute;left:16px;top:-64px;z-index:30;background:var(--bone);color:var(--night);padding:12px 16px;font-weight:700}
+.skip:focus{top:16px}
+
+header{position:sticky;top:0;z-index:10;background:var(--night);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:16px;min-height:64px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none}
+.brand img{width:36px;height:36px;display:block}
+.brand .anton{font-size:24px;letter-spacing:.02em}
+header nav{margin-left:auto;display:flex;gap:24px;align-items:center}
+header nav>a{text-decoration:none;color:var(--muted);font-size:14px}
+header nav>a:hover{color:var(--bone)}
+.btn{display:inline-block;background:var(--accent);color:var(--ink);text-decoration:none;
+  font-weight:700;font-size:15px;padding:12px 24px;border:0;border-radius:2px;cursor:pointer;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+.btn:hover{background:var(--accent-bright)}
+.btn:active{transform:translateY(1px)}
+.btn-ghost{background:transparent;color:var(--bone);border:1px solid rgb(244 242 236/.38);clip-path:none}
+.btn-ghost:hover{border-color:var(--bone);background:var(--slab2)}
+header .btn{padding:8px 16px;font-size:14px}
+.lang{display:flex;background:var(--slab2);border-radius:2px;padding:2px}
+.lang button{appearance:none;border:0;background:transparent;color:var(--muted);font:700 11px ui-monospace,Consolas,monospace;
+  letter-spacing:.08em;padding:7px 9px;cursor:pointer;border-radius:2px}
+.lang button[aria-pressed="true"]{background:var(--accent);color:var(--ink)}
+@media(max-width:760px){header nav>a:not(.btn){display:none}.brand .anton{display:none}}
+
+.official{border-bottom:var(--rule);background:var(--slab)}
+.official .wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}
+.official strong{color:var(--accent-bright)}
+.official a{color:var(--bone);font-weight:700;text-underline-offset:3px}
+.official p{color:var(--muted);font-size:14px}
+
+.hero{padding:96px 0 0;overflow:hidden}
+.hero .kicker{font-family:Anton,sans-serif;text-transform:uppercase;line-height:1;
+  font-size:clamp(28px,5vw,64px);color:transparent;-webkit-text-stroke:1px var(--bone)}
+.hero h1{font-family:Anton,sans-serif;text-transform:uppercase;line-height:.92;font-weight:400;
+  font-size:clamp(64px,13vw,192px)}
+.hero h1 .accent{color:var(--accent)}
+.hero-grid{display:grid;grid-template-columns:1fr auto;gap:32px;align-items:end;margin-top:32px}
+.hero p.lead{font-size:20px;color:var(--muted);max-width:34em}
+.hero p.lead strong{color:var(--bone)}
+.hero-cta{display:flex;gap:16px;flex-wrap:wrap;margin-top:32px}
+.hero-meta{margin-top:16px}
+.ticket{background:var(--slab);padding:16px;width:200px;flex:none}
+.ticket .anton{font-size:40px;color:var(--accent-bright)}
+.barcode{display:flex;gap:2px;align-items:stretch;height:32px;margin:12px 0 8px}
+.barcode i{background:var(--bone);display:block}
+.hero-shot{margin-top:64px;border-top:var(--rule)}
+.hero-shot img{width:100%;display:block}
+.caption{padding:12px 0 0}
+@media(max-width:800px){.hero{padding-top:64px}.hero-grid{grid-template-columns:1fr}.ticket{display:none}}
+
+section{padding:96px 0;border-top:1px solid var(--line)}
+.sec-head{margin-bottom:48px}
+.sec-head h2{font-family:Anton,sans-serif;text-transform:uppercase;font-weight:400;
+  font-size:clamp(40px,6vw,64px);line-height:1;margin-top:8px}
+.sec-head p{color:var(--muted);max-width:38em;margin-top:16px;font-size:18px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+.step{background:var(--slab);padding:32px 24px}
+.step .num{font-family:Anton,sans-serif;font-size:64px;color:transparent;-webkit-text-stroke:1px var(--accent);line-height:1}
+.step h3{font-family:Anton,sans-serif;text-transform:uppercase;font-weight:400;font-size:24px;margin:16px 0 8px}
+.step p{color:var(--muted);font-size:14px}
+kbd{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:var(--slab2);
+  border:1px solid var(--line);border-bottom-width:2px;padding:1px 6px;color:var(--bone);border-radius:2px}
+.note{color:var(--muted);margin-top:32px;max-width:44em}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.steps{grid-template-columns:1fr}}
+
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.shot img{width:100%;display:block;border:1px solid var(--line);border-radius:2px}
+.shot.wide{grid-column:1/-1}
+@media(max-width:720px){.shots{grid-template-columns:1fr}}
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+.feat{background:var(--slab);padding:32px 24px}
+.feat h3{font-size:16px;margin-bottom:8px}
+.feat h3::before{content:"◆ ";color:var(--accent)}
+.feat p{color:var(--muted);font-size:14px}
+@media(max-width:900px){.feats{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.feats{grid-template-columns:1fr}}
+
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:64px}
+.cols ul{list-style:none;padding:0}
+.cols li{padding:16px 0;border-bottom:1px solid var(--line);color:var(--muted)}
+.cols li strong{color:var(--bone)}
+@media(max-width:800px){.cols{grid-template-columns:1fr;gap:48px}}
+
+.download{background:var(--accent);color:var(--ink);border-top:0}
+.download h2{font-family:Anton,sans-serif;text-transform:uppercase;font-weight:400;
+  font-size:clamp(48px,9vw,128px);line-height:.95}
+.download p{max-width:38em;margin:24px 0 32px;font-size:18px;font-weight:600}
+.download .btn{background:var(--ink);color:var(--bone);font-size:18px;padding:16px 32px}
+.download .btn:hover{background:var(--night)}
+.download .mono{color:var(--ink);margin-top:16px}
+.download a{font-weight:800;text-underline-offset:3px}
+
+footer{padding:48px 0;border-top:1px solid var(--line)}
+footer .wrap{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+footer img{width:28px;height:28px}
+footer a{color:var(--muted);text-decoration:none;font-size:14px}
+footer a:hover{color:var(--bone);text-decoration:underline;text-underline-offset:3px}
+footer .spacer{margin-left:auto}
+
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .16s ease-out,transform .16s ease-out}
+.reveal.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){
+  .reveal{opacity:1;transform:none;transition:none}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-pt="Pular para o conteúdo">Skip to content</a>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Hundy"><img src="assets/logo.svg" alt=""><span class="anton">Hundy</span></a>
+    <nav aria-label="Main">
+      <a href="#how" data-pt="Como funciona">How it works</a>
+      <a href="#screenshots" data-pt="Telas">Screenshots</a>
+      <a href="#privacy" data-pt="Privacidade">Privacy</a>
+      <a href="https://github.com/DannyahIA/Hundy">GitHub</a>
+      <span class="lang" role="group" aria-label="Language / Idioma">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="pt-BR" aria-pressed="false">PT-BR</button>
+      </span>
+      <a class="btn" href="https://github.com/DannyahIA/Hundy/releases/latest" data-pt="Baixar">Download</a>
+    </nav>
+  </div>
+</header>
+
+<div class="official">
+  <div class="wrap">
+    <p class="mono" data-pt="Site oficial">Official site</p>
+    <p data-pt="<strong>Baixe o Hundy só aqui ou no repositório oficial.</strong> Qualquer outro site oferecendo o instalador não é o Hundy."><strong>Download Hundy only from here or the official repository.</strong> Any other site offering the installer is not Hundy.</p>
+    <a href="https://github.com/DannyahIA/Hundy">github.com/DannyahIA/Hundy</a>
+  </div>
+</div>
+
+<main id="main">
+<div class="hero">
+  <div class="wrap">
+    <div class="kicker" data-pt="Todo final, guardado">Every ending, kept</div>
+    <h1 data-pt="Registre<br>o <span class=&quot;accent&quot;>final.</span>">Log the<br><span class="accent">ending.</span></h1>
+    <div class="hero-grid">
+      <div>
+        <p class="lead" data-pt="O Hundy é um diário dos jogos que você zera. Quando os créditos sobem, <strong>um atalho salva o clipe dos minutos finais</strong> e você deixa sua nota e o que achou — sem sair do jogo.">Hundy is a diary for the games you finish. When the credits
+        roll, <strong>one hotkey saves a clip of the final minutes</strong> and you
+        add your rating and what you thought — without ever leaving the game.</p>
+        <div class="hero-cta">
+          <a class="btn" href="https://github.com/DannyahIA/Hundy/releases/latest" data-pt="Baixar para Windows">Download for Windows</a>
+          <a class="btn btn-ghost" href="#how" data-pt="Como funciona">How it works</a>
+        </div>
+        <p class="mono hero-meta" data-pt="Windows 10/11 · Grátis · Código aberto · Inglês e português (Brasil) · Antes Savepoint">Windows 10/11 · Free · Open source · English and Portuguese (Brazil) · Formerly Savepoint</p>
+      </div>
+      <div class="ticket" aria-hidden="true">
+        <p class="mono" data-pt="Chefão final · zerado">Final boss · cleared</p>
+        <p class="anton">9.7<span style="font-size:20px;color:var(--bone)"> / 10</span></p>
+        <div class="barcode"><i style="width:3px"></i><i style="width:1px"></i><i style="width:5px"></i><i style="width:2px"></i><i style="width:1px"></i><i style="width:4px"></i><i style="width:2px"></i><i style="width:6px"></i><i style="width:1px"></i><i style="width:3px"></i><i style="width:2px"></i><i style="width:1px"></i><i style="width:5px"></i><i style="width:2px"></i><i style="width:3px"></i></div>
+        <p class="mono" data-pt="Hundy · final guardado">Hundy · ending kept</p>
+      </div>
+    </div>
+    <figure class="hero-shot">
+      <img src="assets/diary.png" alt="Hundy diary — your endings, in the order they happened" data-pt-alt="Diário do Hundy — seus finais, na ordem em que aconteceram">
+      <figcaption class="mono caption" data-pt="O diário — capas, notas, reviews e clipes do final">The diary — covers, ratings, reviews and ending clips</figcaption>
+    </figure>
+  </div>
+</div>
+
+<section id="moment">
+  <div class="wrap reveal">
+    <div class="sec-head">
+      <p class="mono" data-pt="O momento que ele guarda">The moment it keeps</p>
+      <h2 data-pt="Você acabou de<br>derrotar o chefão.">You just beat<br>the final boss.</h2>
+      <p data-pt="O final está passando, seus amigos estão gritando no Discord, e você sabe que em uma semana vai lembrar <em>que</em> zerou, mas não como foi. O Hundy já está gravando um buffer de replay em segundo plano. Aperte o atalho, dê a nota, escreva uma linha — e volte pro jogo. O registro entra no seu diário, uma prateleira de tudo que você já zerou.">The ending is playing, your friends are screaming in Discord, and you know
+      that in a week you'll remember <em>that</em> you finished it, but not how it
+      felt. Hundy is already recording a rolling replay buffer in the background.
+      Press the hotkey, rate it, write a line — and you're back in the game. The
+      entry lands in your diary, a shelf of everything you've ever finished.</p>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="mono" data-pt="Como funciona">How it works</p>
+      <h2 data-pt="Quatro passos.<br>Um atalho.">Four steps.<br>One hotkey.</h2>
+    </div>
+    <div class="steps reveal">
+      <div class="step"><p class="num">01</p><h3 data-pt="Jogue">Play</h3>
+        <p data-pt="O Hundy fica quieto na bandeja do sistema, mantendo um buffer de replay da sua tela. Ele sabe qual jogo da Steam está rodando.">Hundy sits quietly in the system tray, keeping a replay buffer of your
+        screen. It knows which Steam game is running.</p></div>
+      <div class="step"><p class="num">02</p><h3 data-pt="Zere">Finish</h3>
+        <p data-pt="Aperte <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F9</kbd>. Os últimos minutos são salvos (5 por padrão, configurável de 1 a 30) e o registro rápido aparece — com o jogo já preenchido.">Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F9</kbd>. The last minutes are
+        saved (5 by default, configurable 1–30) and the log overlay appears —
+        game already filled in.</p></div>
+      <div class="step"><p class="num">03</p><h3 data-pt="Dê a nota">Rate it</h3>
+        <p data-pt="Uma nota de 0 a 10, com uma casa decimal, porque 8,5 é uma opinião de verdade. Uma ou duas linhas de review. Corte o clipe e escolha quais camadas de áudio ficam.">A score from 0 to 10, one decimal place, so 8.5 is a real opinion. A
+        line or two of review. Trim the clip, pick which audio layers stay.</p></div>
+      <div class="step"><p class="num">04</p><h3 data-pt="Guarde">Keep it</h3>
+        <p data-pt="O registro entra no seu diário. Edite depois, compartilhe com amigos ou só role sua prateleira de finais.">The entry joins your diary. Edit it later, share it with friends, or
+        just scroll your shelf of endings.</p></div>
+    </div>
+    <p class="note" data-pt="Nenhum jogo rodando, ou zerou algo no console? Registre qualquer jogo na mão — busque no catálogo da Steam, busque no IGDB com sua própria chave gratuita ou digite manualmente. O clipe pode vir de um vídeo que já está no seu PC, ou ser um link de vídeo em vez de upload.">No game running,
+    or finished something on console? Log any game by hand — search the Steam
+    catalog, search IGDB with your own free key, or type it in manually. A clip
+    can come from a video file already on your PC, or be a video link instead of
+    an upload.</p>
+  </div>
+</section>
+
+<section id="screenshots">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="mono" data-pt="Telas">Screenshots</p>
+      <h2 data-pt="A prateleira<br>de finais">The shelf<br>of endings</h2>
+    </div>
+    <div class="shots reveal">
+      <figure class="shot">
+        <img src="assets/quick-log.png" alt="Quick-log overlay over the game" data-pt-alt="Registro rápido sobre o jogo" loading="lazy">
+        <figcaption class="mono caption" data-pt="Registro rápido — dê a nota sem sair do jogo">Quick-log overlay — score it without leaving the game</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/library.png" alt="Steam library detected on this PC" data-pt-alt="Biblioteca Steam detectada neste PC" loading="lazy">
+        <figcaption class="mono caption" data-pt="Sua biblioteca Steam, lida localmente com capas">Your Steam library, read locally with covers</figcaption>
+      </figure>
+      <figure class="shot wide">
+        <img src="assets/discover.png" alt="Discover — popular now on Steam" data-pt-alt="Descobrir — populares agora na Steam" loading="lazy">
+        <figcaption class="mono caption" data-pt="Descobrir — o que está popular e o que vem depois na sua prateleira">Discover — what's popular, and what's next on your shelf</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="mono" data-pt="O que você ganha">What you get</p>
+      <h2 data-pt="Feito para<br>os créditos">Built for<br>the credits</h2>
+    </div>
+    <div class="feats reveal">
+      <div class="feat"><h3 data-pt="Um diário de finais">A diary of endings</h3>
+        <p data-pt="Capas, notas, reviews, datas e clipes, editáveis depois. E uma prateleira de “quero jogar” para o que vem depois.">Covers, ratings, reviews, dates and clips, editable after the fact.
+        Plus a "want to play" shelf for what's next.</p></div>
+      <div class="feat"><h3 data-pt="Clipes com camadas reais de áudio">Clips with real audio layers</h3>
+        <p data-pt="Jogo, Discord e microfone gravados em faixas separadas — mantenha a call, tire seu microfone ou deixe só o áudio do jogo. O áudio do jogo é isolado no processo dele, então Chrome e Spotify nunca vazam.">Game, Discord and microphone recorded as separate tracks — keep the
+        call, drop your mic, or ship game audio only. Game audio is isolated to
+        the game's process, so Chrome and Spotify never leak in.</p></div>
+      <div class="feat"><h3 data-pt="Corte antes de salvar">Trim before you save</h3>
+        <p data-pt="Corte os minutos salvos até a parte que importa, direto no registro rápido, com prévia em vídeo.">Cut the saved minutes down to the part that matters, right in the
+        overlay, with a preview player.</p></div>
+      <div class="feat"><h3 data-pt="Selo da nota">Score seal</h3>
+        <p data-pt="Opcionalmente grave um selo de troféu no clipe: sua nota, o jogo, a data e sua assinatura. Desligado por padrão.">Optionally burn a trophy stamp into the clip: your score, the game,
+        the date, your signature. Off by default.</p></div>
+      <div class="feat"><h3 data-pt="Sua biblioteca Steam, já ali">Your Steam library, already there</h3>
+        <p data-pt="Jogos instalados lidos localmente, com capas — sem chave de API e sem vincular conta. O Descobrir mostra o que está popular na Steam.">Installed games read locally, covers included — no API key, no account
+        linking. Discover shows what's popular on Steam.</p></div>
+      <div class="feat"><h3 data-pt="Amigos e comunidade">Friends and community</h3>
+        <p data-pt="Opcional: entre com Discord para sincronizar seu diário entre PCs, ver os finais dos amigos e abrir a página do jogo com a média da comunidade. Vincule um canal do Discord e o bot do Hundy anuncia ali os finais compartilhados.">Optional: sign in with Discord to sync your diary between PCs, see
+        friends' endings, and open a game page with the community's average
+        rating. Link a Discord channel and the Hundy bot announces shared
+        endings there.</p></div>
+      <div class="feat"><h3 data-pt="Leve e fora do caminho">Light and out of the way</h3>
+        <p data-pt="Um app de bandeja. A captura usa o encoder de hardware da sua GPU (NVENC, AMF ou Quick Sync) quando disponível, então o buffer custa quase nada enquanto você joga.">A tray app. Capture uses your GPU's hardware encoder (NVENC, AMF or
+        Quick Sync) when available, so the buffer costs almost nothing while
+        you play.</p></div>
+      <div class="feat"><h3 data-pt="Inglês e português (Brasil)">English and Portuguese (Brazil)</h3>
+        <p data-pt="Escolha o idioma no instalador ou troque a qualquer momento nas Configurações. Vale ao vivo, sem reiniciar.">Pick the language in the installer or switch any time in Settings.
+        It applies live, no restart.</p></div>
+      <div class="feat"><h3 data-pt="Código aberto">Open source</h3>
+        <p data-pt="Um app desktop em Tauri + Rust, licença MIT, construído em aberto. O motor de captura vai dentro do instalador — nada mais para configurar.">A Tauri + Rust desktop app, MIT licensed, built in the open. The
+        capture engine ships inside the installer — nothing else to set up.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="wrap cols">
+    <div class="reveal">
+      <div class="sec-head">
+        <p class="mono" data-pt="Privacidade, sem rodeio">Privacy, plainly</p>
+        <h2 data-pt="Seus clipes<br>continuam seus">Your clips<br>stay yours</h2>
+      </div>
+      <ul>
+        <li data-pt="<strong>Deslogado, tudo fica no seu PC.</strong> Diário, prateleira, clipes e configurações — nada sobe, nenhuma conta é necessária."><strong>Signed out, everything stays on your PC.</strong> Diary, shelf,
+        clips, settings — nothing uploads, no account needed.</li>
+        <li data-pt="<strong>Clipes ficam locais.</strong> Mesmo com conta, a sincronização leva só os metadados do diário. Arquivos de clipe nunca sincronizam."><strong>Clips stay local.</strong> Even with an account, sync carries
+        diary metadata only. Clip files never sync.</li>
+        <li data-pt="<strong>Compartilhar é explícito.</strong> Só os finais que você escolhe compartilhar chegam aos amigos ou ao Discord — como um trecho curto preparado, só com áudio do jogo, nunca a captura bruta."><strong>Sharing is explicit.</strong> Only endings you choose to share
+        reach friends or Discord — as a short prepared excerpt with game audio
+        only, never the raw capture.</li>
+        <li data-pt="<strong>Estatísticas são opcionais</strong> e sem conteúdo, desligadas por padrão. Recusar não guarda nada."><strong>Analytics are opt-in</strong> and content-free, off by
+        default. Declining stores nothing.</li>
+      </ul>
+    </div>
+    <div class="reveal">
+      <div class="sec-head">
+        <p class="mono" data-pt="Limites honestos">Honest limits</p>
+        <h2 data-pt="Sem letra<br>miúda">No fine<br>print</h2>
+      </div>
+      <ul>
+        <li data-pt="<strong>Só Windows</strong> por enquanto — Windows 10 (2004+) ou 11. Janela sem bordas captura melhor."><strong>Windows only</strong> for now — Windows 10 (2004+) or 11.
+        Borderless-windowed captures best.</li>
+        <li data-pt="<strong>A Steam é a única biblioteca</strong> lida automaticamente; qualquer outra coisa pode ser registrada na mão ou pelo IGDB."><strong>Steam is the only library</strong> read automatically;
+        anything else can be logged manually or via IGDB.</li>
+        <li data-pt="<strong>A camada de áudio do Discord</strong> precisa do Discord rodando quando a captura começa."><strong>Discord's audio layer</strong> needs Discord running when
+        capture starts.</li>
+        <li data-pt="<strong>Novo e feito por uma pessoa.</strong> Espere arestas, e espere que elas sejam corrigidas."><strong>Young and one-person built.</strong> Expect rough
+        edges, and expect them to get fixed.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="download" id="download">
+  <div class="wrap reveal">
+    <h2 data-pt="Registre<br>o final.">Log the<br>ending.</h2>
+    <p data-pt="Baixe o instalador para Windows da última release oficial. O Hundy se atualiza a partir dali, e tudo de que ele precisa vai dentro. <a href=&quot;https://github.com/DannyahIA/Hundy/releases/latest&quot;>Ver a release oficial no GitHub</a>.">Grab the Windows installer from the latest official release. Hundy updates
+    itself from there, and everything it needs ships inside.
+    <a href="https://github.com/DannyahIA/Hundy/releases/latest">See the official release on GitHub</a>.</p>
+    <a class="btn" href="https://github.com/DannyahIA/Hundy/releases/latest" data-pt="Baixar o Hundy">Download Hundy</a>
+    <p class="mono" data-pt="Grátis · Windows 10/11 · Download oficial só aqui e no GitHub">Free · Windows 10/11 · Official download only here and on GitHub</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <img src="assets/logo.svg" alt="">
+    <span class="anton" style="font-size:20px">Hundy</span>
+    <span class="mono" data-pt="Todo final, guardado">Every ending, kept</span>
+    <span class="spacer"></span>
+    <a href="https://github.com/DannyahIA/Hundy">GitHub</a>
+    <a href="https://github.com/DannyahIA/Hundy/releases/latest">Releases</a>
+    <a href="terms.html" data-pt="Termos">Terms</a>
+    <a href="privacy.html" data-pt="Privacidade">Privacy</a>
+    <a href="https://github.com/DannyahIA/Hundy/blob/main/LICENSE" data-pt="Licença MIT">MIT License</a>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var nodes=[].slice.call(document.querySelectorAll('[data-pt]'));
+  nodes.forEach(function(el){el.dataset.en=el.innerHTML});
+  var alts=[].slice.call(document.querySelectorAll('[data-pt-alt]'));
+  alts.forEach(function(el){el.dataset.enAlt=el.alt});
+  var buttons=[].slice.call(document.querySelectorAll('[data-lang]'));
+  var meta=document.querySelector('meta[name="description"]');
+  var copy={
+    en:{title:'Hundy — Log the ending',
+        description:'Hundy is a diary for the games you finish: one hotkey saves a clip of the final minutes, you add your rating and what you thought — without leaving the game.'},
+    'pt-BR':{title:'Hundy — Registre o final',
+        description:'O Hundy é um diário dos jogos que você zera: um atalho salva o clipe dos minutos finais, você deixa sua nota e o que achou — sem sair do jogo.'}
+  };
+  function setLang(lang){
+    if(lang!=='pt-BR')lang='en';
+    document.documentElement.lang=lang;
+    document.title=copy[lang].title;
+    meta.content=copy[lang].description;
+    nodes.forEach(function(el){el.innerHTML=lang==='pt-BR'?el.dataset.pt:el.dataset.en});
+    alts.forEach(function(el){el.alt=lang==='pt-BR'?el.dataset.ptAlt:el.dataset.enAlt});
+    buttons.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.lang===lang))});
+    try{localStorage.setItem('hundy-site-language',lang)}catch(e){}
+  }
+  buttons.forEach(function(b){b.addEventListener('click',function(){setLang(b.dataset.lang)})});
+  var saved=null;
+  try{saved=localStorage.getItem('hundy-site-language')}catch(e){}
+  setLang(saved||((navigator.language||'').toLowerCase().indexOf('pt')===0?'pt-BR':'en'));
+
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){
+    if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}
+  })},{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(function(el){io.observe(el)});
+})();
+</script>
+</body>
+</html>

@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""Generate src/legal-text.js from docs/TERMS.md + docs/PRIVACY.md.
+"""Generate legal texts from docs/TERMS.md + docs/PRIVACY.md.
 
-The in-app Terms and Privacy dialogs show the complete texts, never
-a summary and never a pointer to a repository file. docs/TERMS.md
-and docs/PRIVACY.md are the single source: this script parses them
-into structured blocks (headings, paragraphs, list items, table
-rows) that src/dialog.js renders. Re-run after editing either
-document:
+The in-app dialogs and the official site show the complete texts,
+never a summary. docs/TERMS.md and docs/PRIVACY.md are the single
+source: this script parses them into structured blocks (headings,
+paragraphs, list items, table rows) for src/dialog.js, and renders
+site/terms.html + site/privacy.html for GitHub Pages. Re-run after
+editing either document:
 
     python3 scripts/generate-legal-text.py
 
---check fails when src/legal-text.js no longer matches the docs,
-so the app text and the published text cannot drift apart.
+--check fails when any generated file no longer matches the docs,
+so the app text, the site text and the published text cannot drift
+apart. The Pages workflow runs --check before deploying.
 """
 
+import html
 import json
 import re
 import sys
@@ -23,6 +25,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCES = {"terms": ROOT / "docs" / "TERMS.md",
            "privacy": ROOT / "docs" / "PRIVACY.md"}
 OUT = ROOT / "src" / "legal-text.js"
+SITE_OUT = {"terms": ROOT / "site" / "terms.html",
+            "privacy": ROOT / "site" / "privacy.html"}
+TITLES = {"terms": ("Terms of Use", "Termos de Uso"),
+          "privacy": ("Privacy Policy", "Política de Privacidade")}
 
 
 def parse(md):
@@ -92,17 +98,171 @@ def render():
             "window.SPLegal = " + body + ";\n")
 
 
+def inline(text):
+    """Escape, then apply the small Markdown subset the docs use."""
+    out = html.escape(text)
+    out = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", out)
+    out = re.sub(r"(?<!\*)\*([^*]+?)\*(?!\*)", r"<em>\1</em>", out)
+    out = re.sub(r"`([^`]+?)`", r"<code>\1</code>", out)
+    out = re.sub(r"\[([^\]]+?)\]\((https?://[^)\s]+)\)",
+                 r'<a href="\2">\1</a>', out)
+    return out
+
+
+def blocks_html(blocks):
+    parts, in_list, in_table, first_row = [], False, False, False
+    for kind, value in blocks:
+        if kind != "li" and in_list:
+            parts.append("</ul>"); in_list = False
+        if kind != "row" and in_table:
+            parts.append("</tbody></table></div>"); in_table = False
+        if kind in ("h2", "h3", "h4"):
+            level = "h2" if kind == "h2" else "h3"
+            anchor = re.sub(r"[^a-z0-9]+", "-",
+                            value.lower()).strip("-")
+            parts.append(f'<{level} id="{anchor}">{inline(value)}</{level}>')
+        elif kind == "p":
+            parts.append(f"<p>{inline(value)}</p>")
+        elif kind == "li":
+            if not in_list:
+                parts.append("<ul>"); in_list = True
+            parts.append(f"<li>{inline(value)}</li>")
+        elif kind == "row":
+            if not in_table:
+                parts.append('<div class="table-wrap"><table>')
+                in_table, first_row = True, True
+            tag = "th" if first_row else "td"
+            if first_row:
+                parts.append("<thead><tr>" + "".join(
+                    f"<{tag}>{inline(c)}</{tag}>" for c in value) +
+                    "</tr></thead><tbody>")
+                first_row = False
+            else:
+                parts.append("<tr>" + "".join(
+                    f"<{tag}>{inline(c)}</{tag}>" for c in value) + "</tr>")
+    if in_list:
+        parts.append("</ul>")
+    if in_table:
+        parts.append("</tbody></table></div>")
+    return "\n".join(parts)
+
+
+LEGAL_CSS = """
+@font-face{font-family:Anton;src:url(assets/anton-latin.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Inter;src:url(assets/inter-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Inter;src:url(assets/inter-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F}
+:root{--night:#050807;--slab:#0C100E;--slab2:#141A16;--bone:#F4F2EC;--muted:#A8B0A9;
+--faint:#7E877F;--accent:#B84BF0;--accent-bright:#CE7BFF;--ink:#0A0510;--line:rgb(244 242 236/.14)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--night);color:var(--bone);font:16px/1.65 Inter,system-ui,sans-serif}
+::selection{background:var(--accent);color:var(--ink)}
+a{color:var(--accent-bright);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
+.wrap{max-width:880px;margin:0 auto;padding:0 24px}
+header{border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:16px;min-height:64px;max-width:1200px}
+.brand{display:flex;align-items:center;gap:12px;color:var(--bone);text-decoration:none;
+font-family:Anton,sans-serif;text-transform:uppercase;font-size:24px}
+.brand img{width:36px;height:36px}
+header nav{margin-left:auto;display:flex;gap:24px}
+header nav a{color:var(--muted);text-decoration:none;font-size:14px}
+header nav a:hover{color:var(--bone)}
+main{padding:64px 0 96px}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.12em;
+text-transform:uppercase;color:var(--faint)}
+h1{font-family:Anton,sans-serif;text-transform:uppercase;font-weight:400;
+font-size:clamp(48px,8vw,96px);line-height:.95;margin:8px 0 16px}
+.lead{color:var(--muted);max-width:62ch;margin-bottom:48px}
+article{border-top:2px solid var(--bone);padding-top:32px}
+article h2{font-family:Anton,sans-serif;text-transform:uppercase;font-weight:400;
+font-size:36px;line-height:1;margin:48px 0 16px}
+article h3{font-size:20px;margin:32px 0 8px}
+article p,article li{color:var(--muted);max-width:68ch}
+article p{margin:0 0 16px}
+article ul{padding-left:24px;margin:0 0 16px}
+article li{margin-bottom:8px}
+article strong{color:var(--bone)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;background:var(--slab2);padding:1px 5px}
+.table-wrap{overflow-x:auto;margin:16px 0 32px;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:12px 16px;border-bottom:1px solid var(--line);color:var(--muted)}
+th{background:var(--slab2);color:var(--bone)}
+footer{border-top:1px solid var(--line);padding:32px 0;color:var(--faint);font-size:14px}
+footer .wrap{display:flex;gap:24px;flex-wrap:wrap;max-width:1200px}
+footer a{color:var(--muted)}
+"""
+
+
+def render_site(name, blocks):
+    title_en, title_pt = TITLES[name]
+    other = "privacy" if name == "terms" else "terms"
+    other_en, other_pt = TITLES[other]
+    body = blocks_html(blocks)
+    return f"""<!doctype html>
+<!-- GENERATED by scripts/generate-legal-text.py from docs/{name.upper()}.md
+     -- do not edit by hand. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title_en} — Hundy</title>
+<meta name="description" content="Hundy {title_en} / {title_pt}, complete text in English and Portuguese (Brazil).">
+<meta name="theme-color" content="#050807">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<style>{LEGAL_CSS}</style>
+</head>
+<body>
+<header><div class="wrap">
+<a class="brand" href="./"><img src="assets/logo.svg" alt="">Hundy</a>
+<nav><a href="./">Home</a><a href="{other}.html">{other_en}</a>
+<a href="https://github.com/DannyahIA/Hundy">GitHub</a></nav>
+</div></header>
+<main><div class="wrap">
+<p class="mono">Official site · Site oficial</p>
+<h1>{title_en}</h1>
+<p class="lead">Complete text, in Portuguese (Brazil) and English, exactly as
+shown inside the app. Texto completo, em português (Brasil) e inglês,
+exatamente como exibido no app.</p>
+<article>
+{body}
+</article>
+</div></main>
+<footer><div class="wrap">
+<span>Hundy — Every ending, kept</span>
+<a href="./">Home</a><a href="{other}.html">{other_en} / {other_pt}</a>
+<a href="https://github.com/DannyahIA/Hundy/releases/latest">Download</a>
+</div></footer>
+</body>
+</html>
+"""
+
+
+def outputs():
+    data = {name: parse(path.read_text(encoding="utf-8"))
+            for name, path in SOURCES.items()}
+    result = {OUT: render()}
+    for name, blocks in data.items():
+        result[SITE_OUT[name]] = render_site(name, blocks)
+    return result
+
+
 def main():
-    text = render()
+    files = outputs()
     if "--check" in sys.argv:
-        if OUT.read_text(encoding="utf-8") != text:
-            print("src/legal-text.js is stale; run "
-                  "scripts/generate-legal-text.py", file=sys.stderr)
+        stale = [str(path) for path, text in files.items()
+                 if not path.exists() or
+                 path.read_text(encoding="utf-8") != text]
+        if stale:
+            print("legal text is stale: " + ", ".join(stale) +
+                  "; run scripts/generate-legal-text.py",
+                  file=sys.stderr)
             return 1
         print("legal text in sync with docs")
         return 0
-    OUT.write_text(text, encoding="utf-8")
-    print("wrote", OUT)
+    for path, text in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        print("wrote", path)
     return 0
 
 

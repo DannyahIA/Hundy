@@ -89,10 +89,14 @@ games you finished elsewhere — or want to finish next.*
 
 ## Download
 
-Grab the Windows installer from the
-[latest release](https://github.com/DannyahIA/hundy/releases/latest).
-Hundy updates itself from there, and ffmpeg — the capture engine —
-ships inside the installer, so there's nothing else to set up.
+The official site is
+[dannyahia.github.io/Hundy](https://dannyahia.github.io/Hundy/),
+served from this repository. Grab the Windows installer from the
+[latest release](https://github.com/DannyahIA/Hundy/releases/latest).
+Those are the only official downloads — any other site offering the
+installer is not Hundy. Hundy updates itself from the releases, and
+ffmpeg — the capture engine — ships inside the installer, so
+there's nothing else to set up.
 
 **Requirements**
 
@@ -132,7 +136,7 @@ and terms in [docs/TERMS.md](docs/TERMS.md).
   starts; open it later and it joins after a capture restart.
 - Discover and catalog search need an internet connection; the diary
   itself works fully offline.
-- Hundy is young (0.4.x) and built by one person. Expect rough
+- Hundy is young and built by one person. Expect rough
   edges, and expect them to get fixed.
 
 ---

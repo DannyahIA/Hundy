@@ -1,0 +1,48 @@
+name: pages
+# Publishes site/ as the official Hundy website on GitHub Pages.
+# The site is served from this repository on purpose: the official
+# address is dannyahia.github.io/Hundy, and the only official
+# downloads are this site and this repository's releases. When a
+# custom domain is bought, point it at Pages in Settings and add a
+# site/CNAME file with the domain; no page rewrite is needed because
+# every internal link is relative.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'docs/TERMS.md'
+      - 'docs/PRIVACY.md'
+      - 'scripts/generate-legal-text.py'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # Same checkout pin as release.yml and cache-warm.yml.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/configure-pages@v5
+      # Terms/Privacy on the site are generated from docs/; a stale
+      # generated page fails the deploy instead of publishing drift.
+      - run: python3 scripts/generate-legal-text.py --check
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
