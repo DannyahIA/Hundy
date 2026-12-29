@@ -1,261 +1,196 @@
-# Savepoint
+# Hundy
 
-A Letterboxd for games, for PC. Signed out, everything stays on your PC; an optional account adds private sync of your diary/shelf metadata (clips stay local), friends and sharing.
+**Log the ending.** Hundy is a diary for the games you finish: when the
+credits roll, one hotkey saves a clip of the final minutes, and you add
+your rating and what you thought — without ever leaving the game.
 
-You finish a game. You press **Ctrl+Alt+F9**. Savepoint saves the last
-minutes from its replay buffer (length configurable, 1–30, default 5) in the background and shows a
-Friday/Medal-style overlay (position configurable on a 3×3 grid) with the game
-it detected running. Confirm the game (or search inline if detection
-missed), give it a **0–10 rating** (one decimal place, e.g. 8.5) and a
-short review, save, done — the main window never opens. It lands in your
-diary: a grid of covers, ratings, reviews and ending clips. Savepoint
-lives in the system tray as a light background app; closing the window
-minimizes to the tray, and starting with Windows is an opt-in toggle. The
-capture buffer starts with the app (stop it from the tray for the
-session), prunes its ring every few seconds, and restarts its ffmpeg
-if it dies.
-The design system is Savepoint's own, editorial brutalism with a
-launcher organisation — flat dark slabs, one user-chosen accent
-colour (Ultraviolet `#B84BF0` by default) carrying action and
-meaning (primary button, selection, live capture, rating, burn
-edge), square corners, structural rules, Anton as poster type,
-Inter for UI and mono for metadata — Anton and Inter embedded under
-the SIL Open Font License. Tokens live in `src/tokens.css`, shared by
-the main window and the overlay; the system is documented in
-`docs/DESIGN-SYSTEM.md`.
+*Hundy was formerly called Savepoint. Same app, same diary — the name
+changed because "hundy" is what speedrunners call a 100% clear, and
+finishing a game properly deserves its own word.*
+
+![Hundy diary — your endings, in the order they happened](docs/screenshots/diary.png)
+
+## The moment it keeps
+
+You just beat the final boss. The ending is playing, your friends are
+screaming in Discord, and you know that in a week you'll remember
+*that* you finished it, but not how it felt.
+
+Hundy is already recording a rolling replay buffer in the background.
+Press **Ctrl+Alt+F9** and it saves the last minutes (5 by default,
+configurable from 1 to 30), pops a small overlay over your game with
+the title it detected, and asks for two things: a **rating from 0 to
+10** and a short review. Save, and you're back in the game. The entry
+lands in your diary — a grid of covers with your ratings, reviews and
+ending clips, like a shelf of everything you've ever finished.
 
 ## How it works
 
-Diary entries stay editable after saving (rating, review, date,
-clip), and a clip can also come from a video file already on the PC
-("Attach clip from PC" copies it into the clips folder, up to 4 GiB).
-Discover opens on popular games (hardware filtered out) and searches
-the Steam catalog; exact portrait covers come from Steam's keyless
-GetItems asset metadata (hash-folder art included) and, for installed
-games, the Steam client's own library cache, so newer games
-whose art only exists on `store_item_assets` still show portrait
-capsules. Where the project is headed lives in `docs/ROADMAP.md`.
+1. **Play.** Hundy sits quietly in the system tray, keeping a replay
+   buffer of your screen. It knows which Steam game is running.
+2. **Finish.** Press **Ctrl+Alt+F9**. The last minutes are saved and
+   the log overlay appears — game already filled in.
+3. **Rate it.** Give it a score (one decimal place, so 8.5 is a real
+   opinion), write a line or two, optionally trim the clip and pick
+   which audio layers stay in it.
+4. **Keep it.** The entry joins your diary. Edit it later, share it
+   with friends, or just scroll your shelf of endings.
 
-- **Installed games**: Savepoint reads your local Steam library
-  (`libraryfolders.vdf` + `appmanifest_*.acf`). Manifests with a missing
-  or placeholder name (numeric/appid-style, seen on tools and partial
-  installs) fall back to the cleaned install directory, so the library
-  always shows human titles. Covers come from the Steam client's local
-  library cache and Steam's keyless GetItems asset metadata by appid —
-  no API key — walking a fallback chain (exact portrait capsule, then
-  landscape art) before landing on a designed placeholder with the
-  game's title, so a cover is never a broken square.
-- **Running game**: on Windows, the foreground window's process is matched
-  against your library by install directory, so the log form knows what you
-  just finished.
-- **Replay buffer (video)**: an ffmpeg sidecar records the desktop at
-  60fps into 10-second MPEG-TS segments in a ring directory (Desktop
-  Duplication via `ddagrab`, `gdigrab` fallback). The encoder is probed at
-  startup: **NVENC > AMF > Quick Sync > libx264 > OpenH264**. Hardware encoders take the D3D11
-  frames straight from `ddagrab` (zero-copy, no `hwdownload`); only the
-  software fallback downloads to system memory. NVENC runs preset p5,
-  CQ23 VBR capped at 16 Mbit/s, so a typical 1080p60 five-minute clip lands
-  around 375 MB at the default five minutes (trim it down in the overlay before saving) and quiet scenes far below that. If the chosen encoder
-  dies on startup, capture walks down the chain automatically.
-- **Replay buffer (audio, three layers)**: ffmpeg has no WASAPI loopback,
-  so audio is captured natively in Rust (`wasapi` crate) on its own
-  threads, as float32 48kHz stereo WAV segments on the same 10-second
-  Unix grid as the video. Three separate layers: **Game** (isolated to
-  the detected game's own process tree via WASAPI process loopback in
-  include mode — Chrome, Spotify and notifications never enter the
-  layer; a foreground watcher retargets it when a known game comes to
-  the front, and until one is detected it falls back to system-minus-
-  Discord, which Settings can also pin), **Discord** (only Discord's
-  process tree, include mode), and **Microphone** (default capture
-  device). Which layers make the final clip is selectable in Settings
-  and per clip in the overlay (Game/Discord/Mic checkboxes); dropping
-  one is a stream-copy remux at save time. Saving muxes whichever layers
-  cover the window as separate titled AAC tracks (192/128/128 kbit/s) —
-  mute or rebalance a layer in any editor. No Discord running means no
-  Discord track and Game falls back to full system loopback. Audio layers
-  align with each other to the sample; against the video the residual is
-  about ±1s (segment-start approximation), fine for endings, not
-  lip-sync. The audio ring costs ~69 MB of disk per layer.
-- **Discover**: opening the Discover tab shows what is popular on Steam
-  right now, Steam-style — no search needed — and searching swaps the
-  grid to catalog results; clearing the search returns to the popular
-  list. Log any game from either, installed or not — Friday-style.
-  Popular comes from Steam's public, keyless featured-categories
-  endpoint (`store.steampowered.com/api/featuredcategories/`, the
-  `top_sellers` section; if that ever comes back empty, the parser
-  falls back to `new_releases`, then `specials`, deduplicated —
-  bundles/packages are filtered out), loaded lazily on the first tab
-  opening and kept for the session, with a 30-minute in-memory cache in
-  the shell: reopening the tab or clearing a search does not refetch,
-  and if a refresh past the TTL fails, the expired list is served and
-  the subtitle says it is cached. Search uses the equally keyless
-  storefront search endpoint (`store.steampowered.com/api/storesearch/`,
-  relevance-ordered, ~10 results, no pagination). Both are fetched from
-  Rust with `ureq` on a background thread with an 8s timeout, so offline
-  or slow network shows an honest empty state with retry instead of
-  freezing the app. Cards badge games already installed or already in
-  your diary. This is the one feature that needs a connection;
-  everything else stays local.
-- **Trim on save**: the overlay's "Trim clip" button expands a simple
-  editor over the saved five minutes — preview, start/end sliders, only
-  what already happened. The cut is applied on save with stream copy
-  (no re-encode); keyframes every 2 seconds keep it accurate to ~2s
-  (it can start up to ~2s early, never late). Saving without trimming
-  stays one tap.
-- **Score seal (optional, off by default)**: a trophy stamp burned
-  into the clip, bottom-left — the score as a solid mass (your
-  accent for an 11, bone otherwise), then a solid Night slab with
-  a bone hairline: "Finished · Savepoint" kicker, game name in
-  Anton, finished date and your signature (Settings → "Signed
-  by", shown as @name) in mono, and a small barcode generated
-  from the record. It stamps in at 0.4s, holds, and leaves over
-  the last 0.8s of its window so the final frame is only the
-  game; duration configurable (2–15s, the hold absorbs the
-  setting). The solid slab reads on light and dark frames alike.
-  Burning re-encodes the whole clip in the background (NVENC:
-  well under clip duration; libx264: possibly minutes), audio
-  stream-copied untouched with track titles preserved; leave it
-  off and clips stay pure stream copy.
-- **Preview player**: the modal's Preview/Trim panel is a small
-  editor-style player — play/pause, scrub timeline showing the
-  kept trim region, the seal window and the playhead, and
-  Game/Discord/Mic chips for the audio layers. The seal is a
-  live HTML overlay synced to playback (same layout, barcode and
-  timing), so previewing never re-encodes anything.
-- **Background save**: pressing Save closes the modal immediately and
-  the entry appears in the diary right away, marked **Processing**
-  while trim, audio-track selection and the score-card burn run on a
-  worker thread. Opening it shows a processing state that swaps to
-  the player by itself when the clip is ready; a small bottom-right
-  notification reports the outcome. The state is persisted — closing
-  the app mid-processing recovers the entry as failed/interrupted on
-  the next launch, original clip kept (a failed step likewise keeps
-  the best clip available, never loses the log).
-- **Clips folder**: saved clips are user media, so they live in
-  `Videos\Savepoint` by default (the OS known-folder location), not in
-  AppData. Settings can point them at any folder (native picker or typed
-  path, validated writable before it persists); the choice is stored in
-  `settings.json` (`clips_dir`, `null` = default). Changing it affects
-  only new clips: clips saved earlier — including the old AppData
-  location from before this move — are never moved or deleted, and diary
-  entries pointing there keep playing, trimming and burning cards. The
-  temporary capture ring, diary and settings stay in the app data
-  directory.
-- **Settings**: modal position, score seal on/off + duration +
-  signature name, clip
-  audio layers + game-audio source (isolated/system), clips folder,
-  Start with Windows — persisted locally in `settings.json`.
-- **Want to play**: a someday shelf next to the diary. The "+ Want"
-  pill on any Library or Discover cover adds the game (a game already
-  in the diary is refused with a message, never duplicated); the
-  Want to play tab shows the shelf as the same cover grid, and
-  clicking a cover opens the normal log flow — saving the entry
-  moves the game to the diary and off the shelf in the same motion,
-  however the log was started. Persisted in its own `wishlist.json`
-  next to `diary.json`, written atomically; rows carry `added_at`,
-  `updated_at` and a `deleted_at` tombstone (removal is logical,
-  re-adding revives the row), the shape a future optional sync
-  needs. The diary schema is untouched.
-- **Diary**: a single JSON file in the app data directory, written
-  atomically. Small volume, no native dependency, easy to back up.
+No game running, or finished something on console? You can also log
+any game by hand: search the Steam catalog, search IGDB with your own
+free key, or type it in manually and mark the platform yourself. A
+clip can come from a video file already on your PC, or be a
+YouTube/Streamable/Vimeo link instead of an upload.
 
-## Honest limits (MVP)
+## What you get
 
-- **Windows is the target platform.** On other platforms the running-game
-  detection is a stub and capture uses a synthetic test source.
-- **Discord must be running when capture starts** to get its own layer
-  (process loopback binds to a live process tree). Opened later, it is
-  absent until capture restarts (in isolated mode it never lands in
-  Game). Process loopback needs Windows 10 2004+; older builds degrade
-  to system loopback + mic.
-- **Isolated game audio** binds to the detected Steam game's process
-  tree. A game whose audio runs in a separate helper process outside
-  that tree, or a non-Steam game, falls back to system-minus-Discord.
-  Retargeting when a game comes to the front rewrites the in-progress
-  10-second audio segment, so up to one segment of pre-game audio is
-  replaced.
-- **Switching the default audio device mid-capture** ends that layer
-  (segments already written stay valid); restart capture to pick the new
-  device up.
-- **Borderless-windowed beats exclusive fullscreen** for Desktop
-  Duplication capture.
-- **ffmpeg ships with the installer** (bundled LGPL build, no
-  libx264; see docs/FFMPEG.md and THIRD-PARTY-NOTICES.md). Dev
-  builds fall back to ffmpeg on PATH and say so honestly; the diary
-  and community work without it, and an attached mp4 within the
-  size limit still shares. Captured clips are never uploaded raw
-  (they carry Discord/microphone tracks).
-- Steam only for now (library and catalog); Epic/GOG detection and
-  configurable hotkeys are post-MVP. Discover (popular list and catalog
-  search) needs internet; search returns Steam's top matches only — no
-  pagination, DLC/bundles can appear in search results (the popular
-  list filters them out).
+- **A diary of endings** — covers, ratings, reviews, dates and clips,
+  editable after the fact. Plus a "want to play" shelf for what's next.
+- **Clips with real audio layers** — game, Discord and microphone are
+  recorded as separate tracks. Keep the call, drop your mic, or ship
+  game audio only; your choice per clip. Game audio is isolated to the
+  game's own process, so Chrome and Spotify never leak in.
+- **Trim before you save** — cut the saved minutes down to the part
+  that matters, right in the overlay, with a preview player.
+- **Score seal** — optionally burn a trophy stamp into the clip: your
+  score, the game, the date, your signature. Off by default.
+- **Your Steam library, already there** — installed games are read
+  locally, covers included, no API key and no account linking.
+  Discover shows what's popular on Steam and searches the catalog for
+  games you don't own yet.
+- **Friends and community (optional)** — sign in with Discord to sync
+  your diary between PCs, see friends' endings, and open a game page
+  with the community's average rating and reviews. Link a Discord
+  channel and shared endings can be announced there by the Hundy bot.
+- **Light and out of the way** — a tray app. Closing the window
+  minimizes it; starting with Windows is your choice. Capture uses
+  your GPU's hardware encoder (NVENC, AMF or Quick Sync) when
+  available, so the buffer costs almost nothing while you play.
 
-## Build on Windows
+## Screenshots
 
-Prerequisites: [Rust](https://rustup.rs) (MSVC toolchain), Visual Studio
-C++ Build Tools, WebView2 (preinstalled on Windows 11), and the Tauri
-CLI. ffmpeg on PATH is only for dev capture; release builds bundle it.
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/quick-log.png" alt="Quick-log overlay over the game">
+      <br><em>The quick-log overlay: one hotkey, your score, a line about it — without leaving the game.</em>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/library.png" alt="Steam library detected on this PC">
+      <br><em>Your installed Steam games, read locally with covers. Click a cover to log it as finished.</em>
+    </td>
+  </tr>
+</table>
+
+![Discover — popular now on Steam](docs/screenshots/discover.png)
+
+*Discover shows what's popular on Steam and searches the catalog for
+games you finished elsewhere — or want to finish next.*
+
+## Download
+
+Grab the Windows installer from the
+[latest release](https://github.com/DannyahIA/hundy/releases/latest).
+Hundy updates itself from there, and ffmpeg — the capture engine —
+ships inside the installer, so there's nothing else to set up.
+
+**Requirements**
+
+- Windows 10 (version 2004 or newer) or Windows 11. Hundy is a
+  Windows app; other platforms are not supported yet.
+- A Steam library is optional but recommended — it's how Hundy
+  detects the game you just finished.
+- Borderless-windowed mode captures best; exclusive fullscreen can
+  fight the capture.
+- Disk space for your clips: a full five-minute 1080p60 clip is
+  roughly 375 MB before trimming, less for quiet scenes. Clips live
+  in your Videos folder by default (`Videos\Savepoint` in current
+  builds, from before the rename) and the folder is configurable.
+
+## Privacy, plainly
+
+- **Signed out, everything stays on your PC.** Diary, shelf, clips,
+  settings — nothing uploads, no account needed.
+- **Clips stay local.** Even with an account, sync carries diary and
+  shelf metadata only (game, rating, review, dates). Clip files never
+  sync; an entry opened on another PC simply has no clip there.
+- **Sharing is a separate, explicit action.** Only endings you choose
+  to share reach friends, the community or the Discord bot — and a
+  shared clip is a short prepared excerpt (game audio only), never
+  the raw capture with your Discord and microphone tracks.
+- **Analytics are opt-in and content-free** — named events only, off
+  by default, and declining stores nothing.
+
+The full detail is in [docs/PRIVACY.md](docs/PRIVACY.md), with the
+data inventory in [docs/DATA-INVENTORY.md](docs/DATA-INVENTORY.md)
+and terms in [docs/TERMS.md](docs/TERMS.md).
+
+## Honest limits
+
+- Windows only for now, and Steam is the only library Hundy reads
+  automatically (anything else can be logged manually or via IGDB).
+- Discord gets its own audio layer only if it's running when capture
+  starts; open it later and it joins after a capture restart.
+- Discover and catalog search need an internet connection; the diary
+  itself works fully offline.
+- Hundy is young (0.4.x) and built by one person. Expect rough
+  edges, and expect them to get fixed.
+
+---
+
+## For developers
+
+Hundy is a [Tauri](https://tauri.app) app: a Rust shell, a portable
+Rust core, and a plain HTML/CSS/JS frontend with no build step.
+Capture is an ffmpeg sidecar (Desktop Duplication, hardware encoder
+probed at startup: NVENC > AMF > Quick Sync > software fallback);
+audio layers are captured natively via WASAPI process loopback.
+Account sync, friends and the game page run on Supabase; analytics
+are opt-in PostHog. The design system (editorial brutalism, Anton +
+Inter, one user-chosen accent) is documented in
+[docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md), and where the project
+is headed lives in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+**Build on Windows** — prerequisites: [Rust](https://rustup.rs)
+(MSVC toolchain), Visual Studio C++ Build Tools, WebView2
+(preinstalled on Windows 11) and the Tauri CLI. Dev builds use
+ffmpeg from PATH if present; release builds bundle the pinned LGPL
+build (see [docs/FFMPEG.md](docs/FFMPEG.md)).
 
 ```powershell
 cargo install tauri-cli --version "^2"
-git clone <this repo>
-cd savepoint
-cargo tauri dev     # run in development (ffmpeg from PATH if present)
+git clone https://github.com/DannyahIA/hundy.git
+cd hundy
+cargo tauri dev     # run in development
 # Release: fetch the pinned bundled ffmpeg, then build with it
 powershell -ExecutionPolicy Bypass -File scripts\fetch-ffmpeg.ps1
 cargo tauri build --config src-tauri\tauri.release.conf.json
 ```
 
-## Development
+**Tests**
 
 ```bash
 cargo test -p savepoint-core   # portable logic: Steam parsing, diary, clip ring planning
 ```
 
-Layout:
+**Layout**
 
-- `crates/savepoint-core` — portable, unit-tested logic (Steam library
-  parsing, diary store, rating validation, segment ring planning,
-  running-game matching, storefront popular/search parsing, settings, trim and score-card planning).
-- `src-tauri` — Tauri shell: commands, global hotkey, foreground-window
-  detection (`cfg(windows)`), ffmpeg capture, WASAPI audio layers, tray.
+- `crates/savepoint-core` — portable, unit-tested logic (Steam
+  library parsing, diary store, rating validation, segment ring
+  planning, running-game matching, catalog parsing, settings, trim
+  and score-seal planning).
+- `src-tauri` — Tauri shell: commands, global hotkey,
+  foreground-window detection, ffmpeg capture, WASAPI audio layers,
+  tray.
 - `src` — frontend, plain HTML/CSS/JS, no build step.
+
+Crate and identifier names still carry the old Savepoint name
+internally — they're invisible to users and renaming them would break
+installed copies' data and updates, so they stay. The rename plan and
+its reasoning are in [docs/RENAME-HUNDY.md](docs/RENAME-HUNDY.md).
 
 ## License
 
 MIT. See [LICENSE](LICENSE). Bundled FFmpeg is LGPL; see
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Privacy:
-[docs/PRIVACY.md](docs/PRIVACY.md), security model:
-[docs/SECURITY.md](docs/SECURITY.md), data inventory:
-[docs/DATA-INVENTORY.md](docs/DATA-INVENTORY.md), terms:
-[docs/TERMS.md](docs/TERMS.md).
-
-## Catalog, Discord bot and external clips
-
-- **Any-platform catalog:** Discover now also searches IGDB (bring
-  your own free Twitch/IGDB key, Settings → Game catalog; see
-  [docs/CATALOG.md](docs/CATALOG.md)) or takes a manual entry. You
-  mark the platform yourself — no Epic/GOG/console connectors, no
-  account linking. Steam library/Discover remain the shortcut.
-- **Cover cache:** covers are cached locally as resized WebP
-  thumbnails (Settings → Cover cache shows size and clears it).
-- **Discord bot:** link a channel in Settings and shared endings
-  can be announced there by the Savepoint bot. Setup for the
-  maintainer is in [docs/DISCORD-BOT.md](docs/DISCORD-BOT.md);
-  only explicitly shared endings are ever sent.
-- **External clip links:** a log can carry a YouTube/Streamable/
-  Vimeo link instead of uploading media; the community sees the
-  embed. Design and the R2 upgrade path:
-  [docs/MEDIA-SHARING.md](docs/MEDIA-SHARING.md).
-- **Game page:** catalog logs carry their IGDB id, and every
-  shared post with one opens a Letterboxd-style game page —
-  community average and rating distribution (only from posts
-  shared publicly, average hidden until 3 people rated), friends'
-  ratings on top, public reviews, and want/playing counts from an
-  explicit public mark on the page. Your private diary and shelf
-  never feed the aggregates. Needs `supabase/013_game_page.sql`.
-- **Analytics:** named events only, opt-in, no content — contract
-  and full event list in [docs/ANALYTICS.md](docs/ANALYTICS.md).
-  The public project API key ships in `src/posthog-config.js`
-  (ingest-only, cannot read data; emptying it = fully off, no banner).
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Security model:
+[docs/SECURITY.md](docs/SECURITY.md).
