@@ -22,8 +22,8 @@
     catch { return null; }
   };
   async function call(path, { method = 'GET', body } = {}) {
-    const s = load();
-    if (!s || !cfg.url) throw new Error('not signed in');
+    if (!load() || !cfg.url) throw new Error('not signed in');
+    const s = await window.HundySession.fresh();
     const res = await fetch(cfg.url + path, {
       method, signal: AbortSignal.timeout(30000),
       headers: { apikey: cfg.key, Authorization: 'Bearer ' + s.access, 'Content-Type': 'application/json' },

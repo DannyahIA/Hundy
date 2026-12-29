@@ -37,7 +37,7 @@ window.SPLegal = {
   ],
   [
    "li",
-   "6. **Catálogo IGDB.** A busca no catálogo é opcional e usa suas próprias credenciais gratuitas da Twitch/IGDB, guardadas só neste PC e enviadas apenas à Twitch/IGDB junto com os termos que você buscar. Você é responsável pelas suas credenciais e por respeitar os termos da Twitch/IGDB; não compartilhe seu Client Secret. Adicionar jogos manualmente não exige conta nem credenciais."
+   "6. **Catálogo IGDB.** A busca no catálogo é opcional. Logado, ela roda pelo servidor do Hundy (proxy) e só o termo buscado é enviado; nenhuma chave sua é necessária. Deslogado, você pode usar suas próprias credenciais gratuitas da Twitch/IGDB, guardadas só neste PC e enviadas apenas à Twitch/IGDB junto com os termos que você buscar — nesse caso você é responsável pelas suas credenciais e por respeitar os termos da Twitch/IGDB; não compartilhe seu Client Secret. Adicionar jogos manualmente não exige conta nem credenciais."
   ],
   [
    "li",
@@ -89,7 +89,7 @@ window.SPLegal = {
   ],
   [
    "li",
-   "6. **IGDB catalog.** Catalog search is optional and uses your own free Twitch/IGDB credentials, stored only on this PC and sent only to Twitch/IGDB together with the terms you search. You are responsible for your credentials and for following Twitch/IGDB terms; do not share your Client Secret. Adding games manually needs no account or credentials."
+   "6. **IGDB catalog.** Catalog search is optional. Signed in, it runs through the Hundy server (proxy) and only the search term is sent; no key of yours is needed. Signed out, you may use your own free Twitch/IGDB credentials, stored only on this PC and sent only to Twitch/IGDB together with the terms you search — then you are responsible for your credentials and for following Twitch/IGDB terms; do not share your Client Secret. Adding games manually needs no account or credentials."
   ],
   [
    "li",
@@ -119,7 +119,7 @@ window.SPLegal = {
  "privacy": [
   [
    "p",
-   "**Aviso honesto / Honest notice:** este texto foi redigido a partir do inventário real de dados do app e ainda **não passou por revisão jurídica**. Antes de lançamento público, o controlador deve revisá-lo, idealmente com advogado. This text was drafted from the app's real data inventory and has **not had legal review yet**. Before public launch the controller should have it reviewed, ideally by a lawyer.  Versão: 2026-12-27.2 (rascunho). Público inicial brasileiro: o texto em português é o principal; o inglês é espelho."
+   "**Aviso honesto / Honest notice:** este texto foi redigido a partir do inventário real de dados do app e ainda **não passou por revisão jurídica**. Antes de lançamento público, o controlador deve revisá-lo, idealmente com advogado. This text was drafted from the app's real data inventory and has **not had legal review yet**. Before public launch the controller should have it reviewed, ideally by a lawyer.  Versão: 2026-12-29.1 (rascunho). Público inicial brasileiro: o texto em português é o principal; o inglês é espelho."
   ],
   [
    "h2",
@@ -159,7 +159,7 @@ window.SPLegal = {
   ],
   [
    "p",
-   "Compartilhar é uma ação separada: compartilhar uma entrada (ou o compartilhamento automático na audiência padrão que você escolheu) envia uma cópia da entrada — jogo, nota, review resumida, spoiler, visibilidade, plataforma, capa e link externo — e, se houver, um clipe preparado (primeiros 30s, 720p, só áudio do jogo; exceção: um mp4 anexado de até 5 MiB sobe inteiro se o ffmpeg estiver ausente, e a interface avisa) e/ou um print. Ligar as estatísticas anônimas é outra escolha separada, desligada por padrão."
+   "Compartilhar é uma ação separada: compartilhar uma entrada (ou o compartilhamento automático na audiência padrão que você escolheu) envia uma cópia da entrada — jogo, nota, review resumida, spoiler, visibilidade, plataforma, capa, link externo, data em que zerou e horas jogadas (quando registradas) — e, se houver, um clipe preparado (primeiros 30s, 720p, só áudio do jogo; exceção: um mp4 anexado de até 5 MiB sobe inteiro se o ffmpeg estiver ausente, e a interface avisa) e/ou um print. Ligar as estatísticas anônimas é outra escolha separada, desligada por padrão."
   ],
   [
    "h3",
@@ -204,7 +204,7 @@ window.SPLegal = {
    "row",
    [
     "Entradas compartilhadas",
-    "Jogo, nota, review, spoiler, visibilidade, plataforma, capa, link externo, clipe preparado (30s) e/ou print que você compartilhou",
+    "Jogo, nota, review, spoiler, visibilidade, plataforma, capa, link externo, data em que zerou, horas jogadas (quando registradas), clipe preparado (30s) e/ou print que você compartilhou",
     "Feed de amigos/comunidade que você escolheu",
     "Consentimento (art. 7º, I), revogável apagando a entrada/conta"
    ]
@@ -240,9 +240,9 @@ window.SPLegal = {
    "row",
    [
     "Catálogo IGDB (opcional)",
-    "Termos de busca que você digita; suas credenciais Twitch/IGDB ficam só neste PC",
+    "Termos de busca que você digita; logado, a busca passa pelo servidor do Hundy (Supabase) até a IGDB; credenciais próprias opcionais ficam só neste PC",
     "Encontrar qualquer jogo, de qualquer plataforma",
-    "Execução do que você pediu ao buscar, com suas próprias credenciais"
+    "Execução do que você pediu ao buscar"
    ]
   ],
   [
@@ -252,6 +252,15 @@ window.SPLegal = {
     "Eventos nomeados anônimos (lista completa no fim), UUID aleatório por instalação",
     "Entender quais telas/ações são usadas",
     "Consentimento (art. 7º, I), desligado por padrão, revogável nas Configurações"
+   ]
+  ],
+  [
+   "row",
+   [
+    "Site oficial (só com aceite no banner de cookies)",
+    "Visualizações de página, cliques e rolagem (mapa de calor), replay de sessão mascarado, eventos de download/CTA, IP e dados técnicos do navegador",
+    "Entender como o site é usado e onde as pessoas travam antes de baixar",
+    "Consentimento (art. 7º, I), nada carrega antes do aceite, revogável em \"Configurações de cookies\" no rodapé do site"
    ]
   ],
   [
@@ -293,7 +302,7 @@ window.SPLegal = {
   ],
   [
    "p",
-   "Buscar no catálogo é opcional e usa **suas próprias credenciais** gratuitas de desenvolvedor Twitch (Client ID e Client Secret), que você cola no app. Elas ficam guardadas **só no armazenamento local deste PC**, são enviadas apenas à Twitch (para obter o token de acesso) e nunca vão para o Supabase nem para nós; remover as chaves nas Configurações as apaga deste PC. Quando você busca, o termo digitado é enviado à IGDB (serviço da Twitch) para retornar resultados, e as capas são carregadas do CDN da IGDB. Nada do seu diário/shelf é enviado na busca. Buscas e resultados recentes ficam em cache local por 7 dias. Se você escolher um jogo do catálogo, o ID IGDB, a capa e a plataforma que você marcar passam a fazer parte da entrada/shelf — e aí seguem as regras de sincronização/compartilhamento acima. Adicionar jogo manualmente não envia nada."
+   "Buscar no catálogo é opcional. **Logado**, a busca passa pelo servidor do Hundy (uma função no Supabase que guarda a credencial da Twitch só no servidor): o termo digitado e sua sessão vão para essa função, que repassa o termo à IGDB (serviço da Twitch) e devolve os resultados; buscas repetidas podem vir de um cache curto no servidor (10 minutos, só resultados públicos do catálogo). **Deslogado**, você pode colar **suas próprias credenciais** gratuitas de desenvolvedor Twitch (Client ID e Client Secret): elas ficam **só no armazenamento local deste PC**, são enviadas apenas à Twitch (para obter o token de acesso) e nunca vão para o Supabase nem para nós; remover as chaves nas Configurações as apaga deste PC. Nos dois caminhos, as capas são carregadas do CDN da IGDB e nada do seu diário/shelf é enviado na busca. Buscas e resultados recentes ficam em cache local por 7 dias. Se você escolher um jogo do catálogo, o ID IGDB, a capa e a plataforma que você marcar passam a fazer parte da entrada/shelf — e aí seguem as regras de sincronização/compartilhamento acima. Adicionar jogo manualmente não envia nada."
   ],
   [
    "h3",
@@ -302,6 +311,10 @@ window.SPLegal = {
   [
    "p",
    "O app desktop **não usa cookies de navegador**. Ele usa armazenamento local do WebView (equivalente a cookies): sessão de login, URL de webhook do Discord que você colou, suas credenciais IGDB e o cache de buscas do catálogo, a preferência de anúncio do bot, o aceite dos termos e a escolha/fila das estatísticas anônimas. Sair da conta apaga a sessão local (não o diário); desligar as estatísticas apaga a fila e o identificador anônimo; remover as chaves IGDB as apaga deste PC."
+  ],
+  [
+   "p",
+   "O **site oficial** guarda só a sua escolha do banner de cookies e o idioma escolhido, no armazenamento local do navegador. **Nada do PostHog carrega antes do aceite**: sem aceite, nenhuma requisição vai para o PostHog. Se você aceitar, o PostHog passa a usar cookies e armazenamento local próprios para medir visualizações de página, cliques e rolagem (mapa de calor), eventos de download e de botões principais, e replay de sessão com **todo o texto e todos os campos mascarados** por padrão. Você pode mudar de ideia a qualquer momento em \"Configurações de cookies\", no rodapé do site: revogar para a coleta na hora, apaga os cookies e o armazenamento do PostHog neste navegador e recarrega a página sem o script. Sinal de Global Privacy Control ou Do Not Track sem escolha guardada é tratado como recusa, sem banner; um aceite explícito no rodapé pode mudar isso."
   ],
   [
    "h3",
@@ -317,11 +330,11 @@ window.SPLegal = {
   ],
   [
    "li",
-   "**PostHog** — estatísticas anônimas, só com seu consentimento. Região: Estados Unidos (AWS us-east-1): transferência internacional."
+   "**PostHog** — estatísticas do app e, com aceite no banner, medição do site oficial (visualizações, cliques/mapa de calor, replay mascarado), só com seu consentimento. Região: Estados Unidos (AWS us-east-1): transferência internacional."
   ],
   [
    "li",
-   "**IGDB/Twitch** — só se você configurar suas chaves e buscar no catálogo: recebe os termos de busca e suas credenciais (para o token). Sem isso, nada vai para lá."
+   "**IGDB/Twitch** — só quando você busca no catálogo: recebe os termos de busca (logado, via servidor do Hundy; deslogado com chaves próprias, direto, com suas credenciais para o token). Sem buscar, nada vai para lá."
   ],
   [
    "li",
@@ -341,7 +354,7 @@ window.SPLegal = {
   ],
   [
    "p",
-   "Apagar uma entrada do diário ou um item da shelf cria um marcador de exclusão (\"tombstone\") para a exclusão se propagar aos seus outros dispositivos: o conteúdo (jogo, nota, review etc.) é limpo do marcador, restando só o identificador e as datas necessários para não ressuscitar a entrada; esse marcador mínimo fica até você apagar a conta. Apagar uma entrada **compartilhada** a tira do feed na hora e a guarda numa lixeira (\"Recently deleted\" no Perfil) por **7 dias**, pra você poder restaurar; depois disso a entrada e o clipe/print enviados são apagados definitivamente do servidor. Você pode apagar definitivamente antes dos 7 dias na mesma tela. Mensagens já postadas pelo bot ou via webhook no Discord não são apagadas por nós (ver acima). Backups dos provedores podem reter cópias por período limitado conforme a política do Supabase para o plano em uso. Estatísticas anônimas: 1 ano (plano gratuito do PostHog)."
+   "Apagar uma entrada do diário ou um item da shelf cria um marcador de exclusão (\"tombstone\") para a exclusão se propagar aos seus outros dispositivos: o conteúdo (jogo, nota, review etc.) é limpo do marcador, restando só o identificador e as datas necessários para não ressuscitar a entrada; esse marcador mínimo fica até você apagar a conta. Apagar uma entrada **compartilhada** a tira do feed na hora e a guarda numa lixeira (\"Recently deleted\" no Perfil) por **7 dias**, pra você poder restaurar; depois disso a entrada e o clipe/print enviados são apagados definitivamente do servidor. Você pode apagar definitivamente antes dos 7 dias na mesma tela. Mensagens já postadas pelo bot ou via webhook no Discord não são apagadas por nós (ver acima). Backups dos provedores podem reter cópias por período limitado conforme a política do Supabase para o plano em uso. Estatísticas anônimas: 1 ano (plano gratuito do PostHog). Replays de sessão do site: até 30 dias."
   ],
   [
    "h3",
@@ -405,7 +418,7 @@ window.SPLegal = {
   ],
   [
    "p",
-   "Sharing is a separate action: sharing an entry (or auto-share under the default audience you chose) sends a copy of the entry — game, rating, shortened review, spoiler flag, visibility, platform, cover, external link — plus, if present, a prepared clip (first 30 s, 720p, game audio only; exception: an attached mp4 up to 5 MiB uploads whole if ffmpeg is missing, and the UI says so) and/or a screenshot. Turning on anonymous stats is another separate choice, off by default."
+   "Sharing is a separate action: sharing an entry (or auto-share under the default audience you chose) sends a copy of the entry — game, rating, shortened review, spoiler flag, visibility, platform, cover, external link, finished date and hours played (when recorded) — plus, if present, a prepared clip (first 30 s, 720p, game audio only; exception: an attached mp4 up to 5 MiB uploads whole if ffmpeg is missing, and the UI says so) and/or a screenshot. Turning on anonymous stats is another separate choice, off by default."
   ],
   [
    "h3",
@@ -421,7 +434,7 @@ window.SPLegal = {
   ],
   [
    "p",
-   "Account/community data (Discord id, username, avatar — `identify` scope, no email; friend code) to run sign-in, profiles and friendships: contract performance. Private account sync (diary and shelf metadata above, no clip/screenshot files or paths) so your diary/shelf follow your account across devices: contract performance — it is the service signing in activates. Entries you share (game, rating, review, spoiler flag, visibility, platform, cover, external link, prepared 30 s clip and/or screenshot): consent, revocable by deleting the entry or account. Top 10 favorites, kudos, friendships, blocks and reports: contract/ consent when using the feature, legitimate interest for blocks/ reports. Optional Discord bot (linked guild/channel ids and names, one-use 15-minute link code, and the shared entry it posts): consent, revocable by unlinking or turning announcements off. Game-page aggregates (ratings/reviews from **public** posts and public want/playing marks you set with the page button): consent, given by posting publicly / marking. Optional IGDB catalog (search terms you type; your Twitch/IGDB credentials stay on this PC): performing what you asked when you search, with your own credentials. Anonymous usage stats (named events, full list below, random per-install UUID): consent, off by default, revocable in Settings. Provider technical logs (e.g. request IPs): legitimate interest, limited to operating and protecting the service. We do not sell data, run targeted ads, collect sensitive data, or ask for email."
+   "Account/community data (Discord id, username, avatar — `identify` scope, no email; friend code) to run sign-in, profiles and friendships: contract performance. Private account sync (diary and shelf metadata above, no clip/screenshot files or paths) so your diary/shelf follow your account across devices: contract performance — it is the service signing in activates. Entries you share (game, rating, review, spoiler flag, visibility, platform, cover, external link, finished date, hours played when recorded, prepared 30 s clip and/or screenshot): consent, revocable by deleting the entry or account. Top 10 favorites, kudos, friendships, blocks and reports: contract/ consent when using the feature, legitimate interest for blocks/ reports. Optional Discord bot (linked guild/channel ids and names, one-use 15-minute link code, and the shared entry it posts): consent, revocable by unlinking or turning announcements off. Game-page aggregates (ratings/reviews from **public** posts and public want/playing marks you set with the page button): consent, given by posting publicly / marking. Optional IGDB catalog (search terms you type; signed in, search passes through the Hundy server on Supabase to IGDB; optional own credentials stay on this PC): performing what you asked when you search. Anonymous usage stats (named events, full list below, random per-install UUID): consent, off by default, revocable in Settings. Official website measurement (page views, clicks/heatmap, masked session replay, download/CTA events, IP and browser technical data): consent via the cookie banner, nothing loads before acceptance, revocable under \"Cookie settings\" in the site footer. Provider technical logs (e.g. request IPs): legitimate interest, limited to operating and protecting the service. We do not sell data, run targeted ads, collect sensitive data, or ask for email."
   ],
   [
    "h3",
@@ -449,7 +462,7 @@ window.SPLegal = {
   ],
   [
    "p",
-   "Catalog search is optional and uses **your own** free Twitch developer credentials (Client ID and Client Secret), which you paste into the app. They are stored **only in this PC's local storage**, sent only to Twitch (to obtain the access token), and never go to Supabase or to us; removing the keys in Settings deletes them from this PC. When you search, the term you typed is sent to IGDB (a Twitch service) to return results, and covers load from IGDB's CDN. Nothing from your diary/shelf is sent with a search. Recent searches and results are cached locally for 7 days. If you pick a catalog game, its IGDB id, cover and the platform you mark become part of the entry/shelf — and then follow the sync/share rules above. Adding a game manually sends nothing."
+   "Catalog search is optional. **Signed in**, search runs through the Hundy server (a Supabase function holding the Twitch credential server-side only): the term you typed and your session go to that function, which forwards the term to IGDB (a Twitch service) and returns the results; repeat searches may come from a short server cache (10 minutes, public catalog results only). **Signed out**, you can paste **your own** free Twitch developer credentials (Client ID and Client Secret): they are stored **only in this PC's local storage**, sent only to Twitch (to obtain the access token), and never go to Supabase or to us; removing the keys in Settings deletes them from this PC. Either way, covers load from IGDB's CDN and nothing from your diary/shelf is sent with a search. Recent searches and results are cached locally for 7 days. If you pick a catalog game, its IGDB id, cover and the platform you mark become part of the entry/shelf — and then follow the sync/share rules above. Adding a game manually sends nothing."
   ],
   [
    "h3",
@@ -457,7 +470,11 @@ window.SPLegal = {
   ],
   [
    "p",
-   "No browser cookies. The WebView keeps local storage (the desktop equivalent): sign-in session, your Discord webhook URL, your IGDB credentials and catalog search cache, the bot announcement preference, terms acceptance, and the analytics choice/queue. Sign-out deletes the local session (not the diary); turning stats off deletes the queue and anonymous id; removing the IGDB keys deletes them from this PC."
+   "The desktop app uses no browser cookies. The WebView keeps local storage (the desktop equivalent): sign-in session, your Discord webhook URL, your IGDB credentials and catalog search cache, the bot announcement preference, terms acceptance, and the analytics choice/queue. Sign-out deletes the local session (not the diary); turning stats off deletes the queue and anonymous id; removing the IGDB keys deletes them from this PC."
+  ],
+  [
+   "p",
+   "The **official website** stores only your cookie-banner choice and chosen language, in the browser's local storage. **Nothing from PostHog loads before acceptance**: without it, zero requests go to PostHog. If you accept, PostHog uses its own cookies and local storage to measure page views, clicks and scrolling (heatmap), download and main-button events, and session replay with **all text and all inputs masked** by default. You can change your mind any time under \"Cookie settings\" in the site footer: revoking stops collection immediately, deletes PostHog cookies and storage in this browser, and reloads the page without the script. A Global Privacy Control or Do Not Track signal with no stored choice is treated as a decline, with no banner; an explicit accept in the footer can override it."
   ],
   [
    "h3",
@@ -465,7 +482,7 @@ window.SPLegal = {
   ],
   [
    "p",
-   "Supabase (database, auth, private sync, community clip/screenshot storage; project region: the Americas — international transfer, outside Brazil), Discord (OAuth sign-in; the bot in channels you link; webhook only if you configure it), PostHog (anonymous stats, consent only; region United States (AWS us-east-1): international transfer), IGDB/Twitch (only if you configure your keys and search the catalog: receives your search terms and your credentials for the token; otherwise nothing goes there), Steam/Valve (cover art and search; receives your Discover search terms and game ids, no Steam login). Every network request exposes your IP to the receiving service, as with any app; we do not collect or store IPs ourselves."
+   "Supabase (database, auth, private sync, community clip/screenshot storage; project region: the Americas — international transfer, outside Brazil), Discord (OAuth sign-in; the bot in channels you link; webhook only if you configure it), PostHog (app stats and, with banner acceptance, official-site measurement — page views, clicks/heatmap, masked replay — consent only; region United States (AWS us-east-1): international transfer), IGDB/Twitch (only when you search the catalog: receives your search terms — signed in, via the Hundy server; signed out with your own keys, directly, with your credentials for the token; otherwise nothing goes there), Steam/Valve (cover art and search; receives your Discover search terms and game ids, no Steam login). Every network request exposes your IP to the receiving service, as with any app; we do not collect or store IPs ourselves."
   ],
   [
    "h3",
@@ -477,7 +494,7 @@ window.SPLegal = {
   ],
   [
    "p",
-   "Deleting a diary entry or shelf item creates a deletion marker (\"tombstone\") so the deletion propagates to your other devices: the content (game, rating, review, etc.) is cleared from the marker, leaving only the identifier and dates needed to keep the entry from coming back; that minimal marker stays until you delete the account. Deleting a **shared** entry removes it from the feed immediately and keeps it in a trash (\"Recently deleted\" in Profile) for **7 days** so you can restore it; after that the entry and its uploaded clip/screenshot are permanently deleted from the server. You can delete permanently before the 7 days on the same screen. Messages already posted by the bot or via webhook to Discord are not deleted by us (see above). Provider backups may retain copies for a limited period, per Supabase's policy for the plan in use. Anonymous stats retention: 1 year (PostHog free plan)."
+   "Deleting a diary entry or shelf item creates a deletion marker (\"tombstone\") so the deletion propagates to your other devices: the content (game, rating, review, etc.) is cleared from the marker, leaving only the identifier and dates needed to keep the entry from coming back; that minimal marker stays until you delete the account. Deleting a **shared** entry removes it from the feed immediately and keeps it in a trash (\"Recently deleted\" in Profile) for **7 days** so you can restore it; after that the entry and its uploaded clip/screenshot are permanently deleted from the server. You can delete permanently before the 7 days on the same screen. Messages already posted by the bot or via webhook to Discord are not deleted by us (see above). Provider backups may retain copies for a limited period, per Supabase's policy for the plan in use. Anonymous stats retention: 1 year (PostHog free plan). Website session replays: up to 30 days."
   ],
   [
    "h3",
@@ -522,6 +539,10 @@ window.SPLegal = {
   [
    "li",
    "Account, sync and community / Conta, sincronização e comunidade: `account_signin_started`, `account_signin_completed`, `account_signin_failed`, `account_signed_out`, `sync_completed`, `sync_failed`, `community_feed_viewed`, `friend_invite_sent`, `friend_accepted`, `kudos_given`, `user_blocked`, `user_reported`, `discord_bot_linked`, `discord_bot_unlinked`, `game_page_viewed`, `game_want_marked`."
+  ],
+  [
+   "p",
+   "Website measurement is separate from the app events above. Only after cookie-banner acceptance, the official site sends PostHog: page views and page-leave, autocaptured clicks on public page elements, heatmap click/scroll coordinates, named `download_clicked` and `cta_clicked` events (button placement and language only), `site_consent_granted`, and masked session replay (all text and inputs hidden; public images and layout remain visible). Every site event carries `surface=website` so it never mixes with app events. / A medição do site é separada dos eventos do app acima. Só depois do aceite no banner de cookies, o site oficial envia ao PostHog: visualizações de página e saída, cliques autocapturados em elementos públicos da página, coordenadas de clique/rolagem do mapa de calor, eventos nomeados `download_clicked` e `cta_clicked` (só posição do botão e idioma), `site_consent_granted` e replay de sessão mascarado (todo texto e campos ocultos; imagens públicas e layout continuam visíveis). Todo evento do site carrega `surface=website` para nunca se misturar com eventos do app."
   ]
  ]
 };

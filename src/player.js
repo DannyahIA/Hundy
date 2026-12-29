@@ -229,14 +229,19 @@
   const clip = document.getElementById('detailClip');
   if (clip) {
     const panel = clip.closest('.modal-detail');
-    const readonly = document.getElementById('detailReadonly');
     const ratingRow = panel && panel.querySelector('.detail-rating-row');
-    if (readonly && ratingRow) {
-      readonly.prepend(document.getElementById('detailCover'), clip, ratingRow);
-    }
+    /* Hero owns cover + rating now (Dan, 2026-12-29): the player
+       gets a clone of the score, the hero keeps the original. */
     new MutationObserver(() => {
       const video = clip.querySelector(':scope > video');
-      if (video) enhance(video, { scoreEl: ratingRow, source: 'detail' });
+      if (!video) return;
+      let scoreEl = null;
+      if (ratingRow) {
+        scoreEl = ratingRow.cloneNode(true);
+        scoreEl.removeAttribute('id');
+        scoreEl.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+      }
+      enhance(video, { scoreEl, source: 'detail' });
     }).observe(clip, { childList: true });
   }
 })();

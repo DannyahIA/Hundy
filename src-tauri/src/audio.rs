@@ -335,12 +335,7 @@ impl AudioCapture {
     /// Otherwise the system source itself (exclude Discord, else
     /// plain render loopback).
     #[cfg(windows)]
-    fn game_sources(
-        &self,
-    ) -> (
-        windows_impl::TrackSource,
-        Option<windows_impl::TrackSource>,
-    ) {
+    fn game_sources(&self) -> (windows_impl::TrackSource, Option<windows_impl::TrackSource>) {
         use windows_impl::TrackSource;
         let system = match self.discord_pid {
             Some(pid) => (
@@ -374,10 +369,7 @@ impl AudioCapture {
         source: windows_impl::TrackSource,
         fallback: Option<windows_impl::TrackSource>,
     ) -> Result<(), String> {
-        let ring_dir = self
-            .ring_dir
-            .clone()
-            .ok_or("audio ring not configured")?;
+        let ring_dir = self.ring_dir.clone().ok_or("audio ring not configured")?;
         let segment_secs = self.segment_secs;
         let stop = Arc::new(AtomicBool::new(false));
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
@@ -401,9 +393,8 @@ impl AudioCapture {
             Ok(Ok(())) => {
                 if !self.active_tracks.contains(&kind) {
                     self.active_tracks.push(kind);
-                    self.active_tracks.sort_by_key(|k| {
-                        AudioTrackKind::ALL.iter().position(|a| a == k)
-                    });
+                    self.active_tracks
+                        .sort_by_key(|k| AudioTrackKind::ALL.iter().position(|a| a == k));
                 }
                 self.threads.push((kind, stop, handle));
                 Ok(())
@@ -514,9 +505,7 @@ impl AudioCapture {
         let names: Vec<&str> = self.active_tracks.iter().map(|k| k.title()).collect();
         let isolation = match (self.mode, self.game_pid) {
             (GameAudioMode::Isolated, Some(_)) => " (game isolated to its process)",
-            (GameAudioMode::Isolated, None) => {
-                " (game layer: system until a game is detected)"
-            }
+            (GameAudioMode::Isolated, None) => " (game layer: system until a game is detected)",
             (GameAudioMode::System, _) => " (game layer: system minus Discord)",
         };
         self.message = if names.is_empty() {
@@ -576,7 +565,9 @@ impl Default for AudioCapture {
 #[cfg(windows)]
 mod windows_impl {
     use super::*;
-    use wasapi::{AudioCaptureClient, AudioClient, Direction, Handle, SampleType, StreamMode, WaveFormat};
+    use wasapi::{
+        AudioCaptureClient, AudioClient, Direction, Handle, SampleType, StreamMode, WaveFormat,
+    };
 
     #[derive(Clone, Copy)]
     pub enum TrackSource {
@@ -803,10 +794,7 @@ mod tests {
 
     #[test]
     fn writer_pads_rotates_and_patches_headers() {
-        let dir = std::env::temp_dir().join(format!(
-            "hundy-audio-test-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("hundy-audio-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // Start 3 s into a 10 s grid cell: head must be silence-padded.
         let start = 1_700_000_003.0;
@@ -832,19 +820,13 @@ mod tests {
 
     #[test]
     fn read_and_prune_audio_segments() {
-        let dir = std::env::temp_dir().join(format!(
-            "hundy-audio-prune-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("hundy-audio-prune-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let game_dir = dir.join("audio-game");
         std::fs::create_dir_all(&game_dir).expect("mkdir");
         for start in [100u64, 110, 120] {
-            std::fs::write(
-                game_dir.join(audio_segment_filename(start)),
-                vec![0u8; 100],
-            )
-            .expect("segment");
+            std::fs::write(game_dir.join(audio_segment_filename(start)), vec![0u8; 100])
+                .expect("segment");
         }
         // At t=125 the 120 segment is still in progress: excluded.
         let segments = read_audio_segments(&dir, AudioTrackKind::Game, 10, 125);

@@ -9,26 +9,32 @@ Modules:
 
 - `src/catalog.js` → `window.SPCatalog` (search, credentials, local index, UI)
 - `src/cover-cache.js` → `window.SPCoverCache` (disk-cached cover thumbnails)
+- `supabase/functions/igdb-search/` → the signed-in search proxy
+  (Edge Function holding the Twitch secret server-side)
 
-## Why there is no built-in IGDB key
+## How search reaches IGDB
 
 IGDB access goes through Twitch OAuth: every request needs a **Client ID**
 and a bearer token minted from a **Client Secret**. A secret shipped inside
 a desktop app is not a secret — anyone can extract it from the binary or
-the webview bundle in minutes. If Hundy embedded one key for everyone:
+the webview bundle in minutes — so Hundy never embeds one. Two paths
+exist instead:
 
-- anyone could lift it and burn the quota (IGDB allows ~4 requests/second
-  per client) or get it revoked for abuse, breaking catalog search for
-  every user at once;
-- it would violate Twitch's developer terms, which expect each
-  application's secret to stay server-side;
-- The maintainer would personally own the fallout of a key that cannot be rotated without
-  shipping an update to everyone.
-
-So the honest v1 is **bring your own free key**: each user creates their
-own Twitch developer app (2 minutes, below) and pastes the keys into
-Hundy once. Manual entry works with no keys at all, so the catalog is
-an enhancement, never a gate.
+1. **Signed in (the normal path): the Hundy proxy.** The app sends the
+   search text plus its Supabase session JWT to the `igdb-search` Edge
+   Function, which verifies the user, rate-limits per user, serves
+   repeat queries from a short shared cache, and forwards a fixed-shape
+   Apicalypse query to IGDB with the maintainer's Twitch credentials,
+   held only as server secrets. No key, no key banner: search just
+   works. If the function is deployed but its secrets are missing it
+   answers `501 proxy_unconfigured`; if it is not deployed at all the
+   gateway answers 404. The app treats both the same: fall back to
+   path 2 when the user has keys, or say so honestly when they don't.
+2. **Signed out (fallback): bring your own free key.** Each user can
+   create their own Twitch developer app (2 minutes, below) and paste
+   the keys into Hundy once; search then goes through the Rust shell
+   directly. Manual entry works with no account and no keys, so the
+   catalog is an enhancement, never a gate.
 
 ## Getting your free Twitch / IGDB keys (step by step)
 
@@ -59,7 +65,9 @@ IGDB has no separate signup: IGDB API access *is* a Twitch developer app.
 
 That's it — no approval queue, no payment. Rate limit is roughly
 4 requests/second, far above what type-ahead search with debouncing and
-result caching uses.
+result caching uses. Signed-in users never need this; it is the
+signed-out fallback (and the same steps create the maintainer app
+whose credentials become the proxy's server secrets).
 
 ## Where the keys live, and the risk
 
@@ -89,8 +97,11 @@ and paste it in; the old one dies instantly.
 
 ## Privacy
 
-- Search text is sent to IGDB **only when you actually search** (typing in
-  the catalog box, debounced). Nothing is sent in the background.
+- Search text is sent **only when you actually search** (typing in the
+  catalog box, debounced): signed in, to the Hundy proxy (which
+  forwards it to IGDB); signed out with your own keys, to IGDB
+  directly. Nothing is sent in the background, and the proxy does not
+  log queries.
 - The query is just the text you typed. No diary entries, ratings,
   reviews, library contents, or identifiers go with it — the local-library
   matching (`indexLocal`/`searchLocal`) runs entirely on-device and its
@@ -105,55 +116,91 @@ and paste it in; the old one dies instantly.
   whether a platform was marked, `catalog_manual_entry`) — never the query
   text or the game's name. See `docs/ANALYTICS.md`.
 
-## Upgrade path: a proxy, when/if Hundy ships to others
+## The proxy (`igdb-search` Edge Function)
 
-BYO-key is right for a personal/finished-repo release, but it's friction
-for a public launch. The upgrade is a tiny server-side proxy that holds
-one secret properly:
+Implemented in `supabase/functions/igdb-search/index.ts`, following the
+same pattern as `discord-notify` (JWT verification on, caller verified
+via `/auth/v1/user`, in-memory brakes). It accepts only
+`{ "query": "..." }` from a signed-in user — fields are fixed
+server-side, so it cannot be turned into a general IGDB relay — and
+returns the raw IGDB games array, the same shape the Rust own-key path
+returns, so normalization downstream is identical. Brakes: 60
+searches/minute per user, a 10-minute shared result cache (public
+catalog data), and upstream spacing under IGDB's ~4 requests/second
+per client. The Twitch token is minted and cached server-side and
+never leaves the function. Search text is the only user data that
+transits; nothing from the diary/shelf is sent, and queries are not
+logged.
 
-1. Deploy a small function (Cloudflare Worker, Supabase Edge Function —
-   Hundy already uses Supabase for community features) with the Twitch
-   Client ID/Secret in server-side env vars.
-2. The function mints/caches the Twitch token server-side, accepts a
-   search query from the app, forwards the Apicalypse request to IGDB,
-   and returns normalized results. Add response caching (queries repeat a
-   lot) and per-user rate limiting; require the existing Supabase auth (or
-   an app token) so the proxy isn't an open IGDB relay.
-3. The app then needs no keys: `SPCatalog.search()` points at the proxy
-   instead of `api.igdb.com`, and the credential UI disappears. The
-   normalized result shape stays identical, so nothing downstream changes.
+Maintainer setup, once:
 
-Until that exists, do not "temporarily" embed a key — a leaked embedded
-secret can't be un-leaked from copies already downloaded.
+1. Create the Twitch developer app that belongs to Hundy (steps below;
+   name it e.g. `Hundy`). Its Client ID/Secret are the server
+   credentials — never paste them into the app or the repo.
+2. Store them as function secrets:
+   `supabase secrets set TWITCH_CLIENT_ID=... TWITCH_CLIENT_SECRET=...`
+3. Deploy with JWT verification on:
+   `supabase functions deploy igdb-search`
+4. Smoke test signed in: Discover → search a console-only title. Before
+   step 2/3 the app honestly reports the catalog server is not set up
+   yet (or uses the user's own keys when present).
 
-## Dedupe: Steam vs IGDB entries
+Rotating the secret is a secrets update plus redeploy; no app update
+needed. If abuse ever shows up, the per-user limit and cache are the
+first knobs; the in-memory brakes are per isolate, same caveat as
+`discord-notify`.
 
-The same game can now arrive from two sources: Steam (`appid`, Steam CDN
-cover) and IGDB (`igdb_id`, IGDB cover), plus manual entries (neither).
-Rules of thumb for integration:
+## Unified identity: Steam preferred, IGDB second
 
-- **Store both ids when known.** An entry should carry `appid` *and*
-  `igdb_id` (either may be null) so future syncs/dedupes have a stable
-  join key. Never overwrite a known id with null.
-- **Match on ids first, names second.** Same `appid` or same `igdb_id`
-  means same game. Otherwise, normalized name + release year is the
-  fallback heuristic (lowercase, strip punctuation/edition suffixes like
-  "GOTY", "Remastered" only with care — remasters are arguably distinct
-  entries in a diary).
-- **Prefer the Steam cover when both exist** (consistent with existing
-  entries and the shelf's look), fall back to the IGDB cover, then to the
-  monogram. The existing `createCover` fallback chain already handles a
-  missing/broken URL.
-- **IGDB can help map to Steam:** IGDB's `external_games` field includes
-  Steam app ids for many titles. Not requested today (keeps responses
-  small); if dedupe pain appears, adding
-  `external_games.category,external_games.uid` to the fields list lets a
-  pick auto-fill `appid` when IGDB knows it.
-- When a user picks an IGDB result that matches an existing diary/shelf
-  entry, prefer **merging into that entry** (fill in `igdb_id`, platform)
-  over creating a duplicate row, and let the local-library hits in the
-  catalog UI be the first line of defense — they're shown before network
-  results precisely so "I already have this" is visible.
+One game, both ids when known (Dan, 2026-12-29): `steam_appid`
+(the legacy `appid` spelling is the same id) and `igdb_id`, either
+nullable, manual entries neither. Steam is preferred — cover,
+installed state and the store catalog key on it — IGDB is the
+any-platform identity. Rules the code follows:
+
+- **Store both ids when known**, never overwrite a known id with
+  null. In the database, `supabase/017_unified_game_identity.sql`
+  adds `steam_appid` beside `appid`, backfills it, and mirrors the
+  two spellings with a trigger so old clients keep working.
+- **IGDB maps to Steam:** both search paths request
+  `external_games.category,external_games.uid`; category 1 is
+  Steam and its `uid` is the appid, so an IGDB pick of a Steam
+  game carries both ids from the start.
+- **Match Steam first, IGDB second, title last.** Same steam id
+  or same igdb id means same game; a Steam-only row and an
+  IGDB-only row can still be twins, so the normalized title is
+  the final fallback.
+- **Discover search merges both catalogs** in parallel (grid and
+  suggestions): Steam order and cover win, an IGDB twin folds its
+  `igdb_id` and its platforms into the Steam card and disappears,
+  IGDB-only games append. Canonical titles read trailing roman
+  numerals as digits, so Steam's "Path of Exile 2" and IGDB's
+  "Path of Exile II" are one card carrying PC + PlayStation +
+  Xbox; the log panel offers those platforms as chips and the
+  user picks where they played. Popular stays Steam top sellers.
+  Card click opens the game page; Log game / Want are pills on
+  the cover, same pattern as Library.
+- **Search is games only:** IGDB `category` filters out DLC,
+  expansions, bundles, mods, episodes and seasons (base games,
+  remakes, remasters, expanded games and ports stay). An
+  exact-title search still finds the excluded row, labelled by
+  kind. Duplicates inside one IGDB answer collapse, merging
+  platforms.
+- **The game page complements itself from the catalog:** opened
+  from a Steam-only row (popular, shelf, feed), it searches IGDB
+  by title and folds in only an identity-safe match (same Steam
+  appid, same IGDB id, or exact canonical title with no
+  conflicting id) -- PlayStation/Xbox platforms, wide artwork,
+  year and the second id -- before the aggregate call. Failure
+  or timeout leaves the page exactly as opened; nothing is
+  invented.
+- **The game page aggregates by either id** (`game_stats_v2`):
+  latest public rating per person across both identities, so
+  sharing once from Steam and once from the catalog counts once.
+  Public want/playing marks key on Steam when present and carry
+  both ids.
+- **Prefer the Steam cover when both exist**, then IGDB, then the
+  monogram (`createCover` chain).
 
 ## Cover cache (`src/cover-cache.js`)
 
@@ -170,15 +217,28 @@ and shelf render instantly and offline:
 - Everything is best-effort and never throws: if a CDN refuses CORS, the
   canvas is tainted, or storage is full, callers silently get the
   original URL back and the `<img>` loads it the old way.
-- `SPCoverCache.resolve(url)` is the one call renderers need;
-  `warm(urls)` idle-prefetches (concurrency 4); `stats()` / `clear()`
-  back a future settings row ("Cover cache: N images, ~X MB — Clear").
+- Renderers call `SPCoverCache.get(url)` (cache-only, no network)
+  and `put(url)` after the lazy `<img>` actually loads, so
+  offscreen cards never fetch. `resolve(url)` (fetch-and-cache)
+  remains for callers that explicitly want the bytes;
+  `warm(urls)` idle-prefetches a visible batch;
+  `stats()` / `clear()` back the Settings cover-cache row.
+- Prefetch before the click (Dan, 2026-12-29): one shared
+  priority queue (`prefetch(items)`) -- intent (hover/focus) >
+  visible/next rows > probable screens > background -- capped
+  queue and per-session budget, 3 concurrent, idle starts,
+  save-data/2g and hidden window pause everything but intent.
+  Covers cache as thumbnails; banners preload the original into
+  the HTTP cache and decode (hero art is never the thumbnail).
+  Diary, Discover, log search, Community/Friends and boot
+  (Shelf/Library/other Diary rows) feed it; one chain-head
+  candidate per game, never bulk fallback guesses.
 
 ## Integration notes (for the parent wiring this in)
 
 - Load order: `cover-cache.js` and `catalog.js` are independent global
   scripts; catalog uses the cover cache opportunistically if present.
-  Load both before the code that mounts the catalog.
+  Load both before app.js runs Discover search.
 - CSP: the webview never calls IGDB/Twitch directly (Rust does), so no
   `connect-src` entries for them; covers need
   `img-src https://images.igdb.com`. (Cover-cache fetches also need
@@ -187,7 +247,10 @@ and shelf render instantly and offline:
 - Analytics taxonomy additions: `catalog_search: ['result_bucket']`
   (values `0`, `1_5`, `6_20`, `21_plus`),
   `catalog_game_picked: ['platform_marked']`, `catalog_manual_entry: []`.
-- `SPCatalog.mount(container, { onPick, onManual })` renders search +
-  local hits + results grid + platform picker + manual form + key entry.
-  Feed `SPCatalog.indexLocal(games)` with diary/shelf games for the
+- No catalog UI of its own (Dan, 2026-12-29): unified Discover
+  search is the only catalog surface, and manual entry is the
+  no-result action plus one quiet line under the grid, opening
+  the normal log panel with the typed title prefilled.
+  `SPCatalog.search(query)` feeds Discover; feed
+  `SPCatalog.indexLocal(games)` with diary/shelf games for the
   instant local hits.

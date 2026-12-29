@@ -1,4 +1,9 @@
-# Hundy
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/png/hundy-horizontal-cream.png">
+    <img src="docs/brand/png/hundy-horizontal-night.png" alt="Hundy" width="360">
+  </picture>
+</h1>
 
 **Log the ending.** Hundy is a diary for the games you finish: when the
 credits roll, one hotkey saves a clip of the final minutes, and you add

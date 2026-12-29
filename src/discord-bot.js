@@ -30,8 +30,8 @@
   };
 
   async function call(path, { method = 'GET', body, headers = {} } = {}) {
-    const s = load();
-    if (!configured() || !s) throw new Error('signed-out');
+    if (!configured() || !load()) throw new Error('signed-out');
+    const s = await window.HundySession.fresh();
     const res = await fetch(cfg.url + path, {
       method, signal: AbortSignal.timeout(12000),
       headers: {

@@ -203,8 +203,14 @@ pub fn ffmpeg_path() -> PathBuf {
                 dir.join("ffmpeg").join("ffmpeg"),
                 dir.join("resources").join("ffmpeg").join("ffmpeg.exe"),
                 dir.join("resources").join("ffmpeg").join("ffmpeg"),
-                dir.join("..").join("resources").join("ffmpeg").join("ffmpeg.exe"),
-                dir.join("..").join("resources").join("ffmpeg").join("ffmpeg"),
+                dir.join("..")
+                    .join("resources")
+                    .join("ffmpeg")
+                    .join("ffmpeg.exe"),
+                dir.join("..")
+                    .join("resources")
+                    .join("ffmpeg")
+                    .join("ffmpeg"),
                 dir.join("ffmpeg.exe"),
                 dir.join("ffmpeg"),
             ];
@@ -218,8 +224,9 @@ pub fn ffmpeg_path() -> PathBuf {
     PathBuf::from("ffmpeg")
 }
 
-/// Whether any ffmpeg can actually be started. The UI uses this to
-/// show an honest first-run state instead of a raw spawn error.
+/// Whether any ffmpeg can actually be started. `Capture::start`
+/// preflights with this so a missing ffmpeg is one honest message
+/// instead of a walk through every source/encoder spawn failure.
 pub fn ffmpeg_available() -> bool {
     ffmpeg_command()
         .args(["-hide_banner", "-version"])
@@ -231,10 +238,72 @@ pub fn ffmpeg_available() -> bool {
         .unwrap_or(false)
 }
 
+/// A minimal fontconfig config Hundy owns, generated once per
+/// process in the temp dir. The bundled BtbN Windows ffmpeg is
+/// built with fontconfig but ships no `fonts.conf`, so any
+/// drawtext that touches fontconfig prints "Cannot load default
+/// config file" — and the score-card fallback burn crashed with
+/// 0xc0000005 doing exactly that (Dan's SUPERHOT clip,
+/// 2026-12-29). Pointing every ffmpeg child at a config that
+/// exists, with the OS font dirs and a writable cache, removes
+/// that whole failure class; explicit `fontfile=` in the burn
+/// filter means fontconfig is only ever a safety net, never the
+/// mechanism. `None` (temp unwritable) leaves the environment
+/// untouched rather than inventing a broken path.
+fn fontconfig_file() -> Option<&'static Path> {
+    static CONFIG: OnceLock<Option<PathBuf>> = OnceLock::new();
+    CONFIG
+        .get_or_init(|| {
+            let dir = std::env::temp_dir().join("hundy-fontconfig");
+            let cache = dir.join("cache");
+            std::fs::create_dir_all(&cache).ok()?;
+            let escape = |path: &Path| {
+                path.to_string_lossy()
+                    .replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;")
+            };
+            let mut font_dirs = vec![
+                PathBuf::from(r"C:\Windows\Fonts"),
+                PathBuf::from("/usr/share/fonts"),
+                PathBuf::from("/usr/local/share/fonts"),
+            ];
+            if let Ok(local) = std::env::var("LOCALAPPDATA") {
+                font_dirs.push(
+                    PathBuf::from(local)
+                        .join("Microsoft")
+                        .join("Windows")
+                        .join("Fonts"),
+                );
+            }
+            let dirs: String = font_dirs
+                .iter()
+                .filter(|path| path.exists())
+                .map(|path| format!("  <dir>{}</dir>\n", escape(path)))
+                .collect();
+            let config = format!(
+                "<?xml version=\"1.0\"?>\n\
+                 <!DOCTYPE fontconfig SYSTEM \"fonts.dtd\">\n\
+                 <fontconfig>\n{dirs}  <cachedir>{}</cachedir>\n</fontconfig>\n",
+                escape(&cache)
+            );
+            let file = dir.join("fonts.conf");
+            std::fs::write(&file, config).ok()?;
+            Some(file)
+        })
+        .as_deref()
+}
+
 /// ffmpeg without a console window (release builds are GUI subsystem).
 pub fn ffmpeg_command() -> Command {
     #[allow(unused_mut)]
     let mut command = Command::new(ffmpeg_path());
+    if let Some(config) = fontconfig_file() {
+        command.env("FONTCONFIG_FILE", config);
+        if let Some(dir) = config.parent() {
+            command.env("FONTCONFIG_PATH", dir);
+        }
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -276,6 +345,10 @@ pub fn available_encoders() -> Vec<VideoEncoder> {
 pub enum CaptureSource {
     WindowsDda,
     WindowsGdi,
+    /// Synthetic lavfi source: the non-Windows stand-in so the ring
+    /// logic runs anywhere. Never constructed on Windows, hence the
+    /// cfg — an ungated variant is dead code there.
+    #[cfg(not(windows))]
     LavfiTest,
 }
 
@@ -297,11 +370,7 @@ pub fn default_source() -> CaptureSource {
 /// anywhere. `encoder` comes from [`available_encoders`] and decides
 /// both the encoder arguments and whether ddagrab frames stay on the
 /// GPU (zero-copy) or are downloaded for libx264.
-pub fn capture_args(
-    source: &CaptureSource,
-    encoder: VideoEncoder,
-    ring_dir: &Path,
-) -> Vec<String> {
+pub fn capture_args(source: &CaptureSource, encoder: VideoEncoder, ring_dir: &Path) -> Vec<String> {
     let mut args: Vec<String> = vec!["-hide_banner".into(), "-loglevel".into(), "error".into()];
     match source {
         CaptureSource::WindowsDda => {
@@ -322,6 +391,7 @@ pub fn capture_args(
                 "desktop".into(),
             ]);
         }
+        #[cfg(not(windows))]
         CaptureSource::LavfiTest => {
             args.extend([
                 "-f".into(),
@@ -333,7 +403,12 @@ pub fn capture_args(
     }
     if let Ok(device) = std::env::var("HUNDY_AUDIO_DEVICE") {
         if !device.trim().is_empty() {
-            args.extend(["-f".into(), "dshow".into(), "-i".into(), format!("audio={device}")]);
+            args.extend([
+                "-f".into(),
+                "dshow".into(),
+                "-i".into(),
+                format!("audio={device}"),
+            ]);
         }
     }
     args.extend(encoder_args(encoder, CAPTURE_FPS, SEGMENT_SECS));
@@ -445,6 +520,13 @@ impl Capture {
                 Ok(Some(_)) => {
                     self.child = None;
                     CAPTURE_FFMPEG_PID.store(0, Ordering::SeqCst);
+                    // Audio layers outlive the video child unless
+                    // stopped here; revive()/stop() would get to it
+                    // eventually, but recording into a dead ring in
+                    // the meantime is waste and confusion.
+                    if self.audio.running() {
+                        self.audio.stop();
+                    }
                     self.message = "capture stopped (ffmpeg exited)".into();
                     false
                 }
@@ -459,12 +541,23 @@ impl Capture {
         if self.running() {
             return Ok(());
         }
+        if !ffmpeg_available() {
+            return Err(
+                "ffmpeg was not found, so capture cannot run. Release builds bundle it; \
+                 in a dev build, install ffmpeg (winget install Gyan.FFmpeg) or run \
+                 scripts/fetch-ffmpeg.ps1. Your diary still works."
+                    .into(),
+            );
+        }
         std::fs::create_dir_all(&self.ring_dir).map_err(|e| e.to_string())?;
         std::fs::create_dir_all(&self.clips_dir).map_err(|e| e.to_string())?;
 
         // Attempt order: best source × best encoder first; on immediate
         // ffmpeg death, walk encoders down (NVENC listed but no NVIDIA
         // GPU/driver is the classic case), then fall back ddagrab→gdi.
+        #[cfg(windows)]
+        let sources: &[CaptureSource] = &[CaptureSource::WindowsDda, CaptureSource::WindowsGdi];
+        #[cfg(not(windows))]
         let sources: &[CaptureSource] = match default_source() {
             CaptureSource::LavfiTest => &[CaptureSource::LavfiTest],
             _ => &[CaptureSource::WindowsDda, CaptureSource::WindowsGdi],
@@ -618,11 +711,7 @@ impl Capture {
             return Ok(None);
         }
         let window_start = parts.first().expect("non-empty").started_unix;
-        let window_end = parts
-            .last()
-            .expect("non-empty")
-            .started_unix
-            + u64::from(SEGMENT_SECS);
+        let window_end = parts.last().expect("non-empty").started_unix + u64::from(SEGMENT_SECS);
         let clip_duration = (window_end - window_start) as f64;
 
         let stamp = now_unix();
@@ -712,10 +801,14 @@ impl Capture {
         let out = self.clips_dir.join(format!("screenshot-{stamp}.jpg"));
         let args: Vec<String> = vec![
             "-y".into(),
-            "-sseof".into(), "-0.5".into(),
-            "-i".into(), last.path.to_string_lossy().into_owned(),
-            "-frames:v".into(), "1".into(),
-            "-q:v".into(), "2".into(),
+            "-sseof".into(),
+            "-0.5".into(),
+            "-i".into(),
+            last.path.to_string_lossy().into_owned(),
+            "-frames:v".into(),
+            "1".into(),
+            "-q:v".into(),
+            "2".into(),
             out.to_string_lossy().into_owned(),
         ];
         run_ffmpeg_bounded_timeout(&args, 30, "extract the screenshot")?;
@@ -730,6 +823,7 @@ fn source_label(source: CaptureSource) -> &'static str {
     match source {
         CaptureSource::WindowsDda => "Desktop Duplication",
         CaptureSource::WindowsGdi => "GDI",
+        #[cfg(not(windows))]
         CaptureSource::LavfiTest => "synthetic test source (not Windows: no real capture)",
     }
 }
@@ -749,28 +843,93 @@ pub(crate) fn run_ffmpeg_bounded_timeout(
     timeout_secs: u64,
     action: &str,
 ) -> Result<(), String> {
+    // stderr goes to a temp file, never /dev/null: a bare exit
+    // code (Dan's 0xffffffff score-card failure, 2026-12-29) names
+    // nothing. The tail rides in the error so the warning the user
+    // sees says WHY -- missing filter, dead encoder, bad font --
+    // and the full log stays on disk next to the temp file's name
+    // in that same message for one release of diagnosis. A file,
+    // not a pipe: no reader thread, no pipe-buffer deadlock on a
+    // chatty failure.
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let log_path =
+        std::env::temp_dir().join(format!("hundy-ffmpeg-{}-{stamp}.log", std::process::id()));
+    let log_file = std::fs::File::create(&log_path).ok();
+    let stderr = match &log_file {
+        Some(file) => match file.try_clone() {
+            Ok(clone) => Stdio::from(clone),
+            Err(_) => Stdio::null(),
+        },
+        None => Stdio::null(),
+    };
     let mut child = ffmpeg_command()
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(stderr)
         .spawn()
         .map_err(|e| format!("could not run ffmpeg to {action}: {e}"))?;
-    let finished = wait_with_timeout(
-        &mut child,
-        std::time::Duration::from_secs(timeout_secs),
-    )
-    .map_err(|e| format!("could not wait for ffmpeg: {e}"))?;
+    let finished = wait_with_timeout(&mut child, std::time::Duration::from_secs(timeout_secs))
+        .map_err(|e| format!("could not wait for ffmpeg: {e}"))?;
     if !finished {
         return Err(format!(
-            "ffmpeg took over {timeout_secs}s to {action} and was stopped"
+            "ffmpeg took over {timeout_secs}s to {action} and was stopped{}",
+            ffmpeg_log_tail(&log_path)
         ));
     }
     match child.try_wait() {
-        Ok(Some(status)) if status.success() => Ok(()),
-        Ok(Some(status)) => Err(format!("ffmpeg failed to {action} ({status})")),
-        _ => Err(format!("ffmpeg failed to {action}")),
+        Ok(Some(status)) if status.success() => {
+            let _ = std::fs::remove_file(&log_path);
+            Ok(())
+        }
+        Ok(Some(status)) => Err(format!(
+            "ffmpeg failed to {action} ({status}){}",
+            ffmpeg_log_tail(&log_path)
+        )),
+        _ => Err(format!(
+            "ffmpeg failed to {action}{}",
+            ffmpeg_log_tail(&log_path)
+        )),
     }
+}
+
+/// One short stderr line for an ffmpeg failure, plus where the
+/// full log lives. The user-facing message stays one readable
+/// line per attempt (Dan's SUPERHOT warning carried six raw
+/// stderr lines and two temp paths); the detail stays in the
+/// log file itself (temp dir, OS-cleaned) because the next
+/// failure report should not need a second reproduction.
+fn ffmpeg_log_tail(log_path: &Path) -> String {
+    let Ok(text) = std::fs::read_to_string(log_path) else {
+        return String::new();
+    };
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    if lines.is_empty() {
+        return format!(" (log: {})", log_path.display());
+    }
+    // The most specific line, not the muxer's epitaph: prefer a
+    // line naming the actual error over "nothing was written".
+    let pick = lines
+        .iter()
+        .rev()
+        .find(|line| {
+            let lower = line.to_lowercase();
+            (lower.contains("invalid argument")
+                || lower.contains("not permitted")
+                || lower.contains("cannot")
+                || lower.contains("error"))
+                && !lower.contains("nothing was written")
+        })
+        .unwrap_or_else(|| lines.last().unwrap());
+    let short: String = pick.chars().take(140).collect();
+    format!(": {short} (log: {})", log_path.display())
 }
 
 #[cfg(test)]
@@ -785,7 +944,10 @@ mod tests {
             Path::new("C:/ring"),
         );
         let joined = args.join(" ");
-        assert!(joined.contains("ddagrab=output_idx=0:framerate=60"), "{joined}");
+        assert!(
+            joined.contains("ddagrab=output_idx=0:framerate=60"),
+            "{joined}"
+        );
         assert!(
             !joined.contains("hwdownload"),
             "NVENC path is zero-copy: {joined}"

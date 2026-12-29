@@ -57,6 +57,9 @@
     discoverEmptyTitle: $('discoverEmptyTitle'),
     discoverEmptyText: $('discoverEmptyText'),
     discoverRetry: $('discoverRetry'),
+    discoverManual: $('discoverManual'),
+    discoverManualQuiet: $('discoverManualQuiet'),
+    discoverCatalogNote: $('discoverCatalogNote'),
     wishlistView: $('wishlistView'),
     wishlistSubtitle: $('wishlistSubtitle'),
     wishlistLoading: $('wishlistLoading'),
@@ -74,6 +77,7 @@
     detailOverlay: $('detailOverlay'),
     detailClose: $('detailClose'),
     detailCover: $('detailCover'),
+    detailHeroMass: $('detailHeroMass'),
     detailTitle: $('detailTitle'),
     detailMeta: $('detailMeta'),
     detailRating: $('detailRating'),
@@ -109,19 +113,42 @@
     logForm: $('logForm'),
     logClose: $('logClose'),
     logSubtitle: $('logSubtitle'),
+    logKick: $('logKick'),
+    logHeroMass: $('logHeroMass'),
+    logHeroTitle: $('logHeading'),
+    logHeroMeta: $('logHeroMeta'),
+    logSearchNote: $('logSearchNote'),
+    logWarn: $('logWarn'),
+    logUndo: $('logUndo'),
+    logTicks: $('logTicks'),
+    ratingUp: $('ratingUp'),
+    ratingDown: $('ratingDown'),
+    logEleven: $('logEleven'),
+    logScoreSec: $('logScoreSec'),
+    logDiaryFields: $('logDiaryFields'),
+    dateInput: $('dateInput'),
+    dateCalendarBtn: $('dateCalendarBtn'),
+    datePreview: $('datePreview'),
+    statusWarn: $('statusWarn'),
+    statusWarnText: $('statusWarnText'),
+    statusUndo: $('statusUndo'),
+    hoursHint: $('hoursHint'),
+    spoilerToggle: $('spoilerToggle'),
+    replayToggle: $('replayToggle'),
+    logClipPreview: $('logClipPreview'),
+    logClipVideo: $('logClipVideo'),
+    logClipPlay: $('logClipPlay'),
+    logClipTag: $('logClipTag'),
+    logClipNone: $('logClipNone'),
     gamePickerToggle: $('gamePickerToggle'),
-    gamePickerCover: $('gamePickerCover'),
-    gamePickerName: $('gamePickerName'),
-    gamePickerMeta: $('gamePickerMeta'),
     gamePickerPanel: $('gamePickerPanel'),
     gameSearch: $('gameSearch'),
     gameResults: $('gameResults'),
     gameTitle: $('gameTitle'),
     platformInput: $('platformInput'),
+    platformChoices: $('platformChoices'),
     externalMediaInput: $('externalMediaInput'),
     selectedGameHint: $('selectedGameHint'),
-    ratingDisplay: $('ratingDisplay'),
-    logScoreScale: $('logScoreScale'),
     ratingNumber: $('ratingNumber'),
     finishedDate: $('finishedDate'),
     replayInput: $('replayInput'),
@@ -172,6 +199,8 @@
       document.querySelectorAll('input[name="gameAudioMode"]')
     ),
     accentOptions: $('accentOptions'),
+    uiScale: $('uiScale'),
+    uiScaleValue: $('uiScaleValue'),
     profileView: $('profileView'),
     profileHead: $('profileHead'),
     profileStats: $('profileStats'),
@@ -185,6 +214,9 @@
     ),
     logStatusInputs: Array.from(
       document.querySelectorAll('input[name="logStatus"]')
+    ),
+    logAudienceInputs: Array.from(
+      document.querySelectorAll('input[name="logAudience"]')
     ),
     statusHint: $('statusHint'),
     clipsDirInput: $('clipsDirInput'),
@@ -262,10 +294,18 @@
       game_audio_mode: 'isolated',
       card_author: 'Player',
       buffer_minutes: 5,
-      accent_color: 'ultraviolet',
+      /* Boot placeholder only: seed from the mirrored accent
+         accent.js already painted, never the brand default.
+         renderSettings() runs before get_settings lands; a
+         hard-coded ultraviolet here repainted the whole app
+         (and the opening splash, which reads the accent every
+         frame) purple until settings arrived -- the mid-splash
+         flash Dan saw on cold start (2026-12-29). */
+      accent_color: window.SPAccent ? window.SPAccent.current().id : 'ultraviolet',
       share_audience: 'friends',
       share_audience_asked: false,
       hotkey: 'ctrl+alt+f9',
+      ui_scale_percent: 100,
     },
     // Resolved clips folder (picked folder or Videos\Hundy),
     // shown in Settings; settings.clips_dir stays null for default.
@@ -276,6 +316,12 @@
     runningGame: null,
     selectedGame: null,
     gamePickerOpen: false,
+    logMode: 'log',
+    editEntryId: null,
+    prevGame: null,
+    logSearchSeq: 0,
+    logSearchTimer: null,
+    spoiler: true,
     attachedClip: null,
     attachingClip: false,
     saving: false,
@@ -293,6 +339,7 @@
       results: [],
       loading: false,
       error: null,
+      catalogError: null,
       searched: false,
       seq: 0,
       timer: null,
@@ -452,6 +499,41 @@
       day: 'numeric',
       year: 'numeric',
     }).format(date);
+  }
+
+  /* Profile meta (Dan, 2026-12-29): platform symbol (black and
+     white) + date only. No "clip saved" -- the clip speaks for
+     itself where it plays. */
+  function platformDateMeta(entry, className) {
+    const meta = document.createElement('span');
+    meta.className = className;
+    if (window.SPPlatform) {
+      meta.appendChild(window.SPPlatform.mark(entry.platform, entry));
+    }
+    const date = document.createElement('span');
+    date.className = 'platform-date';
+    /* Top 10 columns are narrow: "28 jan 2024" fits the column,
+       "28 de jan. de 2024" painted over the neighbour (Dan's
+       print, 2026-12-29). Recent rows keep the full date. */
+    const parsed = parseDate(entry.finished_at);
+    if (parsed && className.includes('top10-meta')) {
+      const parts = new Intl.DateTimeFormat(
+        window.SPI18n ? window.SPI18n.locale() : 'en-US',
+        { month: 'short', day: 'numeric', year: 'numeric' }
+      ).formatToParts(parsed);
+      const pick = (type) =>
+        (parts.find((p) => p.type === type) || {}).value || '';
+      const pt = window.SPI18n && window.SPI18n.current() === 'pt-BR';
+      date.textContent = pt
+        ? pick('day') + ' ' + pick('month').replace(/\.$/, '') +
+          ' ' + pick('year')
+        : pick('month') + ' ' + pick('day') + ', ' + pick('year');
+      date.title = formatDate(entry.finished_at);
+    } else {
+      date.textContent = formatDate(entry.finished_at);
+    }
+    meta.appendChild(date);
+    return meta;
   }
 
   function fileName(path) {
@@ -870,9 +952,13 @@
       });
       img.src = chain[0];
       // Swap in the cached WebP thumbnail when we already have one.
+      // get() is cache-only: resolve() fetched + downscaled every
+      // cover on render, defeating loading=lazy and making grids
+      // (Discover above all) pay 40 network jobs up front. The
+      // load handler above puts() what actually displayed.
       // Never for full-res background art: the thumbnail is 300px.
       if (!fullRes && /^https:\/\//.test(chain[0])) {
-        window.SPCoverCache?.resolve?.(chain[0]).then((cached) => {
+        window.SPCoverCache?.get?.(chain[0]).then((cached) => {
           if (cached && cached !== chain[0] && img.isConnected) img.src = cached;
         }).catch(() => {});
       }
@@ -883,15 +969,49 @@
     return cover;
   }
 
+  /* Prefetch before the click (Dan, 2026-12-29): covers and
+     banners for what is visible, then what is probable -- the
+     next grid rows, the other screens, search results, and on
+     hover/focus the exact game about to open. One candidate per
+     game (the chain head, exact art first), never the whole
+     fallback chain: guessing URLs in bulk is 404 spam. The
+     queue, bounds and idle scheduling live in cover-cache.js. */
+  function prefetchArt(games, options) {
+    const cache = window.SPCoverCache;
+    if (!cache?.prefetch || !Array.isArray(games)) return;
+    const opts = options || {};
+    const limit = opts.limit || 24;
+    const priority = opts.priority ?? 1;
+    const items = [];
+    games.slice(0, limit).forEach((game, i) => {
+      if (!game) return;
+      const appid = game.steam_appid ?? game.appid ?? null;
+      const cover = coverSrc(game.cover_url) ||
+        coverChain(game.cover_url, appid, game.cover_urls)[0];
+      if (cover) items.push({ url: cover, kind: 'cover', priority });
+      if (opts.banners && i < (opts.bannerLimit || 6)) {
+        const banner = heroArtChain({ ...game, appid })[0];
+        if (banner && banner !== cover) {
+          items.push({ url: banner, kind: 'banner', priority });
+        }
+      }
+    });
+    if (items.length) cache.prefetch(items);
+  }
+  window.SPPrefetchArt = prefetchArt;
+
   function isSameGame(a, b) {
     if (!a || !b) return false;
+    /* Unified identity, Steam preferred (Dan, 2026-12-29): a
+       Steam appid match wins, then IGDB, then name+cover. */
+    const as = a.steam_appid ?? a.appid, bs = b.steam_appid ?? b.appid;
+    if (as !== null && as !== undefined &&
+        bs !== null && bs !== undefined) {
+      return String(as) === String(bs);
+    }
     const ai = Number(a.igdb_id), bi = Number(b.igdb_id);
     if (Number.isInteger(ai) && ai > 0 && Number.isInteger(bi) && bi > 0) {
       return ai === bi;
-    }
-    if (a.appid !== null && a.appid !== undefined &&
-        b.appid !== null && b.appid !== undefined) {
-      return String(a.appid) === String(b.appid);
     }
     return (a.name || '') === (b.name || '') &&
       (a.cover_url || null) === (b.cover_url || null);
@@ -1030,6 +1150,12 @@
     card.appendChild(meta);
 
     card.addEventListener('click', () => openDetail(entry));
+    /* Intent: the detail hero banner loads while the pointer is
+       still travelling to the click. */
+    const intent = () => prefetchArt([entry],
+      { priority: 3, banners: true, bannerLimit: 1 });
+    card.addEventListener('pointerenter', intent);
+    card.addEventListener('focus', intent);
     return card;
   }
 
@@ -1596,16 +1722,14 @@
       row.type = 'button';
       row.className = 'profile-recent-row';
       const thumb = createCover(entry.cover_url || entry.screenshot_path,
-        entry.game_name || 'Untitled game', 'cover profile-recent-thumb', entry.appid);
+        entry.game_name || 'Untitled game', 'cover profile-recent-thumb',
+        entry.steam_appid ?? entry.appid);
       const copy = document.createElement('span');
       copy.className = 'profile-recent-copy';
       const rowName = document.createElement('span');
       rowName.className = 'profile-recent-name';
       rowName.textContent = entry.game_name || 'Untitled game';
-      const rowMeta = document.createElement('span');
-      rowMeta.className = 'profile-recent-meta';
-      rowMeta.textContent = 'Finished · ' + formatDate(entry.finished_at) +
-        (entry.clip_path ? ' · clip saved' : entry.screenshot_path ? ' · print saved' : '');
+      const rowMeta = platformDateMeta(entry, 'profile-recent-meta');
       copy.append(rowName, rowMeta);
       const score = document.createElement('span');
       score.className = 'profile-recent-score' +
@@ -1754,7 +1878,7 @@
       const wrap = document.createElement('span');
       wrap.className = 'cover-wrap top10-wrap';
       wrap.appendChild(createCover(entry.cover_url || entry.screenshot_path,
-        name, undefined, entry.appid));
+        name, undefined, entry.steam_appid ?? entry.appid));
       wrap.querySelectorAll('img').forEach((img) => { img.draggable = false; });
       const rankTag = document.createElement('span');
       rankTag.className = 'top10-rank';
@@ -1782,18 +1906,27 @@
       const label = document.createElement('span');
       label.className = 'top10-name';
       label.textContent = name;
-      const meta = document.createElement('span');
-      meta.className = 'top10-meta';
-      meta.textContent = [entry.platform, formatDate(entry.finished_at),
-        entry.clip_path ? 'clip saved' : ''].filter(Boolean).join(' · ');
+      const meta = platformDateMeta(entry, 'top10-meta');
       cell.append(coverBtn, label, meta);
       grid.appendChild(cell);
     });
     for (let i = favorites.length; i < slots; i += 1) {
+      /* Empty slot = same cell geometry as a filled one: cover
+         box plus reserved title/meta lines, so rows align. */
+      const cell = document.createElement('article');
+      cell.className = 'top10-cell top10-cell-empty';
+      cell.setAttribute('aria-hidden', 'true');
       const slot = document.createElement('div');
       slot.className = 'top-four-slot';
       slot.textContent = 'Pin a favorite';
-      grid.appendChild(slot);
+      const name = document.createElement('span');
+      name.className = 'top10-name';
+      name.textContent = ' ';
+      const meta = document.createElement('span');
+      meta.className = 'top10-meta';
+      meta.textContent = ' ';
+      cell.append(slot, name, meta);
+      grid.appendChild(cell);
     }
   }
 
@@ -1985,10 +2118,19 @@
   /* Shared poster construction for community.js (other-user
      profile): same mass, same art chains, one recipe. */
   window.SPPoster = { buildHeroMass, heroArtChain, heroPortraitChain };
+  /* Shared cover construction for community.js (public profile):
+     same Steam fallback chain, cache and designed monogram as
+     Diary/Top 10, instead of a hand-rolled <img> that only knew
+     cover_url and left empty slabs (Dan, 2026-12-29). */
+  window.SPCover = { create: createCover, chain: coverChain };
 
   function renderDiaryHero() {
     const host = els.diaryHero;
     if (!host) return;
+    /* The Log button is portaled to <body> (see below): drop the
+       previous render's copy before deciding whether this one
+       earns a button at all. */
+    document.querySelectorAll('.hero-log').forEach((n) => n.remove());
     const entry = state.entries[0];
     if (!entry || state.loadingEntries) { host.hidden = true; host.textContent = ''; return; }
     const name = entry.game_name || 'Untitled game';
@@ -2012,12 +2154,22 @@
     subtitle.className = 'hero-subtitle';
     subtitle.textContent = 'Your endings, in the order they happened.';
     headCopy.append(eyebrow, subtitle);
+    head.append(headCopy);
+    /* Top layer (Dan, 2026-12-29): the Log button must paint
+       above hero, stats strip, controls and grid for the whole
+       Diary scroll. Inside the hero it was capped by the hero's
+       stacking context (z30), so the stats strip (z31) painted
+       over its middle as it scrolled past. Portaled to <body>
+       it competes globally at z49 -- the highest content layer,
+       below only panels (z50), toasts (z60), titlebar (z70) and
+       modal dialogs (browser top layer). CSS shows it only
+       while Diary + hero are visible; panels hide it. */
     const logBtn = document.createElement('button');
     logBtn.type = 'button';
     logBtn.className = 'btn btn-primary hero-log';
     logBtn.textContent = '+ Log a finished game';
     logBtn.addEventListener('click', () => els.logButton && els.logButton.click());
-    head.append(headCopy, logBtn);
+    document.body.appendChild(logBtn);
 
     const body = document.createElement('div');
     body.className = 'hero-body';
@@ -2101,6 +2253,7 @@
     const visible = state.listFilter
       ? state.entries.filter((e) => entryLists(e).includes(state.listFilter))
       : state.entries;
+    prefetchArt(visible, { limit: 30, priority: 2, banners: true, bannerLimit: 8 });
     els.diaryLoading.hidden = !state.loadingEntries;
     els.diaryEmpty.hidden = state.loadingEntries || count > 0;
     els.diaryGrid.hidden = state.loadingEntries || visible.length === 0;
@@ -2158,21 +2311,49 @@
 
   /* ---------------- Shelf (want / playing / abandoned) ---------------- */
 
-  // Same identity rule as the core: IGDB id when both sides have
-  // one, else appid, otherwise the normalized title.
+  // Unified identity (Dan, 2026-12-29): Steam appid preferred,
+  // IGDB id second, normalized title last. A game carries both
+  // ids when known; either match means the same game, so a
+  // Steam row and its IGDB twin never duplicate.
   const igdbIdOf = (g) => {
     const id = Number(g?.igdb_id);
     return Number.isInteger(id) && id > 0 ? id : null;
   };
+  const steamIdOf = (g) => {
+    const id = Number(g?.steam_appid ?? g?.appid);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  };
+  /* Canonical title: trailing roman numerals read as digits, so
+     Steam's "Path of Exile 2" and IGDB's "Path of Exile II" are
+     one game in dedupe, shelf matching and search merge. */
+  const ROMAN_NUMERALS = { ii: '2', iii: '3', iv: '4', v: '5',
+    vi: '6', vii: '7', viii: '8', ix: '9', x: '10' };
+  const normTitle = (g) => (g?.name || g?.game_name || '')
+    .trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+    .split(' ')
+    .map((token, i) => (i > 0 && ROMAN_NUMERALS[token]) || token)
+    .join(' ');
   function sameGameIdentity(a, b) {
+    const as = steamIdOf(a), bs = steamIdOf(b);
     const ai = igdbIdOf(a), bi = igdbIdOf(b);
-    if (ai !== null && bi !== null) return ai === bi;
-    if (a?.appid !== null && a?.appid !== undefined &&
-        b?.appid !== null && b?.appid !== undefined) {
-      return String(a.appid) === String(b.appid);
+    /* Conflicting ids veto any match: a row whose steam id is
+       this game but whose igdb id is another (Breath of the
+       Wild's 8.2 on a foreign page) is not a twin. */
+    if (as !== null && bs !== null && as !== bs) return false;
+    if (ai !== null && bi !== null && ai !== bi) return false;
+    if (as !== null && as === bs) {
+      /* Steam match alone is not enough when the other side
+         carries a catalog identity under a different title. */
+      const at = normTitle(a), bt = normTitle(b);
+      return !(ai !== null && bi === null && at && bt && at !== bt) &&
+        !(bi !== null && ai === null && at && bt && at !== bt);
     }
-    return (a?.name || a?.game_name || '').trim().toLowerCase() ===
-      (b?.name || b?.game_name || '').trim().toLowerCase();
+    if (ai !== null && ai === bi) return true;
+    /* One side Steam-only, the other IGDB-only: they can still
+       be the same game (the IGDB row may simply not know its
+       Steam mapping), so fall through to the title. */
+    const at = normTitle(a), bt = normTitle(b);
+    return Boolean(at) && at === bt;
   }
   function wishlistItemFor(game) {
     if (!game) return null;
@@ -2185,10 +2366,30 @@
     return state.entries.some((entry) => sameGameIdentity(entry, game));
   }
 
+  /* Shelf status, single source: state.wishlist. Every surface
+     (Shelf, Discover, Library, catalog, game page, Profile)
+     reads it from here and repaints on hundy:shelf-changed, so
+     Want/Playing/Abandoned can never disagree between screens
+     (Dan, 2026-12-29). */
+  const shelfStatusOf = (item) =>
+    ['playing', 'abandoned'].includes(item?.shelf_status)
+      ? item.shelf_status : item ? 'want' : null;
+  const shelfStatusLabel = (status) =>
+    status === 'playing' ? 'Playing'
+      : status === 'abandoned' ? 'Abandoned' : 'Want';
+
   function renderWishlistSurfaces() {
     renderWishlist();
     renderLibrary();
     renderDiscover();
+    if (els.profileView && !els.profileView.hidden) renderProfile();
+    document.dispatchEvent(new CustomEvent('hundy:shelf-changed', {
+      detail: { items: state.wishlist.map((item) => ({
+        name: item.game_name, appid: item.appid ?? null,
+        steam_appid: steamIdOf(item), igdb_id: igdbIdOf(item),
+        shelf_status: shelfStatusOf(item),
+      })) },
+    }));
   }
 
   // Add/remove from a Library or Discover card. Already-logged
@@ -2196,7 +2397,7 @@
   // the list is for endings still ahead.
   async function toggleWishlist(game) {
     const name = game.name || game.game_name || 'Untitled game';
-    const key = String(game.igdb_id ?? game.appid ?? name);
+    const key = String(steamIdOf(game) ?? igdbIdOf(game) ?? name);
     if (state.wishlistBusy.has(key)) return;
     const existing = wishlistItemFor(game);
     if (!existing && inDiary(game)) {
@@ -2214,7 +2415,7 @@
         const added = await invoke('add_to_wishlist', {
           entry: {
             game_name: name,
-            appid: game.appid === undefined ? null : game.appid,
+            appid: steamIdOf(game),
             cover_url: game.cover_url || null,
             platform: game.platform || null,
             igdb_id: igdbIdOf(game),
@@ -2248,8 +2449,8 @@
      white badge at the cover's top right; only the 11 wears the
      accent. Games without a diary entry carry no badge -- the
      badge is a score, never decoration. */
-  function appendScoreBadge(wrap, game) {
-    const entry = diaryEntryFor(game);
+  function appendScoreBadge(wrap, game, knownEntry) {
+    const entry = knownEntry !== undefined ? knownEntry : diaryEntryFor(game);
     if (!entry || clampRating(entry.rating) === null) return false;
     const badge = document.createElement('span');
     badge.className = 'rating-badge family-score' +
@@ -2262,16 +2463,21 @@
 
   function createWishlistToggle(game) {
     const name = game.name || game.game_name || 'Untitled game';
-    const listed = Boolean(wishlistItemFor(game)) || Boolean(game.in_wishlist);
+    const item = wishlistItemFor(game);
+    const status = shelfStatusOf(item);
+    const listed = Boolean(item) || Boolean(game.in_wishlist);
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'wishlist-toggle' + (listed ? ' is-listed' : '');
-    toggle.textContent = listed ? '✓ Want' : '+ Want';
+    toggle.textContent = listed
+      ? '✓ ' + shelfStatusLabel(status) : '+ Want';
     toggle.setAttribute('aria-pressed', String(listed));
     toggle.setAttribute('aria-label', listed
-      ? 'Remove ' + name + ' from Want to play'
+      ? 'Remove ' + name + ' from your shelf'
       : 'Add ' + name + ' to Want to play');
-    toggle.title = listed ? 'On your want-to-play shelf' : 'Want to play this someday';
+    toggle.title = listed
+      ? 'On your shelf as ' + shelfStatusLabel(status)
+      : 'Want to play this someday';
     toggle.addEventListener('click', (event) => {
       event.stopPropagation();
       toggleWishlist(game);
@@ -2279,11 +2485,99 @@
     return toggle;
   }
 
-  function wrapCardWithToggle(card, game) {
+  /* Game page door: card click on Discover/catalog, link on
+     Library. The page lives in community.js; app.js announces
+     the unified identity -- Steam appid preferred, IGDB second,
+     borrowed from a diary/shelf twin when the row itself lacks
+     one. Neither id: the page opens in its honest manual state. */
+  function openGamePageFor(game) {
+    const entry = diaryEntryFor(game);
+    const item = wishlistItemFor(game);
+    document.dispatchEvent(new CustomEvent('hundy:open-game-page', {
+      detail: {
+        game_name: game.name || game.game_name || 'Untitled game',
+        cover_url: game.cover_url || entry?.cover_url ||
+          item?.cover_url || null,
+        appid: steamIdOf(game) ?? steamIdOf(entry) ?? steamIdOf(item),
+        steam_appid: steamIdOf(game) ?? steamIdOf(entry) ??
+          steamIdOf(item),
+        igdb_id: igdbIdOf(game) ?? igdbIdOf(entry) ?? igdbIdOf(item),
+        /* Merge, never first-non-empty: a Steam-only row carries
+           platforms: [] (truthy) while its diary/shelf twin may
+           hold the PlayStation/Xbox complement. */
+        platforms: [...new Set([
+          ...(Array.isArray(game.platforms) ? game.platforms : []),
+          ...(Array.isArray(entry?.platforms) ? entry.platforms : []),
+          ...(Array.isArray(item?.platforms) ? item.platforms : []),
+        ])],
+        platform: game.platform || entry?.platform || item?.platform || null,
+        banner_url: game.banner_url || entry?.banner_url ||
+          item?.banner_url || null,
+        cover_urls: game.cover_urls || entry?.cover_urls ||
+          item?.cover_urls || null,
+        year: game.year || entry?.year || item?.year || null,
+        developer: game.developer || entry?.developer ||
+          item?.developer || null,
+        shelf_status: shelfStatusOf(item),
+        own: entry ? {
+          id: entry.id, rating: entry.rating,
+          finished_at: entry.finished_at,
+          hours_played: entry.hours_played,
+          review: entry.review || '', platform: entry.platform || null,
+          clip_path: entry.clip_path || null,
+        } : null,
+      },
+    }));
+  }
+  /* Small Log game action, same weight as Want (Dan,
+     2026-12-29): the card click belongs to the game page now,
+     so logging gets its own quiet button under the card. */
+  function createLogAction(game, open) {
+    const name = game.name || game.game_name || 'Untitled game';
+    const log = document.createElement('button');
+    log.type = 'button';
+    log.className = 'card-action';
+    log.textContent = 'Log game';
+    log.setAttribute('aria-label', 'Log ' + name + ' as finished');
+    log.addEventListener('click', (event) => {
+      event.stopPropagation();
+      open();
+    });
+    return log;
+  }
+  function createCardActions(game, openLogFlow) {
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+    const want = createWishlistToggle(game);
+    want.classList.add('card-action');
+    actions.append(createLogAction(game, openLogFlow), want);
+    return actions;
+  }
+  function createGamePageLink(game) {
+    const name = game.name || game.game_name || 'Untitled game';
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.className = 'game-page-link';
+    link.textContent = 'Game page';
+    link.setAttribute('aria-label', 'Open the game page for ' + name);
+    link.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openGamePageFor(game);
+    });
+    return link;
+  }
+
+  function wrapCardWithToggle(card, game, openLogFlow) {
     const shell = document.createElement('div');
     shell.className = 'card-shell';
     shell.appendChild(card);
-    shell.appendChild(createWishlistToggle(game));
+    if (openLogFlow) {
+      /* Discover: card click = game page, Log/Want small below. */
+      shell.appendChild(createCardActions(game, openLogFlow));
+    } else {
+      shell.appendChild(createWishlistToggle(game));
+      shell.appendChild(createGamePageLink(game));
+    }
     return shell;
   }
 
@@ -2384,6 +2678,17 @@
         b.addEventListener('click', () => { closeMenu(); setShelfStatus(item, status); });
         menu.appendChild(b);
       });
+    const pageItem = document.createElement('button');
+    pageItem.type = 'button';
+    pageItem.setAttribute('role', 'menuitem');
+    pageItem.className = 'shelf-move-item';
+    pageItem.textContent = 'Game page';
+    pageItem.addEventListener('click', () => {
+      closeMenu();
+      openGamePageFor({ name, appid: item.appid,
+        cover_url: item.cover_url, igdb_id: igdbIdOf(item) });
+    });
+    menu.appendChild(pageItem);
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.setAttribute('role', 'menuitem');
@@ -2439,7 +2744,7 @@
     } catch (err) {
       showToast(errorMessage(err), 'warning');
     } finally {
-      renderWishlist();
+      renderWishlistSurfaces();
     }
   }
 
@@ -2623,32 +2928,77 @@
     });
   }
 
-  /* ---------------- Discover (Steam popular + catalog search) ---------------- */
+  /* ---------------- Discover (Steam + IGDB, one grid) ----------------
+     Popular is Steam top sellers; search queries Steam AND the
+     IGDB catalog in parallel and merges: Steam row preferred
+     (cover, installed state), IGDB twin folds its id in, IGDB-
+     only games (console, retro) append. Card click opens the
+     game page; Log game / Want are small actions below it. */
 
-  function createDiscoverCard(game, metaText) {
+  /* Per-render identity indexes: card creation used to scan
+     games/entries/wishlist for every one of 40 cards. */
+  function discoverContext() {
+    const bySteam = (list) => new Set(list.map(steamIdOf).filter(Boolean));
+    const diaryByKey = new Map();
+    state.entries.forEach((e) => {
+      const s = steamIdOf(e), i = igdbIdOf(e);
+      if (s) diaryByKey.set('s' + s, e);
+      if (i) diaryByKey.set('i' + i, e);
+    });
+    return {
+      installedSteam: bySteam(state.games),
+      diaryByKey,
+      diaryEntry: (game) => {
+        const s = steamIdOf(game), i = igdbIdOf(game);
+        return (s && diaryByKey.get('s' + s)) ||
+          (i && diaryByKey.get('i' + i)) || diaryEntryFor(game);
+      },
+    };
+  }
+
+  /* Card/suggestion meta is platforms only (Dan, 2026-12-29):
+     no technical origin ("Steam + IGDB catalog"). Steam reads
+     as a platform like PlayStation/Xbox and replaces PC when
+     the game has a Steam identity, never duplicating it; an
+     IGDB-only game shows its own platforms as they are. */
+  function platformMeta(game, limit) {
+    const plats = [];
+    const push = (name) => {
+      if (name && !plats.includes(name)) plats.push(name);
+    };
+    const onSteam = steamIdOf(game) !== null;
+    if (onSteam) push('Steam');
+    (game.platforms || []).forEach((name) => {
+      if (onSteam && (name === 'PC' || name === 'Steam')) return;
+      push(name);
+    });
+    const cap = limit || 4;
+    return plats.slice(0, cap).join(' \u00b7 ') +
+      (plats.length > cap ? ' +' + (plats.length - cap) : '');
+  }
+
+  function createDiscoverCard(game, ctx) {
     const name = game.name || 'Untitled game';
-    // Backend annotates installed/in_diary; recompute from local state too
-    // so badges stay right after logging without re-searching.
+    const steamId = steamIdOf(game);
     const installed = Boolean(game.installed) ||
-      state.games.some((g) => String(g.appid) === String(game.appid));
-    const logged = Boolean(game.in_diary) ||
-      state.entries.some((e) => e.appid !== null && e.appid !== undefined &&
-        String(e.appid) === String(game.appid));
+      (steamId !== null && ctx.installedSteam.has(steamId));
+    const diaryEntry = ctx.diaryEntry(game);
+    const logged = Boolean(game.in_diary) || Boolean(diaryEntry);
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'card';
-    card.setAttribute('aria-label', 'Log ' + name + ' as finished');
+    card.setAttribute('aria-label', 'Open the game page for ' + name);
 
     const wrap = document.createElement('span');
     wrap.className = 'cover-wrap';
-    wrap.appendChild(createCover(game.cover_url, name, undefined, game.appid, game.cover_urls));
+    wrap.appendChild(createCover(game.cover_url, name, undefined, steamId, game.cover_urls));
 
-    // Want-to-play state lives only on the ✓ Want pill (top right);
+    // Want state lives on the small action below the card;
     // badges here are for diary/installed, so nothing overlaps it.
     if (installed || logged) {
       const badges = document.createElement('span');
       badges.className = 'card-badges';
-      if (logged && !appendScoreBadge(wrap, game)) {
+      if (logged && !appendScoreBadge(wrap, game, diaryEntry)) {
         const badge = document.createElement('span');
         badge.className = 'card-badge is-logged';
         badge.textContent = 'In diary';
@@ -2668,7 +3018,7 @@
     overlay.setAttribute('aria-hidden', 'true');
     const overlayAction = document.createElement('span');
     overlayAction.className = 'card-overlay-action is-cta';
-    overlayAction.textContent = logged ? '+ Log again' : '+ Log as finished';
+    overlayAction.textContent = 'Game page';
     overlay.appendChild(overlayAction);
     wrap.appendChild(overlay);
     card.appendChild(wrap);
@@ -2678,23 +3028,124 @@
     title.textContent = name;
     card.appendChild(title);
 
-    const meta = document.createElement('span');
-    meta.className = 'card-meta';
-    meta.textContent = metaText || 'Steam catalog';
-    card.appendChild(meta);
+    /* One meta line: platforms merged from both catalogs, so a
+       Steam game that also lives on PlayStation/Xbox says so
+       here and the log panel can offer the choice. Platform
+       names are content, never translated. */
+    const metaText = platformMeta(game);
+    if (metaText) {
+      const meta = document.createElement('span');
+      meta.className = 'card-meta card-platforms';
+      meta.setAttribute('data-i18n-skip', '');
+      meta.textContent = metaText;
+      card.appendChild(meta);
+    }
 
-    card.addEventListener('click', () => {
-      openLog({
-        game: {
-          name,
-          appid: game.appid === undefined ? null : game.appid,
-          cover_url: game.cover_url || null,
-          source: 'catalog',
-        },
-        subtitle: 'Logging ' + name + ' from the Steam catalog.',
-      });
+    card.addEventListener('click', () => openGamePageFor(game));
+    const intent = () => prefetchArt([game],
+      { priority: 3, banners: true, bannerLimit: 1 });
+    card.addEventListener('pointerenter', intent);
+    card.addEventListener('focus', intent);
+    const openLogFlow = () => openLog({
+      game: {
+        name,
+        appid: steamId,
+        steam_appid: steamId,
+        cover_url: game.cover_url || null,
+        banner_url: game.banner_url || null,
+        platform: game.platform || null,
+        platforms: game.platforms || [],
+        igdb_id: igdbIdOf(game),
+        source: 'catalog',
+      },
+      subtitle: 'Logging ' + name + ' from the catalog.',
     });
-    return wrapCardWithToggle(card, game);
+    return wrapCardWithToggle(card, game, openLogFlow);
+  }
+
+  /* Relevance of a title to the typed query. Steam search is
+     fuzzy and happily returns a full page with no title token
+     in common ("Zelda Breath" -> unrelated Steam rows); IGDB
+     knows the actual game. Ranking the merged list by title
+     relevance -- Steam preferred on ties, full Steam identity
+     kept on dedupe -- is what puts the real match on top
+     instead of burying IGDB-only games under 40 Steam rows
+     (Dan, 2026-12-29). */
+  function searchRelevance(query, game) {
+    const qTokens = normTitle({ name: query }).split(' ').filter(Boolean);
+    const title = normTitle(game);
+    if (!qTokens.length || !title) return 0;
+    const tTokens = title.split(' ');
+    let score = 0;
+    qTokens.forEach((token) => {
+      if (tTokens.includes(token)) score += 10;
+      else if (tTokens.some((t) => t.startsWith(token) ||
+        token.startsWith(t))) score += 5;
+      else if (title.includes(token)) score += 3;
+    });
+    if (title === qTokens.join(' ')) score += 50;
+    else if (title.startsWith(qTokens.join(' '))) score += 20;
+    /* All query tokens present beats a longer partial title. */
+    if (qTokens.every((token) => tTokens.includes(token))) {
+      score += 15 - Math.min(10, tTokens.length);
+    }
+    return score;
+  }
+
+  /* Merge Steam + IGDB search results without obvious
+     duplicates. An IGDB row whose external Steam id (or exact
+     normalized title) matches a Steam row folds its
+     igdb_id/platforms into that row and disappears; the rest
+     join the list and everything is ranked by relevance to
+     the query, Steam winning ties. */
+  function mergeDiscoverResults(steamGames, igdbGames, query) {
+    const merged = (steamGames || []).map((g) => ({
+      ...g,
+      platforms: [...new Set([
+        ...(g.platforms || []),
+        ...(steamIdOf(g) ? ['PC'] : []),
+      ])],
+    }));
+    const bySteam = new Map(), byTitle = new Map();
+    merged.forEach((g) => {
+      const s = steamIdOf(g);
+      if (s) bySteam.set(s, g);
+      const t = normTitle(g);
+      if (t && !byTitle.has(t)) byTitle.set(t, g);
+    });
+    (igdbGames || []).forEach((g) => {
+      const s = steamIdOf(g);
+      const titleTwin = byTitle.get(normTitle(g));
+      const twin = (s && bySteam.get(s)) ||
+        (titleTwin && (!s || !steamIdOf(titleTwin) ||
+          steamIdOf(titleTwin) === s) &&
+          (!igdbIdOf(titleTwin) || !igdbIdOf(g) ||
+            igdbIdOf(titleTwin) === igdbIdOf(g)) ? titleTwin : null);
+      if (twin) {
+        if (!igdbIdOf(twin) && igdbIdOf(g)) twin.igdb_id = igdbIdOf(g);
+        if (!twin.banner_url && g.banner_url) twin.banner_url = g.banner_url;
+        /* Platforms merge, never replace: Steam says PC, IGDB
+           adds PlayStation/Xbox, the log panel offers all. */
+        twin.platforms = [...new Set([
+          ...(twin.platforms || []), ...(g.platforms || [])])];
+        if (!twin.year && g.year) twin.year = g.year;
+        return;
+      }
+      /* An exact-search DLC/expansion that matches a Steam base
+         game by title was folded above only when it is the same
+         identity; a distinct exact hit keeps its kind label. */
+      merged.push({ ...g, source: 'igdb' });
+    });
+    if (query) {
+      merged.forEach((g, i) => {
+        g._rank = searchRelevance(query, g) +
+          (steamIdOf(g) ? 1 : 0);
+        g._order = i;
+      });
+      merged.sort((a, b) => b._rank - a._rank || a._order - b._order);
+      merged.forEach((g) => { delete g._rank; delete g._order; });
+    }
+    return merged;
   }
 
   // Two modes, one grid: no query (or under 2 chars) shows the
@@ -2706,11 +3157,24 @@
      an IGDB match plus sign-in (game page), which a Steam
      popular row does not carry -- the mass labels what is
      true here instead of inventing a number. */
+  let featuredKey = null;
   function renderDiscoverFeatured(hasQuery, loading, games) {
     const host = els.discoverFeatured;
     const poster = els.discoverPoster;
     if (!host || !poster) return;
     const game = !hasQuery && !loading ? games[0] : null;
+    /* Rebuilding the hero mass (art chain, canvas squares) on
+       every renderDiscover was a visible stall; same featured
+       game + same diary/want state keeps the existing DOM. */
+    const key = game
+      ? String(steamIdOf(game) ?? igdbIdOf(game) ?? game.name) + '|' +
+        inDiary(game) + '|' + Boolean(wishlistItemFor(game))
+      : null;
+    if (key !== null && key === featuredKey && host.childNodes.length) {
+      host.hidden = false;
+      return;
+    }
+    featuredKey = key;
     host.hidden = !game;
     host.textContent = '';
     /* The art mass and the hit button live on the poster, not
@@ -2748,11 +3212,19 @@
     log.className = 'btn btn-primary';
     log.textContent = inDiary(game) ? 'Log again' : 'Log as finished';
     const openFeaturedLog = () => openLog({
-      game: { name, appid: game.appid ?? null, cover_url: game.cover_url || null, source: 'catalog' },
-      subtitle: 'Logging ' + name + ' from the Steam catalog.',
+      game: { name, appid: steamIdOf(game), steam_appid: steamIdOf(game),
+        igdb_id: igdbIdOf(game), cover_url: game.cover_url || null,
+        platforms: game.platforms || [],
+        source: 'catalog' },
+      subtitle: 'Logging ' + name + ' from the catalog.',
     });
     log.addEventListener('click', openFeaturedLog);
-    actions.append(log, createWishlistToggle(game));
+    const featuredPage = document.createElement('button');
+    featuredPage.type = 'button';
+    featuredPage.className = 'btn btn-ghost';
+    featuredPage.textContent = 'Game page';
+    featuredPage.addEventListener('click', () => openGamePageFor(game));
+    actions.append(log, featuredPage, createWishlistToggle(game));
     copy.append(eyebrow, outlined, title, actions);
     const rankBox = document.createElement('div');
     rankBox.className = 'hero-scorebox discover-featured-rankbox';
@@ -2775,8 +3247,8 @@
     const hit = document.createElement('button');
     hit.type = 'button';
     hit.className = 'discover-featured-hit';
-    hit.setAttribute('aria-label', 'Log ' + name + ' as finished');
-    hit.addEventListener('click', openFeaturedLog);
+    hit.setAttribute('aria-label', 'Open the game page for ' + name);
+    hit.addEventListener('click', () => openGamePageFor(game));
     poster.prepend(mass, hit);
     host.append(copy, rankBox);
   }
@@ -2788,7 +3260,7 @@
     const error = hasQuery ? d.error : d.popularError;
 
     els.discoverLoading.textContent = hasQuery
-      ? 'Searching Steam…'
+      ? 'Searching Steam and IGDB…'
       : 'Loading popular games…';
     // The hint is only the pre-first-open placeholder; once popular
     // loading starts, loading/grid/empty states own the tab.
@@ -2809,8 +3281,8 @@
       } else if (hasQuery) {
         els.discoverEmptyTitle.textContent = 'No games found';
         els.discoverEmptyText.textContent =
-          'Steam has no match for “' + d.query.trim() +
-          '”. Try a shorter title, or log it manually from the Diary tab.';
+          'No match in the Steam or IGDB catalogs for “' + d.query.trim() +
+          '”. Try a shorter title, or log it manually.';
         els.discoverRetry.hidden = true;
       } else if (error) {
         els.discoverEmptyTitle.textContent = 'Popular games unavailable';
@@ -2826,13 +3298,67 @@
       }
     }
 
+    if (els.discoverManual) {
+      els.discoverManual.hidden = !(showEmpty && hasQuery);
+    }
+    /* IGDB failure is named, never swallowed: Steam-only
+       results must not pretend the full catalog was searched
+       (Dan, 2026-12-29). */
+    if (els.discoverCatalogNote) {
+      const note = hasQuery && !loading ? d.catalogError : null;
+      els.discoverCatalogNote.hidden = !note;
+      els.discoverCatalogNote.textContent = note || '';
+    }
     renderDiscoverFeatured(hasQuery, loading, games);
+    renderDiscoverGrid(games, hasQuery);
+  }
+
+  /* Lazy grid pages: first batch paints immediately, the rest
+     appends near the viewport. 40 cards + covers up front (and
+     a full rebuild on every wishlist toggle) was the Discover
+     stall; offscreen cards now cost nothing. */
+  let discoverBatchObserver = null;
+  let discoverRenderSeq = 0;
+  function renderDiscoverGrid(games, hasQuery) {
+    const seq = ++discoverRenderSeq;
+    if (discoverBatchObserver) {
+      discoverBatchObserver.disconnect();
+      discoverBatchObserver = null;
+    }
+    const ctx = discoverContext();
+    prefetchArt(games, { limit: 36, priority: 2, banners: true, bannerLimit: 6 });
+    const BATCH = 18;
+    let shown = 0;
     els.discoverGrid.textContent = '';
-    games.forEach((game, index) => {
-      const card = createDiscoverCard(game, hasQuery ? 'Steam catalog' : 'Popular on Steam');
-      card.style.setProperty('--i', String(Math.min(index, 18)));
-      els.discoverGrid.appendChild(card);
-    });
+    const appendBatch = () => {
+      if (seq !== discoverRenderSeq) return;
+      const slice = games.slice(shown, shown + BATCH);
+      const frag = document.createDocumentFragment();
+      slice.forEach((game, i) => {
+        const card = createDiscoverCard(game, ctx);
+        card.style.setProperty('--i', String(Math.min(shown + i, 18)));
+        frag.appendChild(card);
+      });
+      shown += slice.length;
+      els.discoverGrid.appendChild(frag);
+      if (shown < games.length && 'IntersectionObserver' in window) {
+        const sentinel = document.createElement('div');
+        sentinel.className = 'grid-sentinel';
+        sentinel.setAttribute('aria-hidden', 'true');
+        els.discoverGrid.appendChild(sentinel);
+        discoverBatchObserver = new IntersectionObserver((entries) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          discoverBatchObserver.disconnect();
+          discoverBatchObserver = null;
+          sentinel.remove();
+          appendBatch();
+        }, { rootMargin: '700px' });
+        discoverBatchObserver.observe(sentinel);
+      } else if (shown < games.length) {
+        appendBatch();
+      }
+    };
+    appendBatch();
   }
 
   // Lazy, once per session: the first Discover opening (or the first
@@ -2924,13 +3450,40 @@
     const seq = ++d.seq;
     d.loading = true;
     d.error = null;
+    d.catalogError = null;
     renderDiscover();
     try {
-      const data = await fetchStorePage(query, d.page || 0);
+      /* Unified search: Steam page + IGDB catalog in parallel,
+         merged without duplicates. IGDB only joins page 1 (it
+         has no paging here) and its failure never kills Steam
+         results -- signed out with no keys it simply abstains,
+         the Any-platform section below explains why. Steam
+         failure with IGDB results still shows those. */
+      const page = d.page || 0;
+      const [steam, igdb] = await Promise.allSettled([
+        fetchStorePage(query, page),
+        page === 0 && window.SPCatalog?.canSearch?.()
+          ? window.SPCatalog.search(query)
+          : Promise.resolve([]),
+      ]);
       if (seq !== d.seq) return; // a newer search superseded this one
-      d.results = data.games;
+      const steamGames = steam.status === 'fulfilled'
+        ? steam.value.games : [];
+      const igdbGames = igdb.status === 'fulfilled' ? igdb.value : [];
+      if (igdb.status === 'rejected') {
+        d.catalogError = 'IGDB catalog search failed: ' +
+          errorMessage(igdb.reason) +
+          ' Showing Steam results only.';
+      } else if (page === 0 && !window.SPCatalog?.canSearch?.()) {
+        d.catalogError = 'Showing Steam results only. Sign in ' +
+          'with Discord to search the full IGDB catalog too.';
+      }
+      if (steam.status === 'rejected' && !igdbGames.length) {
+        throw steam.reason;
+      }
+      d.results = mergeDiscoverResults(steamGames, igdbGames, query);
       d.searched = true;
-      window.SPAnalytics?.track('discover_search', { result_bucket: data.games.length === 0 ? '0' : data.games.length < 10 ? '1-9' : '10+' });
+      window.SPAnalytics?.track('discover_search', { result_bucket: d.results.length === 0 ? '0' : d.results.length < 10 ? '1-9' : '10+' });
     } catch (err) {
       if (seq !== d.seq) return;
       d.results = [];
@@ -2948,7 +3501,7 @@
 
   /* Steam-style search (Dan, 2026-12-28): typing only opens a
      suggestion dropdown; the page itself updates on Enter.
-     Clicking a suggestion opens that game's log flow. */
+     Clicking a suggestion opens the game page, same as a card. */
   let suggestSeq = 0;
   let suggestItems = [];
   let suggestActive = -1;
@@ -2980,20 +3533,36 @@
   }
   function openSuggestGame(game) {
     closeSuggestions();
-    openLog({
-      game: { name: game.name, appid: game.appid ?? null,
-        cover_url: game.cover_url || null, source: 'catalog' },
-      subtitle: 'Logging ' + (game.name || 'game') + ' from the Steam catalog.',
-    });
+    openGamePageFor(game);
   }
   async function runSuggestions() {
     const query = els.discoverSearch.value.trim();
     if (query.length < 2 || !els.discoverSuggest) return;
     const seq = ++suggestSeq;
     try {
-      const data = await fetchStorePage(query, 0);
+      /* Suggestions search both catalogs and dedupe like the
+         grid: one Path of Exile 2, Steam row carrying the IGDB
+         platforms, never three rows for one game. */
+      const [steam, igdb] = await Promise.allSettled([
+        fetchStorePage(query, 0),
+        window.SPCatalog?.canSearch?.()
+          ? window.SPCatalog.search(query)
+          : Promise.resolve([]),
+      ]);
       if (seq !== suggestSeq) return;
-      suggestItems = (data.games || []).slice(0, 8);
+      const steamGames = steam.status === 'fulfilled'
+        ? steam.value.games || [] : [];
+      const igdbGames = igdb.status === 'fulfilled' ? igdb.value : [];
+      if (steam.status === 'rejected' && !igdbGames.length) {
+        throw steam.reason;
+      }
+      suggestItems = mergeDiscoverResults(steamGames, igdbGames, query)
+        .slice(0, 8);
+      const catalogNote = igdb.status === 'rejected'
+        ? 'IGDB catalog search failed: ' + errorMessage(igdb.reason)
+        : !window.SPCatalog?.canSearch?.()
+          ? 'Steam only — sign in to search the full IGDB catalog.'
+          : null;
       suggestActive = -1;
       const host = els.discoverSuggest;
       host.textContent = '';
@@ -3017,9 +3586,16 @@
         const title = document.createElement('strong');
         title.textContent = game.name || 'Untitled game';
         const meta = document.createElement('span');
-        meta.textContent = inDiary(game) ? 'In your diary'
-          : state.games.some((g) => String(g.appid) === String(game.appid))
-            ? 'Installed' : 'Steam catalog';
+        /* Platforms only, same rule as the card. Status is the
+           fallback only when a game carries no platform at all,
+           so the row never shows technical catalog origin. */
+        const plats = platformMeta(game, 3);
+        meta.textContent = plats ||
+          (inDiary(game) ? 'In your diary'
+            : state.games.some((g) => String(g.appid) === String(game.appid))
+              ? 'Installed' : '');
+        if (plats) meta.setAttribute('data-i18n-skip', '');
+        meta.hidden = !meta.textContent;
         copy.append(title, meta);
         row.appendChild(copy);
         row.addEventListener('click', () => openSuggestGame(game));
@@ -3028,6 +3604,12 @@
         });
         host.appendChild(row);
       });
+      if (catalogNote) {
+        const note = document.createElement('p');
+        note.className = 'discover-suggest-empty';
+        note.textContent = catalogNote;
+        host.appendChild(note);
+      }
       host.hidden = false;
       els.discoverSearch.setAttribute('aria-expanded', 'true');
     } catch {
@@ -3333,7 +3915,9 @@
         : 5,
       accent_color: window.SPAccent.ids.includes(raw.accent_color)
         ? raw.accent_color
-        : window.SPAccent.defaultId,
+        /* Missing/invalid in settings: keep the mirrored colour
+           already on screen instead of snapping to the default. */
+        : window.SPAccent.current().id,
       share_audience: ['community', 'friends', 'offline'].includes(raw.share_audience)
         ? raw.share_audience
         : 'friends',
@@ -3342,6 +3926,9 @@
       language: ['en', 'pt-BR'].includes(raw.language)
         ? raw.language
         : (window.SPI18n ? window.SPI18n.current() : 'en'),
+      ui_scale_percent: window.HundyScale
+        ? window.HundyScale.normalize(raw.ui_scale_percent)
+        : 100,
     };
   }
 
@@ -3539,7 +4126,29 @@
 
   function renderSettings() {
     const editable = isTauri && state.settingsKnown;
-    window.SPAccent.apply(state.settings.accent_color);
+    /* Only settings truth may repaint the accent. Before
+       get_settings lands (and if it fails) state.settings is a
+       placeholder; applying it overwrote the mirrored accent
+       with the default and fired hundy:accent-changed, which
+       also released the opening splash early in purple. The
+       mirror accent.js painted in <head> stands until real
+       settings arrive. Save flows render with settingsKnown
+       true, so live accent changes still apply at once. */
+    if (state.settingsKnown) {
+      window.SPAccent.apply(state.settings.accent_color);
+    }
+    if (window.HundyScale) {
+      window.HundyScale.apply(state.settings.ui_scale_percent);
+    }
+    if (els.uiScale) {
+      if (document.activeElement !== els.uiScale) {
+        els.uiScale.value = String(state.settings.ui_scale_percent);
+      }
+      els.uiScale.disabled = !editable;
+    }
+    if (els.uiScaleValue) {
+      els.uiScaleValue.textContent = state.settings.ui_scale_percent + '%';
+    }
     els.accentOptions.querySelectorAll('input[name="accentColor"]')
       .forEach((input) => {
         input.checked = input.value === state.settings.accent_color;
@@ -3867,6 +4476,12 @@
     if (errors.length) {
       showError('Some Hundy data could not be loaded: ' + errors.join('; ') + '.');
     }
+    /* Probable next screens, background priority: Shelf and
+       Library art is ready before the first tab switch, Diary
+       already queued its visible rows at higher priority. */
+    prefetchArt(state.wishlist, { limit: 24, priority: 1, banners: true, bannerLimit: 4 });
+    prefetchArt(state.games, { limit: 36, priority: 0 });
+    prefetchArt(state.entries.slice(30), { limit: 60, priority: 0 });
   }
 
   /* ---------------- Views & side panels ---------------- */
@@ -4041,15 +4656,30 @@
     state.activeEntry = entry;
     const name = entry.game_name || 'Untitled game';
 
-    els.detailCover.textContent = '';
-    els.detailCover.appendChild(createCover(entry.cover_url, name, undefined, entry.appid));
-    els.detailTitle.textContent = name;
-
-    let meta = 'Finished ' + formatDate(entry.finished_at);
-    if (entry.appid !== null && entry.appid !== undefined) {
-      meta += ' · Steam App ' + entry.appid;
+    /* Hero bleed (Dan, 2026-12-29): banner mass behind, portrait
+       portrait cover left of the rating, title over the
+       art -- same recipe as Diary/game page/log panel. */
+    if (els.detailHeroMass) {
+      els.detailHeroMass.textContent = '';
+      els.detailHeroMass.appendChild(
+        buildHeroMass(name, heroArtChain(entry), heroPortraitChain(entry)));
     }
-    els.detailMeta.textContent = meta;
+    els.detailCover.textContent = '';
+    els.detailCover.appendChild(createCover(entry.cover_url, name,
+      undefined, entry.steam_appid ?? entry.appid));
+    els.detailTitle.textContent = name;
+    els.detailMeta.textContent = '';
+    const metaDate = document.createElement('span');
+    metaDate.textContent = 'Finished ' + formatDate(entry.finished_at);
+    els.detailMeta.appendChild(metaDate);
+    if (entry.platform && window.SPPlatform) {
+      els.detailMeta.appendChild(
+        window.SPPlatform.mark(entry.platform, entry));
+      const metaPlatform = document.createElement('span');
+      metaPlatform.textContent = entry.platform;
+      metaPlatform.setAttribute('data-i18n-skip', '');
+      els.detailMeta.appendChild(metaPlatform);
+    }
 
     const facts = [];
     if (entry.platform) facts.push(entry.platform);
@@ -4074,8 +4704,9 @@
        rescue it before wiping the clip area or it dies with the
        old player. */
     const ratingRow = els.detailRating.closest('.detail-rating-row');
-    if (ratingRow && els.detailClip.contains(ratingRow)) {
-      els.detailClip.after(ratingRow);
+    const heroCopy = document.querySelector('.detail-hero-copy');
+    if (ratingRow && heroCopy && !heroCopy.contains(ratingRow)) {
+      heroCopy.appendChild(ratingRow);
     }
     els.detailClip.textContent = '';
     if (status === 'processing') {
@@ -4202,34 +4833,10 @@
 
   function startEdit() {
     const entry = state.activeEntry;
-    if (!entry || state.editSaving) return;
+    if (!entry || state.saving) return;
     const video = els.detailClip.querySelector('video');
     if (video) video.pause();
-    setEditRating(entry.rating);
-    els.editReview.value =
-      typeof entry.review === 'string' ? entry.review : '';
-    els.editFinishedDate.value = dateInputValue(entry.finished_at);
-    els.editReplay.checked = Boolean(entry.replay);
-    els.editHours.value = Number(entry.hours_played) > 0 ? String(entry.hours_played) : '';
-    els.editLists.value = entryLists(entry).join(', ');
-    els.editFinishedDate.max = dateInputValue(new Date());
-    state.editClipPath = entry.clip_path || null;
-    state.editScreenshotPath = entry.screenshot_path || null;
-    paintScreenshot('edit');
-    // While the background job is still adjusting the clip, its
-    // path is not final: score/review/date stay editable, but the
-    // clip itself cannot be swapped or detached until it lands.
-    state.editClipLocked = entryStatus(entry) === 'processing';
-    updateEditClipUI(state.editClipLocked
-      ? 'Clip is processing — wait for it to finish before changing it.'
-      : state.editClipPath
-        ? 'Clip attached — ' + fileName(state.editClipPath)
-        : 'No clip attached.');
-    showEditError('');
-    els.saveEdit.textContent = 'Save changes';
-    setDetailEditing(true);
-    els.editRatingNumber.focus();
-    els.editRatingNumber.select();
+    openEdit(entry);
   }
 
   function cancelEdit() {
@@ -4375,18 +4982,24 @@
      the click looked dead until the first panel was closed).
      Unsaved typing asks once; cancelling keeps the panel. */
   function logFormDirty() {
+    if (state.logMode === 'edit' && state.activeEntry) {
+      const entry = state.activeEntry;
+      return els.reviewInput.value !== (entry.review || '') ||
+        parseRatingInput(els.ratingNumber.value) !== Number(entry.rating) ||
+        (state.attachedClip || null) !== (entry.clip_path || null) ||
+        (state.attachedScreenshot || null) !== (entry.screenshot_path || null) ||
+        !sameGameIdentity(state.selectedGame, entry) ||
+        els.finishedDate.value !== dateInputValue(entry.finished_at);
+    }
     return Boolean(
       els.gameTitle.value.trim() || els.reviewInput.value.trim() ||
       state.attachedClip || state.attachedScreenshot ||
-      (els.ratingNumber.value && els.ratingNumber.value !== '8.0')
+      (els.ratingNumber.value &&
+        parseRatingInput(els.ratingNumber.value) !== 8)
     );
   }
   function editFormDirty() {
-    if (!state.editingEntry || !state.activeEntry) return false;
-    return els.editReview.value !== (state.activeEntry.review || '') ||
-      Number(els.editRatingNumber.value) !== Number(state.activeEntry.rating) ||
-      (state.editClipPath || null) !== (state.activeEntry.clip_path || null) ||
-      (state.editScreenshotPath || null) !== (state.activeEntry.screenshot_path || null);
+    return logFormDirty();
   }
   function closePanelNow(which) {
     if (which === 'detail') {
@@ -4430,6 +5043,8 @@
     els.deleteEntry.disabled = false;
     els.confirmDelete.disabled = false;
     els.confirmDelete.textContent = 'Yes, delete';
+    state.deleting = false;
+    document.getElementById('detailShareSlot')?.removeAttribute('hidden');
 
     els.detailOverlay.classList.remove('is-closing');
     els.detailOverlay.dataset.entryId = entry.id;
@@ -4530,17 +5145,35 @@
     els.confirmDelete.textContent = 'Deleting…';
     els.detailError.hidden = true;
     try {
+      /* The shared post goes first (Dan, 2026-12-29: deleting
+         only the local row left the entry alive in Community /
+         Profile, so it read as "cannot delete"). Unshare failure
+         never blocks the local delete; sync tombstones carry
+         the deletion to the other devices. */
+      try { await window.SPCommunityShare?.unshare?.(entry); } catch { /* local delete still runs */ }
       const result = await invoke('delete_entry', { id: entry.id });
-      if (result === false) throw new Error('The entry was not deleted.');
+      /* false = already tombstoned (deleted on another device or
+         a double confirm): that is the state the user asked for,
+         not an error to strand them on. */
       window.SPAnalytics?.track('entry_deleted');
       state.entries = state.entries.filter((item) => item.id !== entry.id);
       renderDiary();
       renderDiscover();
+      try { renderProfile(); } catch { /* profile repaints on open */ }
+      document.dispatchEvent(new CustomEvent('hundy:favorites-changed', {
+        detail: favoriteEntries(),
+      }));
+      document.dispatchEvent(new CustomEvent('hundy:shelf-changed'));
       closeDetail();
-      showToast('Deleted “' + (entry.game_name || 'Untitled game') + '” from your diary.');
+      showToast(result === false
+        ? '“' + (entry.game_name || 'Untitled game') + '” was already deleted.'
+        : 'Deleted “' + (entry.game_name || 'Untitled game') + '” from your diary.');
     } catch (err) {
       els.detailError.textContent = 'Could not delete this entry: ' + errorMessage(err);
       els.detailError.hidden = false;
+      /* The error line lives in the scroll body, possibly far
+         above the footer the user just clicked: toast it too. */
+      showToast('Could not delete this entry: ' + errorMessage(err), 'warning');
     } finally {
       state.deleting = false;
       els.confirmDelete.disabled = false;
@@ -4548,76 +5181,125 @@
     }
   }
 
-  /* ---------------- Log form ---------------- */
+  /* ---------------- Log / edit panel ----------------
+     Approved prototype (Dan, 2026-12-29): hero bleed, change
+     game with unified Steam + IGDB search, giant score + tick
+     ruler, platform chips, status, localized date, review +
+     spoiler, audience, clip, save fixed in the footer. Edit
+     reuses this panel and design; changing the game there
+     keeps score/date/review/clip, with a warning and undo. */
+
+  const isPt = () => (window.SPI18n ? window.SPI18n.current() : 'en') === 'pt-BR';
+  const parseRatingInput = (value) =>
+    clampRating(String(value ?? '').replace(',', '.'));
+
+  /* Popup score system (Dan, 2026-12-29): 20 skewed equaliser
+     segments, drag snaps to half points and stops at 10; 11 is
+     its own outlined box. Typing keeps 0.1 precision. */
+  function paintTicks(value) {
+    if (!els.logTicks) return;
+    const v = Number(value) || 0;
+    [...els.logTicks.children].forEach((seg, i) => {
+      seg.classList.toggle('on', (i + 1) / 2 <= v);
+    });
+    els.logTicks.setAttribute('aria-valuenow', String(Math.min(v, 10)));
+    els.logEleven?.setAttribute('aria-pressed', String(v >= 11));
+  }
 
   function setRating(value) {
-    const rating = clampRating(value);
+    const rating = clampRating(
+      typeof value === 'string' ? value.replace(',', '.') : value);
     const shown = rating === null ? 0 : rating;
-    window.SPScore?.paintScoreScale(els.logScoreScale, shown);
-    els.ratingNumber.value = formatRating(shown);
-    els.ratingDisplay.textContent = formatRating(shown);
-    els.ratingDisplay.className = 'rating-display ' + ratingTierClass(shown);
+    els.ratingNumber.value = isPt()
+      ? formatRating(shown).replace('.', ',')
+      : formatRating(shown);
+    paintTicks(shown);
+  }
+
+  function logAudience() {
+    const checked = els.logAudienceInputs.find((input) => input.checked);
+    return checked ? checked.value : 'friends';
+  }
+
+  function setLogAudience(value) {
+    els.logAudienceInputs.forEach((input) => {
+      input.checked = input.value === value;
+    });
+  }
+
+  function paintSwitch(el, on) {
+    if (el) el.setAttribute('aria-checked', String(Boolean(on)));
+  }
+
+  /* Hero: same Diary/game-page mass recipe at panel scale.
+     Full Steam identity: Steam reads as a platform beside
+     PlayStation/Xbox; no technical origin in the meta. */
+  function renderLogHero() {
+    const game = state.selectedGame;
+    const name = game?.name || els.gameTitle.value.trim() || 'Pick a game';
+    if (els.logKick) {
+      els.logKick.textContent = state.logMode === 'edit'
+        ? 'Edit record' : 'Log a game';
+    }
+    if (els.logHeroTitle) {
+      els.logHeroTitle.textContent = name;
+      els.logHeroTitle.setAttribute('data-i18n-skip', '');
+    }
+    if (els.logHeroMeta) {
+      const meta = game
+        ? [game.year || null, platformMeta(game, 4) || null]
+            .filter(Boolean).join(' · ')
+        : '';
+      els.logHeroMeta.textContent = meta;
+      els.logHeroMeta.hidden = !meta;
+    }
+    if (els.gamePickerToggle) {
+      els.gamePickerToggle.textContent = game ? 'Change game' : 'Pick a game';
+      els.gamePickerToggle.setAttribute(
+        'aria-expanded', String(state.gamePickerOpen));
+    }
+    if (els.logHeroMass) {
+      const like = game
+        ? { ...game, game_name: game.name }
+        : { name, game_name: name };
+      els.logHeroMass.textContent = '';
+      els.logHeroMass.appendChild(
+        buildHeroMass(name, heroArtChain(like), heroPortraitChain(like)));
+    }
   }
 
   function updateSelectedHint() {
-    if (state.selectedGame) {
-      let hint = state.selectedGame.source === 'catalog'
-        ? 'Linked to the game catalog'
-        : state.selectedGame.source === 'wishlist'
-          ? 'From your want-to-play shelf'
-          : 'Linked to your Steam library';
-      if (state.selectedGame.appid !== null && state.selectedGame.appid !== undefined) {
-        hint += ' · App ' + state.selectedGame.appid;
-      }
-      if (state.selectedGame.igdb_id) {
-        hint += ' · IGDB ' + state.selectedGame.igdb_id;
-      }
-      hint += '. Editing the title will unlink it.';
-      els.selectedGameHint.textContent = hint;
-    } else {
-      els.selectedGameHint.textContent = 'Manual entry — no Steam game linked.';
-    }
+    /* Identity stays out of sight (full Steam, no appid/IGDB
+       labels); the hint node is screen-reader only now. */
+    els.selectedGameHint.textContent = state.selectedGame
+      ? state.selectedGame.name
+      : 'Manual entry — no catalog match.';
   }
 
-  // The picker rests closed: the selected game (cover + name) is
-  // the control, and the search/list only opens when it is clicked.
-  // Picking a game closes it again.
   function renderGamePicker() {
-    const game = state.selectedGame;
     els.gamePickerPanel.hidden = !state.gamePickerOpen;
-    els.gamePickerToggle.setAttribute(
-      'aria-expanded', String(state.gamePickerOpen)
-    );
-    els.gamePickerToggle.classList.toggle('has-game', Boolean(game));
-    els.gamePickerCover.textContent = '';
-    if (game) {
-      els.gamePickerCover.appendChild(
-        createCover(game.cover_url, game.name, undefined, game.appid, game.cover_urls)
-      );
-      els.gamePickerName.textContent = game.name || 'Untitled game';
-      let meta = game.source === 'catalog'
-        ? 'Steam catalog'
-        : game.source === 'wishlist'
-          ? 'Want to play shelf'
-          : 'Steam library';
-      if (game.appid !== null && game.appid !== undefined) {
-        meta += ' · App ' + game.appid;
-      }
-      els.gamePickerMeta.textContent = state.gamePickerOpen
-        ? meta + ' — pick another, or click to close'
-        : meta + ' — click to change';
-      els.gamePickerToggle.title = 'Change game';
-    } else {
-      const placeholder = document.createElement('span');
-      placeholder.className = 'game-picker-placeholder';
-      placeholder.textContent = '+';
-      els.gamePickerCover.appendChild(placeholder);
-      els.gamePickerName.textContent = 'Pick an installed game';
-      els.gamePickerMeta.textContent = state.gamePickerOpen
-        ? 'Search below, or click to close'
-        : 'Click to search your Steam library';
-      els.gamePickerToggle.title = 'Pick an installed game';
+    renderLogHero();
+    paintSearchNote();
+  }
+
+  function paintSearchNote(error) {
+    if (!els.logSearchNote) return;
+    if (error) {
+      els.logSearchNote.textContent = error;
+      return;
     }
+    const signedIn = Boolean(settingsSession());
+    const bold = document.createElement('b');
+    bold.textContent = signedIn || window.SPCatalog?.canSearch?.()
+      ? 'Steam + IGDB' : 'Steam only';
+    els.logSearchNote.textContent = '';
+    els.logSearchNote.append(
+      document.createTextNode('Search '), bold,
+      document.createTextNode(signedIn
+        ? ' · signed in, no key'
+        : window.SPCatalog?.canSearch?.()
+          ? ' · own key'
+          : ' · sign in with Discord to search IGDB too'));
   }
 
   function setGamePickerOpen(open, focusSearch) {
@@ -4632,98 +5314,378 @@
     }
   }
 
-  function selectGame(game) {
+  function normalizePlatforms(game) {
+    const steam = steamIdOf(game) !== null;
+    const plats = [];
+    const push = (name) => {
+      if (!name) return;
+      const label = steam && name === 'PC' ? 'Steam' : name;
+      if (!plats.includes(label)) plats.push(label);
+    };
+    if (steam) push('Steam');
+    (Array.isArray(game.platforms) ? game.platforms : []).forEach(push);
+    if (game.platform) push(game.platform);
+    return plats;
+  }
+
+  function selectGame(game, options) {
+    const opts = options || {};
+    const previous = state.selectedGame
+      ? { game: state.selectedGame, platform: els.platformInput?.value || '' }
+      : null;
     state.selectedGame = {
       name: game.name || game.game_name || '',
-      appid: game.appid === undefined ? null : game.appid,
+      appid: steamIdOf(game),
+      steam_appid: steamIdOf(game),
       cover_url: game.cover_url || null,
       banner_url: game.banner_url || null,
+      cover_urls: game.cover_urls || null,
+      year: game.year || null,
       source: game.source || 'library',
       platform: game.platform || null,
+      platforms: normalizePlatforms(game),
       igdb_id: igdbIdOf(game),
     };
     els.gameTitle.value = state.selectedGame.name;
-    if (els.platformInput && game.platform) els.platformInput.value = game.platform;
+    renderPlatformChoices();
     updateSelectedHint();
     state.gamePickerOpen = false;
     renderGamePicker();
-    renderGameResults();
+    /* Edit + a different game: warn, keep everything else,
+       offer undo back to the previous identity + platform. */
+    const changed = previous && !sameGameIdentity(previous.game, state.selectedGame);
+    if (state.logMode === 'edit' && changed && !opts.silent) {
+      state.prevGame = previous;
+      if (els.logWarn) els.logWarn.hidden = false;
+    } else if (!opts.keepWarn) {
+      state.prevGame = null;
+      if (els.logWarn) els.logWarn.hidden = true;
+    }
+    if (state.logMode !== 'edit') {
+      applyStash(state.selectedGame);
+      maybeSteamHours(state.selectedGame);
+    }
   }
 
-  function renderGameResults() {
-    const container = els.gameResults;
-    container.textContent = '';
-
-    const message = (text) => {
-      const div = document.createElement('div');
-      div.className = 'game-results-message';
-      div.textContent = text;
-      container.appendChild(div);
-    };
-
-    if (state.loadingGames) {
-      message('Loading installed games…');
-      return;
-    }
-    if (state.games.length === 0) {
-      message(isTauri
-        ? 'No installed games found. Enter the title manually below.'
-        : 'Installed games appear in the desktop app. Enter the title manually below.');
-      return;
-    }
-
-    const games = filteredGames(els.gameSearch.value);
-    if (games.length === 0) {
-      message('No installed games match “' + els.gameSearch.value.trim() +
-        '”. Enter the title manually below.');
-      return;
-    }
-
-    const limit = 80;
-    games.slice(0, limit).forEach((game) => {
-      const selected = isSameGame(state.selectedGame, game);
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'game-result' + (selected ? ' is-selected' : '');
-      row.setAttribute('role', 'option');
-      row.setAttribute('aria-selected', String(selected));
-
-      row.appendChild(createCover(game.cover_url, game.name || 'Untitled game', undefined, game.appid, game.cover_urls));
-
-      const copy = document.createElement('span');
-      copy.className = 'game-result-copy';
-      const name = document.createElement('span');
-      name.className = 'game-result-name';
-      name.textContent = game.name || 'Untitled game';
-      copy.appendChild(name);
-      const meta = document.createElement('span');
-      meta.className = 'game-result-meta';
-      meta.textContent = 'Steam library';
-      if (game.install_dir) meta.title = game.install_dir;
-      copy.appendChild(meta);
-      row.appendChild(copy);
-
-      if (selected) {
-        const tag = document.createElement('span');
-        tag.className = 'game-result-selected';
-        tag.textContent = 'Selected';
-        row.appendChild(tag);
+  /* Steam playtime prefill (Dan, 2026-12-29): honest path only.
+     The shell reads the local SteamID from loginusers.vdf and
+     asks the public profile (no API key); private profile or
+     offline = nothing prefilled, never invented. Editable. */
+  async function maybeSteamHours(game) {
+    if (els.hoursHint) els.hoursHint.hidden = true;
+    const appid = game ? steamIdOf(game) : null;
+    if (!appid || els.hoursInput.value) return;
+    try {
+      const hours = await invoke('steam_playtime_hours', { appid });
+      if (hours === null || hours === undefined) return;
+      if (state.selectedGame !== game || els.hoursInput.value) return;
+      els.hoursInput.value = String(Math.round(Number(hours) * 10) / 10);
+      if (els.hoursHint) {
+        els.hoursHint.hidden = false;
+        els.hoursHint.textContent = 'From your public Steam profile — edit if needed.';
       }
+    } catch { /* private profile/offline: field stays manual */ }
+  }
 
-      row.addEventListener('click', () => {
-        selectGame(game);
-        els.ratingNumber.focus();
-      });
-      container.appendChild(row);
-    });
-
-    if (games.length > limit) {
-      const more = document.createElement('div');
-      more.className = 'game-results-more';
-      more.textContent = 'Showing ' + limit + ' of ' + games.length +
-        ' games — keep typing to narrow it down.';
-      container.appendChild(more);
+  function undoGameChange() {
+    if (!state.prevGame) return;
+    const { game, platform } = state.prevGame;
+    state.prevGame = null;
+    if (els.logWarn) els.logWarn.hidden = true;
+    selectGame(game, { silent: true, keepWarn: true });
+    if (els.platformInput && platform) {
+      els.platformInput.value = platform;
+      if (state.selectedGame) state.selectedGame.platform = platform;
+      renderPlatformChoices(true);
     }
+  }
+
+  /* Platform chips from the merged catalogs (Steam preferred,
+     IGDB complements PlayStation/Xbox/...). First chip starts
+     selected as in the prototype; free text only when there
+     are no options (manual game). */
+  function renderPlatformChoices(keepInput) {
+    const game = state.selectedGame;
+    const platforms = game?.platforms || [];
+    /* Chips already choose (Dan, 2026-12-29): no redundant
+       select/text beside them. Free text only for manual games
+       with no platform options. */
+    if (els.platformInput) els.platformInput.hidden = platforms.length > 0;
+    if (els.platformInput && !keepInput) {
+      els.platformInput.value = game?.platform || platforms[0] || '';
+      if (state.selectedGame) {
+        state.selectedGame.platform = els.platformInput.value || null;
+      }
+    }
+    if (!els.platformChoices) return;
+    els.platformChoices.textContent = '';
+    platforms.forEach((name) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'platform-chip';
+      chip.setAttribute('data-i18n-skip', '');
+      chip.textContent = name;
+      const active = els.platformInput.value === name;
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+      chip.addEventListener('click', () => {
+        els.platformInput.value = name;
+        if (state.selectedGame) state.selectedGame.platform = name;
+        renderPlatformChoices(true);
+      });
+      els.platformChoices.appendChild(chip);
+    });
+  }
+
+  function logResultRow(game, metaFallback) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'game-result' +
+      (isSameGame(state.selectedGame, game) ? ' is-selected' : '');
+    row.setAttribute('role', 'option');
+    row.setAttribute('aria-selected',
+      String(isSameGame(state.selectedGame, game)));
+    row.appendChild(createCover(game.cover_url, game.name || 'Untitled game',
+      undefined, steamIdOf(game), game.cover_urls));
+    const copy = document.createElement('span');
+    copy.className = 'game-result-copy';
+    const name = document.createElement('span');
+    name.className = 'game-result-name';
+    name.setAttribute('data-i18n-skip', '');
+    name.textContent = game.name || 'Untitled game';
+    copy.appendChild(name);
+    const meta = document.createElement('span');
+    meta.className = 'game-result-meta';
+    const plats = platformMeta(game, 4);
+    meta.textContent = [game.year || null, plats || metaFallback || null]
+      .filter(Boolean).join(' · ');
+    if (plats) meta.setAttribute('data-i18n-skip', '');
+    meta.hidden = !meta.textContent;
+    copy.appendChild(meta);
+    row.appendChild(copy);
+    if (isSameGame(state.selectedGame, game)) {
+      const tag = document.createElement('span');
+      tag.className = 'game-result-selected';
+      tag.textContent = 'Selected';
+      row.appendChild(tag);
+    }
+    row.addEventListener('click', () => {
+      selectGame(game);
+      els.ratingNumber.focus();
+      els.ratingNumber.select();
+    });
+    return row;
+  }
+
+  function manualRow(query, hasResults) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'log-manual';
+    const signedIn = Boolean(settingsSession());
+    const lead = hasResults
+      ? "Can't find it? "
+      : signedIn || window.SPCatalog?.canSearch?.()
+        ? 'Nothing on Steam or IGDB. '
+        : 'Nothing on Steam. ';
+    row.innerHTML = '';
+    row.append(document.createTextNode(lead));
+    const bold = document.createElement('b');
+    bold.textContent = 'Log manually';
+    row.appendChild(bold);
+    row.addEventListener('click', () => {
+      window.SPAnalytics?.track('catalog_manual_entry');
+      selectGame({
+        name: query || 'Untitled game',
+        appid: null, steam_appid: null, igdb_id: null,
+        cover_url: null, platforms: [], source: 'manual',
+      });
+      els.ratingNumber.focus();
+      els.ratingNumber.select();
+    });
+    return row;
+  }
+
+  /* Unified search in the panel, same merge as Discover:
+     installed + Steam store + IGDB (signed in via proxy, own
+     key as fallback), one row per game, relevance ranked,
+     Steam identity preferred, conflicting ids never fold. */
+  async function renderGameResults() {
+    const container = els.gameResults;
+    const query = els.gameSearch.value.trim();
+    const seq = ++state.logSearchSeq;
+    container.textContent = '';
+    paintSearchNote();
+
+    const installed = filteredGames(query);
+    if (query.length < 2) {
+      if (state.loadingGames) {
+        container.innerHTML =
+          '<div class="log-results-message">Loading installed games…</div>';
+      }
+      prefetchArt(installed, { limit: 12, priority: 1, banners: true, bannerLimit: 4 });
+      installed.slice(0, 30).forEach((game) => {
+        container.appendChild(logResultRow(
+          { ...game, source: 'library' }, 'Installed'));
+      });
+      container.appendChild(manualRow(query, installed.length > 0));
+      return;
+    }
+
+    container.innerHTML =
+      '<div class="log-results-message">Searching…</div>';
+    const [steam, igdb] = await Promise.allSettled([
+      fetchStorePage(query, 0),
+      window.SPCatalog?.canSearch?.()
+        ? window.SPCatalog.search(query)
+        : Promise.resolve([]),
+    ]);
+    if (seq !== state.logSearchSeq || !state.gamePickerOpen) return;
+    const steamGames = steam.status === 'fulfilled'
+      ? steam.value.games || [] : [];
+    const igdbGames = igdb.status === 'fulfilled' ? igdb.value : [];
+    if (igdb.status === 'rejected') {
+      paintSearchNote('IGDB catalog search failed: ' +
+        errorMessage(igdb.reason) + ' Showing Steam results only.');
+    }
+    let merged = mergeDiscoverResults(steamGames, igdbGames, query);
+    /* Installed twins fold into the merged row (identity veto
+       inside sameGameIdentity); installed-only games join. */
+    const installedIds = new Set(
+      installed.map((g) => steamIdOf(g)).filter(Boolean));
+    merged.forEach((game) => {
+      if (installedIds.has(steamIdOf(game))) game.installed = true;
+    });
+    installed.forEach((game) => {
+      if (!merged.some((g) => sameGameIdentity(g, game))) {
+        merged.push({ ...game, source: 'library', installed: true });
+      }
+    });
+    merged = merged
+      .map((g, i) => ({ g, i, rank: searchRelevance(query, g) }))
+      .sort((a, b) => b.rank - a.rank || a.i - b.i)
+      .map((x) => x.g)
+      .slice(0, 12);
+
+    container.textContent = '';
+    prefetchArt(merged, { limit: 12, priority: 2, banners: true, bannerLimit: 12 });
+    merged.forEach((game) => {
+      container.appendChild(logResultRow(game,
+        game.installed ? 'Installed' : null));
+    });
+    container.appendChild(manualRow(query, merged.length > 0));
+  }
+
+  function queueLogSearch() {
+    window.clearTimeout(state.logSearchTimer);
+    state.logSearchTimer = window.setTimeout(renderGameResults, 300);
+  }
+
+  /* Localized date entry (Dan, 2026-12-29): one input in the
+     selected language's format (pt-BR DD/MM/YYYY, en
+     MM/DD/YYYY) plus a calendar modal in the system, accent
+     icon. Typing and picking write the same hidden ISO value. */
+  function parseDateInput() {
+    const raw = (els.dateInput?.value || '').trim();
+    const parts = raw.split(/[^0-9]+/).filter(Boolean).map(Number);
+    if (parts.length !== 3) return null;
+    const [a, b, y] = parts;
+    const d = isPt() ? a : b;
+    const m = isPt() ? b : a;
+    const dt = new Date(y, m - 1, d);
+    const ok = y > 1900 && dt.getFullYear() === y &&
+      dt.getMonth() === m - 1 && dt.getDate() === d;
+    return ok ? dt : null;
+  }
+  function paintDatePreview() {
+    const dt = parseDateInput();
+    if (!dt) {
+      els.finishedDate.value = '';
+      els.datePreview.textContent =
+        els.dateInput?.value.trim() ? 'Invalid date' : '';
+      return false;
+    }
+    const pad = (n) => String(n).padStart(2, '0');
+    els.finishedDate.value = dt.getFullYear() + '-' +
+      pad(dt.getMonth() + 1) + '-' + pad(dt.getDate());
+    els.datePreview.textContent = new Intl.DateTimeFormat(
+      isPt() ? 'pt-BR' : 'en-US',
+      { day: 'numeric', month: 'long', year: 'numeric' }).format(dt);
+    return true;
+  }
+  function setDateFields(iso) {
+    const value = dateInputValue(iso);
+    if (!value) { els.dateInput.value = ''; paintDatePreview(); return; }
+    const [y, m, d] = value.split('-');
+    els.dateInput.value = isPt()
+      ? d + '/' + m + '/' + y : m + '/' + d + '/' + y;
+    paintDatePreview();
+  }
+  function layoutDateFields() {
+    els.dateInput.placeholder = isPt() ? 'DD/MM/AAAA' : 'MM/DD/YYYY';
+    const iso = els.finishedDate.value;
+    if (iso) setDateFields(iso); else paintDatePreview();
+  }
+
+  /* Calendar modal: month grid in the selected language, accent
+     on the chosen day and today, arrows move months. */
+  let calCursor = null;
+  function paintCalendar() {
+    const dlg = document.getElementById('logCalendar');
+    if (!dlg || !calCursor) return;
+    const locale = isPt() ? 'pt-BR' : 'en-US';
+    const title = document.getElementById('calTitle');
+    title.textContent = new Intl.DateTimeFormat(locale,
+      { month: 'long', year: 'numeric' }).format(calCursor);
+    const weekdays = document.getElementById('calWeekdays');
+    weekdays.textContent = '';
+    const firstDow = isPt() ? 0 : 0; // Sunday first, both locales here
+    for (let i = 0; i < 7; i += 1) {
+      const day = new Date(2026, 10, 1 + ((firstDow + i) % 7)); // 2026-11-01 = Sunday
+      const span = document.createElement('span');
+      span.textContent = new Intl.DateTimeFormat(locale,
+        { weekday: 'narrow' }).format(day);
+      weekdays.appendChild(span);
+    }
+    const grid = document.getElementById('calGrid');
+    grid.textContent = '';
+    const year = calCursor.getFullYear();
+    const month = calCursor.getMonth();
+    const lead = new Date(year, month, 1).getDay();
+    const days = new Date(year, month + 1, 0).getDate();
+    const selected = els.finishedDate.value;
+    const todayIso = dateInputValue(new Date());
+    for (let i = 0; i < lead; i += 1) {
+      grid.appendChild(document.createElement('span'));
+    }
+    for (let d = 1; d <= days; d += 1) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'log-cal-day';
+      btn.textContent = String(d);
+      const iso = year + '-' + String(month + 1).padStart(2, '0') +
+        '-' + String(d).padStart(2, '0');
+      btn.classList.toggle('is-selected', iso === selected);
+      btn.classList.toggle('is-today', iso === todayIso);
+      btn.setAttribute('aria-label',
+        new Intl.DateTimeFormat(locale,
+          { day: 'numeric', month: 'long', year: 'numeric' })
+          .format(new Date(year, month, d)));
+      btn.addEventListener('click', () => {
+        setDateFields(iso);
+        dlg.close();
+        els.dateInput.focus();
+      });
+      grid.appendChild(btn);
+    }
+  }
+  function openCalendar() {
+    const dlg = document.getElementById('logCalendar');
+    if (!dlg) return;
+    const base = parseDateInput() || new Date();
+    calCursor = new Date(base.getFullYear(), base.getMonth(), 1);
+    paintCalendar();
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
   }
 
   function updateClipUI(statusMessage) {
@@ -4749,7 +5711,26 @@
       'Capture Game must be recording to save the last ~' + bufferLabel() +
       ', or attach a video file from this PC.';
     els.saveEntry.disabled = busy;
-    els.logForm.querySelector('.clip-box')?.classList.toggle('has-clip', Boolean(state.attachedClip));
+    /* Prototype clip block: 16:9 preview with play when a clip
+       exists, quiet dashed line when it does not. */
+    const hasClip = Boolean(state.attachedClip);
+    if (els.logClipPreview) els.logClipPreview.hidden = !hasClip;
+    if (els.logClipNone) els.logClipNone.hidden = hasClip;
+    if (els.logClipVideo) {
+      const src = hasClip ? fileSrc(state.attachedClip) : '';
+      if (src && els.logClipVideo.getAttribute('src') !== src) {
+        els.logClipVideo.src = src;
+      } else if (!src) {
+        els.logClipVideo.pause();
+        els.logClipVideo.removeAttribute('src');
+        els.logClipVideo.load();
+      }
+      els.logClipPreview?.classList.toggle(
+        'is-playing', hasClip && !els.logClipVideo.paused);
+    }
+    if (els.logClipTag) {
+      els.logClipTag.textContent = '● Rec · Clip saved';
+    }
   }
 
   function showFormError(message) {
@@ -4763,45 +5744,128 @@
   }
 
   /* Completed is the diary (score, date, clip). Want / Playing /
-     Abandoned are shelf states: the diary-only fields step aside
-     and the save button says where the game lands. */
+     Abandoned are shelf states: diary fields dim in place as in
+     the prototype, save says where the game lands. */
   function updateLogStatusUI() {
     const status = logStatus();
     const completed = status === 'completed';
-    els.logForm.querySelectorAll('[data-completed-only]')
-      .forEach((field) => { field.hidden = !completed; });
-    els.saveEntry.textContent = completed ? 'Save to diary' : 'Save to shelf';
-    els.statusHint.textContent = completed
-      ? 'Completed goes to your diary with score and clip. The rest ' +
-        'live on your shelf until the ending.'
-      : 'This game goes on your shelf as ' +
-        (status === 'want' ? 'Want' : status === 'playing' ? 'Playing' : 'Abandoned') +
-        '. Log it as Completed when you beat it.';
+    els.logDiaryFields?.classList.toggle('log-dim', !completed);
+    els.logScoreSec?.classList.toggle('log-dim', !completed);
+    const moving = state.logMode === 'edit' && !completed;
+    if (els.statusWarn) {
+      els.statusWarn.hidden = !moving;
+      if (moving && els.statusWarnText) {
+        els.statusWarnText.textContent =
+          'This moves the game to your shelf and removes the diary entry. ' +
+          'Score, review, date and clip are kept on this PC and come back ' +
+          'if you log it as Finished again. The shared post, if any, is removed.';
+      }
+    }
+    els.saveEntry.textContent = moving ? 'Move to shelf'
+      : state.logMode === 'edit' ? 'Save changes'
+      : completed ? 'Save to diary' : 'Save to shelf';
+  }
+
+  /* Status move stash (Dan, 2026-12-29): moving Finished ->
+     Want/Playing/Abandoned removes the diary entry, but score,
+     review, date, clip and friends are kept locally keyed by
+     game identity. Logging it as Finished again prefills from
+     the stash; saving clears it. Nothing is lost silently. */
+  const STASH_KEY = 'hundy.statusStash';
+  function readStash() {
+    try { return JSON.parse(localStorage.getItem(STASH_KEY) || '[]'); }
+    catch { return []; }
+  }
+  function writeStash(list) {
+    try { localStorage.setItem(STASH_KEY, JSON.stringify(list)); } catch { /* session only */ }
+  }
+  function stashFor(game) {
+    if (!game) return null;
+    return readStash().find((item) => sameGameIdentity(item, game)) || null;
+  }
+  function stashEntry(entry, fields) {
+    const stash = {
+      game_name: entry.game_name,
+      appid: steamIdOf(entry), steam_appid: steamIdOf(entry),
+      igdb_id: igdbIdOf(entry),
+      cover_url: entry.cover_url || null,
+      banner_url: entry.banner_url || null,
+      platform: fields.platform || entry.platform || null,
+      rating: fields.rating, review: fields.review,
+      finished_at: fields.finished_at, clip_path: fields.clip_path,
+      screenshot_path: fields.screenshot_path,
+      replay: fields.replay, hours_played: fields.hours_played,
+      lists: fields.lists,
+      external_media_url: fields.external_media_url,
+      favorite: Boolean(entry.favorite),
+      stashed_at: new Date().toISOString(),
+    };
+    writeStash([stash, ...readStash().filter(
+      (item) => !sameGameIdentity(item, stash))]);
+    return stash;
+  }
+  function clearStash(game) {
+    writeStash(readStash().filter((item) => !sameGameIdentity(item, game)));
+  }
+  function applyStash(game) {
+    const stash = stashFor(game);
+    if (!stash || state.logMode === 'edit') return;
+    setRating(stash.rating);
+    els.reviewInput.value = stash.review || '';
+    setDateFields(stash.finished_at);
+    els.hoursInput.value =
+      Number(stash.hours_played) > 0 ? String(stash.hours_played) : '';
+    els.listsInput.value = (stash.lists || []).join(', ');
+    if (els.externalMediaInput) {
+      els.externalMediaInput.value = stash.external_media_url || '';
+    }
+    state.attachedClip = stash.clip_path || null;
+    state.attachedScreenshot = stash.screenshot_path || null;
+    paintScreenshot('log');
+    updateClipUI(state.attachedClip
+      ? 'Clip attached — ' + fileName(state.attachedClip)
+      : 'No clip attached yet.');
+    if (els.statusHint) {
+      els.statusHint.hidden = false;
+      els.statusHint.textContent =
+        'Your saved score, review, date and clip for this game came back. ' +
+        'Saving as Finished restores the diary entry.';
+    }
   }
 
   function resetLogForm() {
     state.selectedGame = null;
     state.gamePickerOpen = false;
+    state.prevGame = null;
     state.attachedClip = null;
     state.attachedScreenshot = null;
+    state.spoiler = true;
+    paintSwitch(els.spoilerToggle, true);
+    paintSwitch(els.replayToggle, false);
+    if (els.logWarn) els.logWarn.hidden = true;
     paintScreenshot('log');
     els.logForm.reset();
     els.gameSearch.value = '';
     els.gameTitle.value = '';
+    if (els.platformInput) els.platformInput.value = '';
+    renderPlatformChoices();
     els.reviewInput.value = '';
-    els.finishedDate.value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-      .toISOString().slice(0, 10);
-    els.finishedDate.max = els.finishedDate.value;
+    setDateFields(new Date());
+    layoutDateFields();
     setRating(8);
     updateSelectedHint();
     renderGamePicker();
-    renderGameResults();
     updateClipUI('No clip attached yet.');
     showFormError('');
-    els.logSubtitle.textContent = 'Pick an installed game or enter a title manually.';
+    els.logSubtitle.hidden = true;
+    els.logSubtitle.textContent = '';
     els.logStatusInputs.forEach((input) => {
       input.checked = input.value === 'completed';
+      input.disabled = false;
     });
+    const audience = state.settings.share_audience;
+    setLogAudience(audience === 'community' ? 'public'
+      : audience === 'offline' ? 'private' : 'friends');
     updateLogStatusUI();
   }
 
@@ -4809,27 +5873,100 @@
     const opts = options || {};
     if (!swapPanelTo('log')) return;
     rememberFocus();
+    state.logMode = 'log';
+    state.editEntryId = null;
     resetLogForm();
-    if (opts.game) selectGame(opts.game);
-    if (opts.title) els.gameTitle.value = opts.title;
+    if (opts.game) selectGame(opts.game, { silent: true });
+    if (opts.title && !opts.game) {
+      els.gameTitle.value = opts.title;
+      renderLogHero();
+    }
     if (opts.clipPath) {
       state.attachedClip = opts.clipPath;
       updateClipUI('Clip attached — ' + fileName(opts.clipPath));
     }
-    if (opts.subtitle) els.logSubtitle.textContent = opts.subtitle;
+    if (opts.subtitle) {
+      els.logSubtitle.textContent = opts.subtitle;
+      els.logSubtitle.hidden = false;
+    }
+    if (!state.selectedGame && !els.gameTitle.value) {
+      state.gamePickerOpen = true;
+      renderGamePicker();
+      renderGameResults();
+    }
     els.logOverlay.classList.remove('is-closing');
     els.logOverlay.hidden = false;
     window.SPAnalytics?.track('panel_opened', { panel: 'log' });
     syncModalOpenClass();
-    if (els.gameTitle.value) {
+    if (state.selectedGame || els.gameTitle.value) {
       els.ratingNumber.focus();
+      els.ratingNumber.select();
     } else {
-      els.gamePickerToggle.focus();
+      els.gameSearch.focus();
     }
+  }
+
+  /* Edit reuses the log panel and design (Dan, 2026-12-29):
+     same hero, sections and footer, prefilled from the entry.
+     Changing the game keeps score/date/review/clip and warns
+     with undo; platform resets to the new game's options. */
+  function openEdit(entry) {
+    if (!entry) return;
+    closePanelNow('detail');
+    rememberFocus();
+    state.logMode = 'edit';
+    state.editEntryId = entry.id;
+    state.activeEntry = entry;
+    resetLogForm();
+    selectGame({
+      name: entry.game_name,
+      appid: steamIdOf(entry),
+      steam_appid: steamIdOf(entry),
+      cover_url: entry.cover_url || null,
+      banner_url: entry.banner_url || null,
+      platform: entry.platform || null,
+      platforms: entry.platform ? [entry.platform] : [],
+      igdb_id: igdbIdOf(entry),
+      source: 'diary',
+    }, { silent: true });
+    setRating(entry.rating);
+    els.reviewInput.value =
+      typeof entry.review === 'string' ? entry.review : '';
+    setDateFields(entry.finished_at);
+    els.replayInput.checked = Boolean(entry.replay);
+    paintSwitch(els.replayToggle, entry.replay);
+    els.hoursInput.value =
+      Number(entry.hours_played) > 0 ? String(entry.hours_played) : '';
+    els.listsInput.value = entryLists(entry).join(', ');
+    if (els.externalMediaInput) {
+      els.externalMediaInput.value = entry.external_media_url || '';
+    }
+    state.attachedClip = entry.clip_path || null;
+    state.attachedScreenshot = entry.screenshot_path || null;
+    paintScreenshot('log');
+    updateClipUI(state.attachedClip
+      ? 'Clip attached — ' + fileName(state.attachedClip)
+      : 'No clip attached yet.');
+    /* Status is editable (Dan, 2026-12-29): Finished -> shelf
+       states move the game with a warning and a local stash;
+       shelf -> Finished restores from that stash. */
+    els.logStatusInputs.forEach((input) => {
+      input.checked = input.value === 'completed';
+      input.disabled = false;
+    });
+    renderLogHero();
+    updateLogStatusUI();
+    els.logOverlay.classList.remove('is-closing');
+    els.logOverlay.hidden = false;
+    window.SPAnalytics?.track('panel_opened', { panel: 'edit' });
+    syncModalOpenClass();
+    els.ratingNumber.focus();
+    els.ratingNumber.select();
   }
 
   function closeLog() {
     if (state.saving) return;
+    if (els.logClipVideo) els.logClipVideo.pause();
     hidePanel(els.logOverlay, () => { syncModalOpenClass(); restoreFocus(); });
   }
 
@@ -4946,7 +6083,7 @@
           window.SPAnalytics?.track('want_added');
         }
       }
-      if (item && status !== 'want') {
+      if (item && shelfStatusOf(item) !== status) {
         const saved = await invoke('set_wishlist_status', {
           id: item.id, status,
         });
@@ -4968,25 +6105,99 @@
     }
   }
 
+  /* Finished -> shelf: stash first, unshare, delete the diary
+     entry, then add to shelf. If the shelf add fails after the
+     delete, the entry is restored from the stash -- never lost
+     silently. */
+  async function moveEntryToShelf(title, status) {
+    const entry = state.activeEntry;
+    const rating = parseRatingInput(els.ratingNumber.value);
+    const fields = {
+      platform: els.platformInput?.value.trim() || entry.platform || null,
+      rating: rating === null ? entry.rating : rating,
+      review: els.reviewInput.value.trim(),
+      finished_at: paintDatePreview() ? els.finishedDate.value
+        : entry.finished_at,
+      clip_path: state.attachedClip || null,
+      screenshot_path: state.attachedScreenshot || null,
+      replay: els.replayInput.checked,
+      hours_played: parseHoursInput(els.hoursInput.value) || null,
+      lists: parseListsInput(els.listsInput.value),
+      external_media_url: els.externalMediaInput?.value.trim() || null,
+    };
+    const stash = stashEntry(entry, fields);
+    state.saving = true;
+    els.saveEntry.textContent = 'Moving…';
+    showFormError('');
+    try {
+      try { await window.SPCommunityShare?.unshare?.(entry); } catch { /* named in warning */ }
+      const result = await invoke('delete_entry', { id: entry.id });
+      if (result === false) throw new Error('The entry was not removed.');
+      state.entries = state.entries.filter((item) => item.id !== entry.id);
+      renderDiary(); renderProfile(); renderDiscover();
+      state.saving = false;
+      state.logMode = 'log';
+      state.editEntryId = null;
+      await saveToShelf(title, status);
+    } catch (err) {
+      /* Restore from stash if the diary row is already gone. */
+      if (!state.entries.some((item) => item.id === entry.id)) {
+        try {
+          await invoke('save_entry_background', {
+            job: {
+              entry: {
+                game_name: stash.game_name, platform: stash.platform,
+                external_media_url: stash.external_media_url,
+                appid: stash.appid, cover_url: stash.cover_url,
+                banner_url: stash.banner_url, igdb_id: stash.igdb_id,
+                rating: stash.rating, review: stash.review,
+                clip_path: stash.clip_path,
+                screenshot_path: stash.screenshot_path,
+                finished_at: stash.finished_at, replay: stash.replay,
+                hours_played: stash.hours_played, lists: stash.lists,
+              },
+              trim: null, watermark: false,
+              audio_tracks: state.settings.audio_tracks,
+            },
+          });
+        } catch { /* stash still holds everything locally */ }
+      }
+      showFormError('Could not move this game: ' + errorMessage(err) +
+        ' Score, review, date and clip are kept on this PC.');
+    } finally {
+      state.saving = false;
+      updateLogStatusUI();
+    }
+  }
+
   async function handleSave(event) {
     event.preventDefault();
     if (state.saving || state.attachingClip) return;
 
     const title = els.gameTitle.value.trim();
     if (!title) {
-      showFormError('Give the game a title first — pick an installed game or type one manually.');
-      els.gameTitle.focus();
+      showFormError('Give the game a title first — pick a game or log it manually.');
+      setGamePickerOpen(true, true);
       return;
     }
     const status = logStatus();
     if (status !== 'completed') {
-      await saveToShelf(title, status);
+      if (state.logMode === 'edit' && state.editEntryId && state.activeEntry) {
+        await moveEntryToShelf(title, status);
+      } else {
+        await saveToShelf(title, status);
+      }
       return;
     }
-    const rating = clampRating(els.ratingNumber.value);
-    if (rating === null) {
-      showFormError('Your score needs to be a number between 0 and 10.');
+    const rating = parseRatingInput(els.ratingNumber.value);
+    if (rating === null || els.ratingNumber.value.trim() === '') {
+      showFormError('Your score needs to be a number between 0 and 11.');
       els.ratingNumber.focus();
+      return;
+    }
+    if (!paintDatePreview()) {
+      showFormError('Pick the date you finished this game.');
+      els.dateInput.focus();
       return;
     }
 
@@ -5027,6 +6238,68 @@
     updateClipUI();
     showFormError('');
     try {
+      if (state.logMode === 'edit' && state.editEntryId) {
+        const updated = await invoke('update_entry', {
+          id: state.editEntryId,
+          rating,
+          review: entry.review,
+          finishedOn: entry.finished_at,
+          clipPath: entry.clip_path,
+          screenshotPath: entry.screenshot_path,
+          replay: entry.replay,
+          hoursPlayed: entry.hours_played,
+          lists: entry.lists,
+          identity: {
+            game_name: entry.game_name,
+            appid: entry.appid,
+            cover_url: entry.cover_url,
+            banner_url: entry.banner_url,
+            platform: entry.platform,
+            igdb_id: entry.igdb_id,
+            external_media_url: entry.external_media_url,
+          },
+        });
+        const saved = updated && typeof updated === 'object'
+          ? { ...state.activeEntry, ...updated }
+          : { ...state.activeEntry, ...entry };
+        const index = state.entries.findIndex((item) => item.id === saved.id);
+        if (index >= 0) state.entries[index] = saved;
+        sortEntries();
+        renderDiary();
+        renderDiscover();
+        renderProfile();
+        window.SPAnalytics?.track('entry_edited', {
+          fields_bucket: 'multiple',
+        });
+        /* Audience in the panel is real: private unshares,
+           friends/community re-share with the spoiler choice. */
+        const audience = logAudience();
+        try {
+          if (audience === 'private') {
+            await window.SPCommunityShare?.unshare?.(saved);
+          } else {
+            await window.SPCommunityShare?.share?.(
+              saved, state.spoiler, audience);
+          }
+        } catch (shareErr) {
+          showToast('Saved, but sharing failed: ' +
+            errorMessage(shareErr), 'warning');
+        }
+        state.saving = false;
+        closeLog();
+        showToast('Updated “' + title + '” in your diary.');
+        return;
+      }
+      /* Audience + spoiler chosen in the panel ride to the
+         entry-saved auto-share as a one-shot intent. */
+      try {
+        localStorage.setItem('hundy.pendingShare', JSON.stringify({
+          game_name: title,
+          audience: logAudience(),
+          spoiler: state.spoiler,
+          at: Date.now(),
+        }));
+      } catch { /* storage blocked: settings default governs */ }
       // Same background pipeline as the modal: the entry lands in
       // the diary immediately (processing while trim/track/burn
       // run on a worker) and flips to ready when done. Form
@@ -5041,6 +6314,15 @@
           audio_tracks: state.settings.audio_tracks,
         },
       });
+      if (stashFor(entry)) clearStash(entry);
+      const shelfItem = wishlistItemFor(entry);
+      if (shelfItem) {
+        try {
+          await invoke('remove_from_wishlist', { id: shelfItem.id });
+          state.wishlist = state.wishlist.filter((x) => x.id !== shelfItem.id);
+          renderWishlistSurfaces();
+        } catch { /* diary save already landed */ }
+      }
       state.saving = false;
       window.SPAnalytics?.track('game_logged', { has_clip: Boolean(entry.clip_path), has_screenshot: Boolean(entry.screenshot_path), rating_bucket: rating >= 11 ? '11' : rating >= 9 ? '9-10' : rating >= 7 ? '7-8' : '0-6', source: state.selectedGame?.source || 'panel' });
       if (entry.clip_path) window.SPAnalytics?.track('clip_saved', { source: 'panel' });
@@ -5057,7 +6339,7 @@
       showFormError('Could not save this entry: ' + errorMessage(err));
     } finally {
       state.saving = false;
-      els.saveEntry.textContent = 'Save to diary';
+      updateLogStatusUI();
       updateClipUI();
     }
   }
@@ -5157,6 +6439,15 @@
   /* ---------------- Events ---------------- */
 
   function bindEvents() {
+    /* Panel close X (Dan, 2026-12-29): one fixed spot, top-left
+       below the titlebar, accent notch -- and it never scrolls
+       away with the hero. The buttons live in the hero markup;
+       hoist them to the panel root so absolute positioning
+       anchors to the panel, not the scrolling hero. (In the
+       hero, the generic `.detail-hero > *:not(...)` rule also
+       out-specified .detail-x and dropped the X into flow.) */
+    els.detailOverlay.querySelector('.modal-detail')?.appendChild(els.detailClose);
+    els.logOverlay.querySelector('.modal-log')?.appendChild(els.logClose);
     els.logButton.addEventListener('click', () => openLog());
     els.diaryEmptyLog.addEventListener('click', () => openLog());
     els.libraryEmptyLog.addEventListener('click', () => openLog());
@@ -5181,6 +6472,22 @@
         saveSettings({ ...state.settings, language: input.value });
       });
     });
+    if (els.uiScale) {
+      // Live preview while sliding; the save (and the popup
+      // following via settings-changed) happens on release.
+      els.uiScale.addEventListener('input', () => {
+        const percent = window.HundyScale
+          ? window.HundyScale.apply(els.uiScale.value)
+          : Number(els.uiScale.value);
+        if (els.uiScaleValue) els.uiScaleValue.textContent = percent + '%';
+      });
+      els.uiScale.addEventListener('change', () => {
+        saveSettings({
+          ...state.settings,
+          ui_scale_percent: Number(els.uiScale.value),
+        });
+      });
+    }
     els.shareAudienceInputs.forEach((input) => {
       input.addEventListener('change', () => {
         if (!input.checked) return;
@@ -5384,6 +6691,89 @@
       renderSidebarUser();
       window.SPDiscordBot?.mount?.();
     });
+    /* Game page mark -> shelf (single source): community.js
+       announces the user's explicit Want/Playing choice there;
+       the shelf applies it and every surface repaints. Status
+       null removes. The reverse never auto-publishes: changing
+       the private shelf does not post a public mark. */
+    document.addEventListener('hundy:shelf-set', async (event) => {
+      const { game, status } = event.detail || {};
+      if (!game) return;
+      const item = wishlistItemFor(game);
+      try {
+        if (!status) {
+          if (item) {
+            await invoke('remove_from_wishlist', { id: item.id });
+            state.wishlist = state.wishlist
+              .filter((x) => x.id !== item.id);
+          }
+        } else if (item) {
+          if (shelfStatusOf(item) !== status) {
+            const saved = await invoke('set_wishlist_status',
+              { id: item.id, status });
+            const index = state.wishlist
+              .findIndex((x) => x.id === item.id);
+            if (index >= 0 && saved) state.wishlist[index] = saved;
+          }
+        } else {
+          const added = await invoke('add_to_wishlist', {
+            entry: {
+              game_name: game.name || game.game_name || 'Untitled game',
+              appid: steamIdOf(game),
+              cover_url: game.cover_url || null,
+              platform: game.platform || null,
+              igdb_id: igdbIdOf(game),
+            },
+          });
+          const entry = added && added.entry ? added.entry : null;
+          if (entry && !wishlistItemFor(entry)) {
+            state.wishlist.unshift(entry);
+          }
+          if (entry && status !== 'want') {
+            const saved = await invoke('set_wishlist_status',
+              { id: entry.id, status });
+            const index = state.wishlist
+              .findIndex((x) => x.id === entry.id);
+            if (index >= 0 && saved) state.wishlist[index] = saved;
+          }
+        }
+      } catch (err) {
+        showToast(errorMessage(err), 'warning');
+      } finally {
+        renderWishlistSurfaces();
+      }
+    });
+    /* Back from the game page lands on the tab it was opened
+       from, scroll restored (community.js captures the origin). */
+    /* Game page actions (approved prototype): Log opens the
+       normal log panel with the unified identity; Edit log opens
+       the diary entry detail; Find in Discover pre-fills search. */
+    document.addEventListener('hundy:log-game', (event) => {
+      const game = event.detail?.game;
+      if (game) openLog({ game,
+        subtitle: 'Logging ' + game.name + ' from the game page.' });
+    });
+    document.addEventListener('hundy:edit-entry', (event) => {
+      const entry = state.entries.find((x) => x.id === event.detail?.id);
+      if (entry) openDetail(entry);
+    });
+    document.addEventListener('hundy:find-in-discover', (event) => {
+      switchView('discover');
+      if (els.discoverSearch) {
+        els.discoverSearch.value = event.detail?.query || '';
+        els.discoverSearch.dispatchEvent(
+          new Event('input', { bubbles: true }));
+      }
+    });
+    document.addEventListener('hundy:return-to-view', (event) => {
+      const { view, scroll } = event.detail || {};
+      if (!view) return;
+      switchView(view);
+      requestAnimationFrame(() => {
+        document.querySelector('.app-shell > main')
+          ?.scrollTo(0, Number(scroll) || 0);
+      });
+    });
     window.addEventListener('focus', renderSettingsSession);
     els.retryButton.addEventListener('click', loadAll);
     els.dismissError.addEventListener('click', clearError);
@@ -5443,7 +6833,27 @@
       window.setTimeout(closeSuggestions, 150);
     });
     els.discoverRetry.addEventListener('click', retryDiscover);
-    els.gameSearch.addEventListener('input', renderGameResults);
+    /* Manual registration (Dan, 2026-12-29): no separate
+       any-platform section -- the unified search covers the
+       catalogs, and manual entry is the no-result action plus
+       one quiet action under the grid. The typed query rides
+       in as the title; platform stays free text in the panel. */
+    const openManualLog = () => {
+      const title = els.discoverSearch.value.trim();
+      closeSuggestions();
+      window.SPAnalytics?.track('catalog_manual_entry');
+      openLog({
+        game: { name: title, appid: null, steam_appid: null,
+          igdb_id: null, cover_url: null, platforms: [],
+          source: 'manual' },
+        subtitle: title
+          ? 'Logging \u201c' + title + '\u201d manually. Mark the platform you played on.'
+          : 'Log a game manually. Mark the platform you played on.',
+      });
+    };
+    els.discoverManual?.addEventListener('click', openManualLog);
+    els.discoverManualQuiet?.addEventListener('click', openManualLog);
+    els.gameSearch.addEventListener('input', queueLogSearch);
     els.gamePickerToggle.addEventListener('click', () => {
       setGamePickerOpen(!state.gamePickerOpen, true);
     });
@@ -5455,29 +6865,127 @@
       }
     });
 
-    els.gameTitle.addEventListener('input', () => {
-      if (state.selectedGame &&
-          els.gameTitle.value.trim() !== state.selectedGame.name) {
-        state.selectedGame = null;
-        updateSelectedHint();
-        renderGamePicker();
-        renderGameResults();
+    /* Popup score system: steppers (hold to repeat), skewed bar
+       drag, 11 box -- same gestures as the quick-log popup. */
+    if (els.logTicks && !els.logTicks.children.length) {
+      for (let i = 0; i < 20; i += 1) {
+        els.logTicks.appendChild(document.createElement('s'));
       }
-    });
-
-    window.SPScore?.buildScoreScale(els.logScoreScale, (v) => setRating(v));
-    window.SPScore?.scoreScaleKeys(els.logScoreScale, () => els.ratingNumber.value, (v) => setRating(v));
-    window.SPScore?.buildScoreScale(els.editScoreScale, (v) => setEditRating(v));
-    window.SPScore?.scoreScaleKeys(els.editScoreScale, () => els.editRatingNumber.value, (v) => setEditRating(v));
+      const snapBar = (event) => {
+        const r = els.logTicks.getBoundingClientRect();
+        if (!r.width) return;
+        setRating(Math.round((event.clientX - r.left) / r.width * 20) / 2);
+      };
+      els.logTicks.addEventListener('pointerdown', (event) => {
+        try { els.logTicks.setPointerCapture(event.pointerId); } catch { /* mouse still works */ }
+        snapBar(event);
+      });
+      els.logTicks.addEventListener('pointermove', (event) => {
+        if (event.buttons) snapBar(event);
+      });
+      els.logTicks.addEventListener('keydown', (event) => {
+        const d = { ArrowRight: .5, ArrowUp: .5,
+          ArrowLeft: -.5, ArrowDown: -.5 }[event.key];
+        if (!d) return;
+        event.preventDefault();
+        const current = parseRatingInput(els.ratingNumber.value) || 0;
+        setRating(Math.min(current, 10) + d);
+      });
+      const stepRating = (delta) => {
+        const current = parseRatingInput(els.ratingNumber.value);
+        setRating(Math.min(current === null ? 0 : current, 10) + delta);
+      };
+      const bindStepper = (button, delta) => {
+        if (!button) return;
+        let delay = null, repeat = null;
+        const stop = () => {
+          window.clearTimeout(delay); window.clearInterval(repeat);
+          delay = repeat = null;
+        };
+        button.addEventListener('pointerdown', (event) => {
+          if (event.button !== undefined && event.button !== 0) return;
+          stepRating(delta);
+          delay = window.setTimeout(() => {
+            repeat = window.setInterval(() => stepRating(delta), 90);
+          }, 350);
+        });
+        ['pointerup', 'pointerleave', 'pointercancel', 'blur']
+          .forEach((name) => button.addEventListener(name, stop));
+        button.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault(); stepRating(delta);
+          }
+        });
+      };
+      bindStepper(els.ratingUp, 0.5);
+      bindStepper(els.ratingDown, -0.5);
+      els.logEleven?.addEventListener('click', () => {
+        setRating(parseRatingInput(els.ratingNumber.value) === 11 ? 10 : 11);
+      });
+    }
     els.ratingNumber.addEventListener('input', () => {
-      if (els.ratingNumber.value === '') return;
-      const rating = clampRating(els.ratingNumber.value);
-      if (rating === null) return;
-      window.SPScore?.paintScoreScale(els.logScoreScale, rating);
-      els.ratingDisplay.textContent = rating.toFixed(1);
-      els.ratingDisplay.className = 'rating-display ' + ratingTierClass(rating);
+      const rating = parseRatingInput(els.ratingNumber.value);
+      if (rating !== null) paintTicks(rating);
     });
     els.ratingNumber.addEventListener('change', () => setRating(els.ratingNumber.value));
+    els.logUndo?.addEventListener('click', undoGameChange);
+    els.statusUndo?.addEventListener('click', () => {
+      els.logStatusInputs.forEach((input) => {
+        input.checked = input.value === 'completed';
+      });
+      updateLogStatusUI();
+    });
+    els.spoilerToggle?.addEventListener('click', () => {
+      state.spoiler = !state.spoiler;
+      paintSwitch(els.spoilerToggle, state.spoiler);
+    });
+    els.replayToggle?.addEventListener('click', () => {
+      els.replayInput.checked = !els.replayInput.checked;
+      paintSwitch(els.replayToggle, els.replayInput.checked);
+    });
+    els.dateInput?.addEventListener('input', () => {
+      els.dateInput.value = els.dateInput.value.replace(/[^0-9/]/g, '');
+      paintDatePreview();
+    });
+    els.dateCalendarBtn?.addEventListener('click', openCalendar);
+    document.getElementById('calPrev')?.addEventListener('click', () => {
+      calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() - 1, 1);
+      paintCalendar();
+    });
+    document.getElementById('calNext')?.addEventListener('click', () => {
+      calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + 1, 1);
+      paintCalendar();
+    });
+    document.getElementById('calToday')?.addEventListener('click', () => {
+      setDateFields(new Date());
+      document.getElementById('logCalendar')?.close();
+    });
+    document.getElementById('calClose')?.addEventListener('click', () => {
+      document.getElementById('logCalendar')?.close();
+    });
+    els.platformInput?.addEventListener('input', () => {
+      if (state.selectedGame) {
+        state.selectedGame.platform = els.platformInput.value.trim() || null;
+      }
+      renderPlatformChoices(true);
+    });
+    els.logClipPlay?.addEventListener('click', () => {
+      const video = els.logClipVideo;
+      if (!video) return;
+      video.controls = true;
+      video.play();
+      els.logClipPreview?.classList.add('is-playing');
+    });
+    els.logClipVideo?.addEventListener('pause', () => {
+      els.logClipPreview?.classList.remove('is-playing');
+    });
+    window.addEventListener('hundy:language-changed', () => {
+      layoutDateFields();
+      const rating = parseRatingInput(els.ratingNumber.value);
+      if (rating !== null) setRating(rating);
+      paintSearchNote();
+    });
+    document.addEventListener('hundy:session-changed', paintSearchNote);
 
     els.attachClip.addEventListener('click', () => attachClip());
     els.attachClipFromPc.addEventListener('click', attachClipFromPc);
@@ -5542,11 +7050,16 @@
     els.deleteEntry.addEventListener('click', () => {
       els.deleteEntry.hidden = true;
       els.deleteConfirm.hidden = false;
+      /* Confirm takes the share rows' place: the footer keeps
+         its height instead of growing past the window bottom
+         (Dan, 2026-12-29, maximized footer cut). */
+      document.getElementById('detailShareSlot')?.setAttribute('hidden', '');
       els.cancelDelete.focus();
     });
     els.cancelDelete.addEventListener('click', () => {
       els.deleteConfirm.hidden = true;
       els.deleteEntry.hidden = false;
+      document.getElementById('detailShareSlot')?.removeAttribute('hidden');
       els.deleteEntry.focus();
     });
     els.confirmDelete.addEventListener('click', deleteActiveEntry);
@@ -5564,25 +7077,18 @@
 
   /* ---------------- Init ---------------- */
 
-  /* Catalog (IGDB, any platform) + cover-cache/IGDB settings.
-     Picking a catalog/manual game opens the normal log panel with
-     the platform pre-marked; status picker covers shelf too. */
+  /* Catalog settings only: unified Discover search owns the
+     catalogs now (no separate any-platform section, Dan
+     2026-12-29); this wires the own-key fallback + cover cache. */
   function setupCatalog() {
-    const mount = document.getElementById('catalogMount');
-    if (mount && window.SPCatalog?.mount) {
-      window.SPCatalog.mount(mount, {
-        onPick: (game) => openLog({ game: { ...game, appid: null, source: 'catalog' } }),
-        onManual: (game) => openLog({ game: { ...game, appid: null, cover_url: null, source: 'manual' } }),
-      });
-    }
     const idInput = document.getElementById('igdbClientId');
     const secretInput = document.getElementById('igdbClientSecret');
     const status = document.getElementById('igdbStatus');
     const paintCreds = () => {
       const has = Boolean(window.SPCatalog?.hasCreds?.());
       if (status) status.textContent = has
-        ? 'Key saved on this PC. Catalog search is on.'
-        : 'No key saved — manual entry still works in Discover.';
+        ? 'Own key saved on this PC (signed-out fallback). Signed-in search needs no key.'
+        : 'No own key saved — signed-in search needs none.';
     };
     document.getElementById('igdbSave')?.addEventListener('click', () => {
       const id = idInput?.value.trim(), secret = secretInput?.value.trim();

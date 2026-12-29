@@ -33,30 +33,11 @@
     } catch { return null; }
   };
 
-  /* Same session contract as community.js (kept separate so sync
-     works even if the community UI fails to boot). */
-  async function session(retried) {
-    const s = load();
-    if (!configured() || !s) return null;
+  async function session() {
+    if (!configured() || !load()) return null;
     if (window.SPTerms && !(await window.SPTerms.ask())) return null;
-    let claims;
-    try {
-      claims = JSON.parse(atob(s.access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    } catch { return null; }
-    if (!claims.sub) return null;
-    if (claims.exp * 1000 > Date.now() + 60000) return { ...s, id: claims.sub };
-    if (retried) return null;
-    const res = await fetch(cfg.url + '/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST', headers: { apikey: cfg.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: s.refresh }),
-      signal: AbortSignal.timeout(8000),
-    }).catch(() => null);
-    if (!res?.ok) return null;
-    const d = await res.json().catch(() => null);
-    if (!d?.access_token) return null;
-    localStorage.setItem('hundy.session', JSON.stringify(
-      { ...s, access: d.access_token, refresh: d.refresh_token || s.refresh }));
-    return session(true);
+    try { return await window.HundySession.fresh(); }
+    catch { return null; }
   }
 
   async function call(s, path, { method = 'GET', body, headers = {} } = {}) {
@@ -144,7 +125,8 @@
       const deleted = iso(e.deleted_at);
       if (!deleted) return null;
       return {
-        owner, id: e.id, appid: null, game_name: '', cover_url: null,
+        owner, id: e.id, appid: null, steam_appid: null,
+        game_name: '', cover_url: null,
         rating: 0, review: '', finished_at: '', replay: false,
         favorite: false, favorite_position: null, hours_played: null, lists: [], platform: null,
         igdb_id: null, external_media_url: null,
@@ -155,6 +137,7 @@
     if (rating === null || typeof e.game_name !== 'string' || !e.game_name.trim()) return null;
     return {
       owner, id: e.id, appid: appidOrNull(e.appid),
+      steam_appid: appidOrNull(e.steam_appid ?? e.appid),
       game_name: e.game_name.slice(0, 200),
       cover_url: textOrNull(e.cover_url, 1024),
       rating, review: typeof e.review === 'string' ? e.review.slice(0, 4000) : '',
@@ -180,7 +163,8 @@
       const deleted = iso(e.deleted_at);
       if (!deleted) return null;
       return {
-        owner, id: e.id, appid: null, game_name: '', cover_url: null,
+        owner, id: e.id, appid: null, steam_appid: null,
+        game_name: '', cover_url: null,
         shelf_status: 'want', platform: null, igdb_id: null,
         /* added_at is timestamptz NOT NULL: the deletion stamp is
            the only date a tombstone still needs to carry. */
@@ -191,6 +175,7 @@
     if (typeof e.game_name !== 'string' || !e.game_name.trim()) return null;
     return {
       owner, id: e.id, appid: appidOrNull(e.appid),
+      steam_appid: appidOrNull(e.steam_appid ?? e.appid),
       game_name: e.game_name.slice(0, 200),
       cover_url: textOrNull(e.cover_url, 1024),
       shelf_status: ['playing', 'abandoned'].includes(e.shelf_status)
@@ -220,7 +205,8 @@
     if (typeof r.game_name !== 'string' || (!deleted && !r.game_name.trim())) return null;
     if (!deleted && typeof r.finished_at !== 'string') return null;
     return {
-      id: r.id, game_name: r.game_name, appid: appidOrNull(r.appid),
+      id: r.id, game_name: r.game_name,
+      appid: appidOrNull(r.steam_appid ?? r.appid),
       cover_url: textOrNull(r.cover_url, 1024),
       /* Banner art is captured locally at log time and never
          uploaded; the core merge preserves the local copy. */
@@ -253,7 +239,7 @@
          skips empty titles, which would strand the deletion, so
          the hidden local tombstone gets a placeholder instead. */
       game_name: r.game_name.trim() ? r.game_name : '(deleted)',
-      appid: appidOrNull(r.appid),
+      appid: appidOrNull(r.steam_appid ?? r.appid),
       cover_url: textOrNull(r.cover_url, 1024),
       added_at: iso(r.added_at) || updated,
       updated_at: updated, deleted_at: deleted,
@@ -269,12 +255,14 @@
      at an equal stamp, so the server copy is actually emptied. */
   const diaryTombstoneHasContent = (r) => Boolean(
     r.game_name || r.review || r.cover_url || r.appid != null ||
+    r.steam_appid != null ||
     r.rating == null || Number(r.rating) !== 0 || r.finished_at ||
     r.replay || r.favorite || r.hours_played != null ||
     (Array.isArray(r.lists) ? r.lists.length : r.lists) ||
     r.platform || r.igdb_id != null || r.external_media_url);
   const shelfTombstoneHasContent = (r) => Boolean(
-    r.game_name || r.cover_url || r.appid != null || r.platform ||
+    r.game_name || r.cover_url || r.appid != null ||
+    r.steam_appid != null || r.platform ||
     r.igdb_id != null || (r.shelf_status && r.shelf_status !== 'want') ||
     timeMs(r.added_at) !== timeMs(r.deleted_at));
 
@@ -433,7 +421,8 @@
       const upsert = async (table, body) => {
         if (!body.length) return 0;
         const strip = (list) => list.map(
-          ({ platform, external_media_url, igdb_id, favorite_position, ...rest }) => rest);
+          ({ platform, external_media_url, igdb_id, favorite_position,
+             steam_appid, ...rest }) => rest);
         const send = (list) => call(s, '/rest/v1/' + table + '?on_conflict=owner,id', {
           method: 'POST',
           headers: { Prefer: 'resolution=merge-duplicates' }, body: list,
@@ -450,7 +439,7 @@
                the next run after 013, rows are newer than the
                server). */
             if (!stripped && (e?.code === 'PGRST204' || e?.code === '42703' ||
-                /platform|external_media|igdb_id|favorite_position/.test(String(e?.serverMessage || '')))) {
+                /platform|external_media|igdb_id|favorite_position|steam_appid/.test(String(e?.serverMessage || '')))) {
               stripped = true;
               return sendChunk(list);
             }

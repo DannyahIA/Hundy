@@ -141,7 +141,9 @@ fn cover_urls_from_bases(appid: u32, payload_base: Option<&str>) -> Vec<String> 
 fn cover_base_from_image_url(appid: u32, image_url: &str) -> Option<String> {
     let url = image_url.trim();
     if !(url.starts_with("https://") || url.starts_with("http://"))
-        || url.chars().any(|c| c.is_whitespace() || c == '"' || c == '\'')
+        || url
+            .chars()
+            .any(|c| c.is_whitespace() || c == '"' || c == '\'')
     {
         return None;
     }
@@ -280,7 +282,9 @@ pub fn parse_store_item_covers(body: &str) -> HashMap<u32, Vec<String>> {
         // filename placeholder; anything else is not trusted.
         if !format.starts_with(&format!("steam/apps/{appid}/"))
             || !format.contains("${FILENAME}")
-            || format.chars().any(|c| c.is_whitespace() || c == '"' || c == '\'')
+            || format
+                .chars()
+                .any(|c| c.is_whitespace() || c == '"' || c == '\'')
         {
             continue;
         }
@@ -319,10 +323,7 @@ pub fn parse_store_item_covers(body: &str) -> HashMap<u32, Vec<String>> {
 /// Returns the new primary (first exact candidate — a URL/path known
 /// to resolve, safe to persist) and the merged chain; the previous
 /// chain stays behind as fallback.
-pub fn prepend_cover_candidates(
-    chain: &[String],
-    exact: &[String],
-) -> (String, Vec<String>) {
+pub fn prepend_cover_candidates(chain: &[String], exact: &[String]) -> (String, Vec<String>) {
     let mut urls: Vec<String> = Vec::new();
     for url in exact.iter().chain(chain.iter()) {
         if !url.trim().is_empty() && !urls.contains(url) {
@@ -431,8 +432,7 @@ pub fn clean_install_dir(installdir: &str) -> String {
             let version_like = (lower.starts_with('v')
                 && lower[1..].bytes().all(|b| b.is_ascii_digit())
                 && lower.len() > 1)
-                || (lower.bytes().all(|b| b.is_ascii_digit() || b == b'.')
-                    && lower.contains('.'));
+                || (lower.bytes().all(|b| b.is_ascii_digit() || b == b'.') && lower.contains('.'));
             if version_like {
                 words.pop();
             }
@@ -530,7 +530,9 @@ pub fn parse_library_folders(vdf: &str) -> Vec<String> {
                 .map(str::to_owned),
             // Legacy format: only numeric keys are library paths; other
             // string entries are bookkeeping metadata.
-            keyvalues::Value::Str(s) if _key.bytes().all(|b| b.is_ascii_digit()) && !_key.is_empty() => {
+            keyvalues::Value::Str(s)
+                if _key.bytes().all(|b| b.is_ascii_digit()) && !_key.is_empty() =>
+            {
                 Some(s.clone())
             }
             keyvalues::Value::Str(_) => None,
@@ -668,6 +670,76 @@ pub fn scan_steam_libraries(steam_root: &Path) -> Vec<InstalledGame> {
             .then_with(|| a.appid.cmp(&b.appid))
     });
     games
+}
+
+/// Steam playtime, honest keyless path (Dan, 2026-12-29): the
+/// local client files do not store lifetime playtime (only
+/// LastPlayed), and the Web API needs a key. What works without
+/// a key: read the account SteamID64 from the local
+/// `config/loginusers.vdf`, then ask the public profile games
+/// feed. Private profile = no hours, never invented.
+pub fn parse_loginusers_steam_id(text: &str) -> Option<String> {
+    let root = keyvalues::parse(text)?;
+    // parse() returns the first top-level object: the "users"
+    // object itself. Fall back to a nested "users" key anyway.
+    let users = root.get_ci("users").cloned().unwrap_or(root);
+    let keyvalues::Value::Object(entries) = users else {
+        return None;
+    };
+    let mut first: Option<String> = None;
+    for (id, value) in entries {
+        if id.len() < 15 || !id.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        if first.is_none() {
+            first = Some(id.clone());
+        }
+        if value.get_ci("MostRecent").and_then(|v| v.as_str()) == Some("1") {
+            return Some(id.clone());
+        }
+    }
+    first
+}
+
+/// Public games feed for an account (no API key; public
+/// profiles only).
+pub fn steam_games_xml_url(steam_id: &str) -> String {
+    format!("https://steamcommunity.com/profiles/{steam_id}/games/?xml=1")
+}
+
+/// Hours on record for `appid` from the public games feed.
+/// `None` when the profile is private, the game is absent, or
+/// the feed shape is not what Steam documents -- never a guess.
+pub fn parse_steam_hours_on_record(xml: &str, appid: u32) -> Option<f64> {
+    if xml.contains("<privacyState>private</privacyState>") || xml.contains("<error>") {
+        return None;
+    }
+    for game in xml.split("<game>").skip(1) {
+        let block = game.split("</game>").next().unwrap_or("");
+        let id = xml_tag(block, "appID")?.trim().parse::<u32>().ok()?;
+        if id != appid {
+            continue;
+        }
+        let hours = xml_tag(block, "hoursOnRecord")?
+            .trim()
+            .replace(',', "")
+            .parse::<f64>()
+            .ok()?;
+        return if hours.is_finite() && hours >= 0.0 {
+            Some(hours)
+        } else {
+            None
+        };
+    }
+    None
+}
+
+fn xml_tag<'a>(block: &'a str, tag: &str) -> Option<&'a str> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let start = block.find(&open)? + open.len();
+    let end = block[start..].find(&close)? + start;
+    Some(&block[start..end])
 }
 
 /// Read a text file, tolerating invalid UTF-8 by replacement instead of
@@ -957,7 +1029,10 @@ pub fn parse_store_page(body: &str) -> Result<(Vec<StoreGame>, usize), String> {
             appid,
             name: name.to_owned(),
             cover_url: format!("{base}/library_600x900.jpg"),
-            cover_urls: vec![format!("{base}/library_600x900.jpg"), format!("{base}/header.jpg")],
+            cover_urls: vec![
+                format!("{base}/library_600x900.jpg"),
+                format!("{base}/header.jpg"),
+            ],
             installed: false,
             in_diary: false,
             in_wishlist: false,
@@ -1185,8 +1260,7 @@ fn is_app_type(value: Option<&serde_json::Value>) -> bool {
     match value {
         None => true,
         Some(v) => {
-            v.as_u64() == Some(0)
-                || matches!(v.as_str().map(str::trim), Some("0") | Some("app"))
+            v.as_u64() == Some(0) || matches!(v.as_str().map(str::trim), Some("0") | Some("app"))
         }
     }
 }
@@ -1319,6 +1393,78 @@ pub struct DiaryEntry {
     pub igdb_id: Option<u64>,
 }
 
+/// Replacement game identity for an existing diary entry: which
+/// game the entry is about, as opposed to the finish itself
+/// (rating / review / date / clip), which an edit may keep while
+/// swapping the game underneath it.
+///
+/// [`DiaryStore::update_entry`] takes this as an `Option`: `None`
+/// preserves the stored identity untouched, while `Some` replaces
+/// it wholesale — every field here overwrites the stored one, so a
+/// `None` field inside a present identity *clears* that field.
+/// That distinction is what lets an edit move an entry to a manual
+/// game (no Steam appid, no IGDB id, no art) instead of leaving
+/// the old game's ids attached to the new name. Omitted optional
+/// fields deserialize as `None` (clear), matching the shell
+/// contract; `game_name` is required and must be non-empty after
+/// trimming.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntryIdentity {
+    pub game_name: String,
+    /// Steam appid, or `None` for a catalog/manual game.
+    #[serde(default)]
+    pub appid: Option<u32>,
+    #[serde(default)]
+    pub cover_url: Option<String>,
+    #[serde(default)]
+    pub banner_url: Option<String>,
+    #[serde(default)]
+    pub platform: Option<String>,
+    #[serde(default)]
+    pub igdb_id: Option<u64>,
+    #[serde(default)]
+    pub external_media_url: Option<String>,
+}
+
+/// Validate and normalize a replacement [`EntryIdentity`]: the
+/// name is trimmed and must stay non-empty, ids must be positive
+/// when present (0 is never a real Steam/IGDB game, and silently
+/// dropping it would hide a caller bug — clearing is spelled
+/// `None`), blank optional strings become `None`, and the
+/// external media link must be https. The shell applies its
+/// stricter shape checks (banner host allowlist, platform cap,
+/// external-media authority) before this runs; this is the
+/// core-level floor every caller gets.
+fn validate_identity(identity: EntryIdentity) -> Result<EntryIdentity, String> {
+    let game_name = identity.game_name.trim().to_owned();
+    if game_name.is_empty() {
+        return Err("game name must not be empty".to_owned());
+    }
+    if identity.appid == Some(0) {
+        return Err("appid must be positive or null".to_owned());
+    }
+    if identity.igdb_id == Some(0) {
+        return Err("igdb id must be positive or null".to_owned());
+    }
+    let clean =
+        |value: Option<String>| value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
+    let external_media_url = clean(identity.external_media_url);
+    if let Some(url) = &external_media_url {
+        if !url.starts_with("https://") || url.contains(char::is_whitespace) {
+            return Err("external media link must be an https URL".to_owned());
+        }
+    }
+    Ok(EntryIdentity {
+        game_name,
+        appid: identity.appid,
+        cover_url: clean(identity.cover_url),
+        banner_url: clean(identity.banner_url),
+        platform: clean(identity.platform),
+        igdb_id: identity.igdb_id,
+        external_media_url,
+    })
+}
+
 /// Most entries that can be pinned as favorites (Dan,
 /// 2026-12-28: Top 10, five slots shown until a sixth is
 /// pinned). An eleventh pin is refused, never silently
@@ -1330,9 +1476,7 @@ pub const MAX_FAVORITES: usize = 10;
 pub fn validate_hours(hours: Option<f32>) -> Result<Option<f32>, String> {
     match hours {
         None => Ok(None),
-        Some(h) if h.is_finite() && h > 0.0 && h <= 10_000.0 => {
-            Ok(Some((h * 10.0).round() / 10.0))
-        }
+        Some(h) if h.is_finite() && h > 0.0 && h <= 10_000.0 => Ok(Some((h * 10.0).round() / 10.0)),
         Some(h) => Err(format!("hours played must be 0.1 to 10000, got {h}")),
     }
 }
@@ -1350,9 +1494,7 @@ pub fn sanitize_lists(lists: &[String]) -> Vec<String> {
             .chars()
             .take(40)
             .collect();
-        if label.is_empty()
-            || out.iter().any(|l: &String| l.eq_ignore_ascii_case(&label))
-        {
+        if label.is_empty() || out.iter().any(|l: &String| l.eq_ignore_ascii_case(&label)) {
             continue;
         }
         out.push(label);
@@ -1531,9 +1673,8 @@ impl DiaryStore {
             .enumerate()
             .filter(|(_, e)| e.deleted_at.is_none())
             .collect();
-        indexed.sort_by(|(ia, a), (ib, b)| {
-            b.finished_at.cmp(&a.finished_at).then_with(|| ib.cmp(ia))
-        });
+        indexed
+            .sort_by(|(ia, a), (ib, b)| b.finished_at.cmp(&a.finished_at).then_with(|| ib.cmp(ia)));
         indexed.into_iter().map(|(_, e)| e.clone()).collect()
     }
 
@@ -1682,16 +1823,22 @@ impl DiaryStore {
     /// Edit an existing entry in place: rating (validated/rounded),
     /// review, finished date (validated by
     /// [`validate_finished_on`]) and clip path (`None` clears the
-    /// clip). Game identity (`game_name` / `appid` / `cover_url`) is
-    /// not editable here. Changing or clearing the clip settles the
-    /// entry back to [`EntryStatus::Ready`] with no status message —
-    /// a stale processing/failed note must not outlive the clip it
-    /// described; editing text alone preserves the clip state.
-    /// Returns the entry as stored, or `None` when no such entry
-    /// exists. On a persistence error the in-memory state is rolled
-    /// back. Clip-path *location* validation (inside the clips
-    /// folders) is the shell's job, like every other clip entry
-    /// point; this method only persists what it is given.
+    /// clip). `identity` swaps which game the entry is about
+    /// without touching the finish: `None` preserves the stored
+    /// identity, `Some` replaces it wholesale (see
+    /// [`EntryIdentity`] — `None` fields inside it clear, which is
+    /// how an entry moves to a manual game). Changing or clearing
+    /// the clip settles the entry back to [`EntryStatus::Ready`]
+    /// with no status message — a stale processing/failed note
+    /// must not outlive the clip it described; editing text or
+    /// identity alone (same clip path) preserves the clip state.
+    /// `updated_at` is stamped on every successful edit. Returns
+    /// the entry as stored, or `None` when no such entry exists.
+    /// On a persistence error the in-memory state (identity
+    /// included) is rolled back. Clip-path *location* validation
+    /// (inside the clips folders) is the shell's job, like every
+    /// other clip entry point; this method only persists what it
+    /// is given.
     #[allow(clippy::too_many_arguments)]
     pub fn update_entry(
         &mut self,
@@ -1704,11 +1851,13 @@ impl DiaryStore {
         replay: bool,
         hours_played: Option<f32>,
         lists: Vec<String>,
+        identity: Option<EntryIdentity>,
     ) -> Result<Option<DiaryEntry>, String> {
         let rating = validate_rating(rating)?;
         let finished_at = validate_finished_on(&finished_at)?;
         let hours_played = validate_hours(hours_played)?;
         let lists = sanitize_lists(&lists);
+        let identity = identity.map(validate_identity).transpose()?;
         let Some(index) = self.entries.iter().position(|e| e.id == id) else {
             return Ok(None);
         };
@@ -1725,6 +1874,15 @@ impl DiaryStore {
         self.entries[index].replay = replay;
         self.entries[index].hours_played = hours_played;
         self.entries[index].lists = lists;
+        if let Some(identity) = identity {
+            self.entries[index].game_name = identity.game_name;
+            self.entries[index].appid = identity.appid;
+            self.entries[index].cover_url = identity.cover_url;
+            self.entries[index].banner_url = identity.banner_url;
+            self.entries[index].platform = identity.platform;
+            self.entries[index].igdb_id = identity.igdb_id;
+            self.entries[index].external_media_url = identity.external_media_url;
+        }
         self.entries[index].updated_at = now_iso8601();
         if let Err(e) = self.save() {
             self.entries[index] = previous;
@@ -1737,11 +1895,7 @@ impl DiaryStore {
     /// distinct entry is an error (the UI says to unpin one first);
     /// re-pinning an already pinned entry is a no-op success.
     /// Returns the entry as stored, or `None` when no such entry.
-    pub fn set_favorite(
-        &mut self,
-        id: &str,
-        favorite: bool,
-    ) -> Result<Option<DiaryEntry>, String> {
+    pub fn set_favorite(&mut self, id: &str, favorite: bool) -> Result<Option<DiaryEntry>, String> {
         let Some(index) = self.entries.iter().position(|e| e.id == id) else {
             return Ok(None);
         };
@@ -1774,8 +1928,13 @@ impl DiaryStore {
     /// current rank order (unranked pins go last, in diary
     /// order) and clearing ranks on unpinned entries.
     fn normalize_favorite_positions(&mut self) {
-        let mut pinned: Vec<usize> = self.entries.iter().enumerate()
-            .filter(|(_, e)| e.favorite).map(|(i, _)| i).collect();
+        let mut pinned: Vec<usize> = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.favorite)
+            .map(|(i, _)| i)
+            .collect();
         pinned.sort_by_key(|&i| self.entries[i].favorite_position.unwrap_or(usize::MAX));
         for (rank, i) in pinned.into_iter().enumerate() {
             self.entries[i].favorite_position = Some(rank);
@@ -1789,15 +1948,18 @@ impl DiaryStore {
     /// currently pinned entries, each once; anything else is
     /// refused whole, never partially applied. Returns the
     /// pinned entries in their new order.
-    pub fn reorder_favorites(
-        &mut self,
-        ids: &[String],
-    ) -> Result<Vec<DiaryEntry>, String> {
-        let pinned: Vec<String> = self.entries.iter()
-            .filter(|e| e.favorite).map(|e| e.id.clone()).collect();
+    pub fn reorder_favorites(&mut self, ids: &[String]) -> Result<Vec<DiaryEntry>, String> {
+        let pinned: Vec<String> = self
+            .entries
+            .iter()
+            .filter(|e| e.favorite)
+            .map(|e| e.id.clone())
+            .collect();
         let mut seen = std::collections::HashSet::new();
         if ids.len() != pinned.len()
-            || ids.iter().any(|id| !seen.insert(id) || !pinned.contains(id))
+            || ids
+                .iter()
+                .any(|id| !seen.insert(id) || !pinned.contains(id))
         {
             return Err("reorder must name every pinned favorite exactly once".to_owned());
         }
@@ -1815,7 +1977,8 @@ impl DiaryStore {
             self.entries = previous;
             return Err(e);
         }
-        Ok(ids.iter()
+        Ok(ids
+            .iter()
             .filter_map(|id| self.entries.iter().find(|e| &e.id == id).cloned())
             .collect())
     }
@@ -1995,12 +2158,12 @@ fn wishlist_name_key(name: &str) -> String {
         .to_lowercase()
 }
 
-/// Whether two wishlist identities are the same game: by IGDB id
-/// when both sides have one (the catalog identity), else by appid
-/// when both sides have one, otherwise by normalized title. A
-/// manual title that matches a catalog game's name still dedups,
-/// which is the point — one shelf slot per game. Two different
-/// IGDB ids are different games even under one title (remakes).
+/// Whether two wishlist identities are the same game: unified
+/// identity, Steam appid preferred, IGDB id second, normalized
+/// title last (Dan, 2026-12-29). A manual title that matches a
+/// catalog game's name still dedups, which is the point — one
+/// shelf slot per game. Two different Steam ids are different
+/// games even under one title (remakes).
 fn wishlist_same_game(
     a_igdb: Option<u64>,
     a_appid: Option<u32>,
@@ -2009,11 +2172,10 @@ fn wishlist_same_game(
     b_appid: Option<u32>,
     b_name: &str,
 ) -> bool {
-    match (a_igdb, b_igdb) {
-        (Some(a), Some(b)) => return a == b,
-        _ => {}
+    if let (Some(a), Some(b)) = (a_appid, b_appid) {
+        return a == b;
     }
-    match (a_appid, b_appid) {
+    match (a_igdb, b_igdb) {
         (Some(a), Some(b)) => a == b,
         _ => wishlist_name_key(a_name) == wishlist_name_key(b_name),
     }
@@ -2070,26 +2232,17 @@ impl WishlistStore {
             .enumerate()
             .filter(|(_, e)| e.deleted_at.is_none())
             .collect();
-        indexed.sort_by(|(ia, a), (ib, b)| {
-            b.added_at.cmp(&a.added_at).then_with(|| ib.cmp(ia))
-        });
+        indexed.sort_by(|(ia, a), (ib, b)| b.added_at.cmp(&a.added_at).then_with(|| ib.cmp(ia)));
         indexed.into_iter().map(|(_, e)| e.clone()).collect()
     }
 
     /// Whether this game is already on the list (active rows
     /// only). The shell uses it to badge cards and to refuse
     /// duplicates with a message instead of a second row.
-    pub fn contains(
-        &self,
-        igdb_id: Option<u64>,
-        appid: Option<u32>,
-        game_name: &str,
-    ) -> bool {
+    pub fn contains(&self, igdb_id: Option<u64>, appid: Option<u32>, game_name: &str) -> bool {
         self.entries.iter().any(|e| {
             e.deleted_at.is_none()
-                && wishlist_same_game(
-                    e.igdb_id, e.appid, &e.game_name, igdb_id, appid, game_name,
-                )
+                && wishlist_same_game(e.igdb_id, e.appid, &e.game_name, igdb_id, appid, game_name)
         })
     }
 
@@ -2111,17 +2264,28 @@ impl WishlistStore {
         }
         let existing = self.entries.iter().position(|e| {
             wishlist_same_game(
-                e.igdb_id, e.appid, &e.game_name,
-                entry.igdb_id, entry.appid, &entry.game_name,
+                e.igdb_id,
+                e.appid,
+                &e.game_name,
+                entry.igdb_id,
+                entry.appid,
+                &entry.game_name,
             )
         });
         if let Some(index) = existing {
             if self.entries[index].deleted_at.is_none() {
-                // Backfill the catalog identity onto a row added
-                // manually before: same game, now with a game page.
-                if self.entries[index].igdb_id.is_none() && entry.igdb_id.is_some() {
+                // Backfill whichever identity the row was missing:
+                // same game, now carrying both ids when known.
+                if (self.entries[index].igdb_id.is_none() && entry.igdb_id.is_some())
+                    || (self.entries[index].appid.is_none() && entry.appid.is_some())
+                {
                     let previous = self.entries[index].clone();
-                    self.entries[index].igdb_id = entry.igdb_id;
+                    if self.entries[index].igdb_id.is_none() {
+                        self.entries[index].igdb_id = entry.igdb_id;
+                    }
+                    if self.entries[index].appid.is_none() {
+                        self.entries[index].appid = entry.appid;
+                    }
                     if let Err(e) = self.save() {
                         self.entries[index] = previous;
                         return Err(e);
@@ -2240,9 +2404,7 @@ impl WishlistStore {
     ) -> Result<bool, String> {
         let Some(index) = self.entries.iter().position(|e| {
             e.deleted_at.is_none()
-                && wishlist_same_game(
-                    e.igdb_id, e.appid, &e.game_name, igdb_id, appid, game_name,
-                )
+                && wishlist_same_game(e.igdb_id, e.appid, &e.game_name, igdb_id, appid, game_name)
         }) else {
             return Ok(false);
         };
@@ -2293,8 +2455,12 @@ impl WishlistStore {
                 if let Some(index) = self.entries.iter().position(|e| {
                     e.deleted_at.is_none()
                         && wishlist_same_game(
-                            e.igdb_id, e.appid, &e.game_name,
-                            row.igdb_id, row.appid, &row.game_name,
+                            e.igdb_id,
+                            e.appid,
+                            &e.game_name,
+                            row.igdb_id,
+                            row.appid,
+                            &row.game_name,
                         )
                 }) {
                     if stamp(&row) > stamp(&self.entries[index]) {
@@ -2439,6 +2605,10 @@ pub fn buffer_ring_keep_secs(minutes: u32) -> u32 {
     buffer_clip_secs(minutes) + 60
 }
 
+fn default_ui_scale_percent() -> u32 {
+    100
+}
+
 fn default_card_author() -> String {
     "Player".to_owned()
 }
@@ -2509,7 +2679,6 @@ pub enum GameAudioMode {
     Isolated,
     System,
 }
-
 
 /// The one accent colour, chosen by the user in Settings. It means
 /// score / recording-live / selection, whatever hue carries it;
@@ -2599,10 +2768,16 @@ pub enum AppLanguage {
     PtBr,
 }
 impl AppLanguage {
-    pub fn is_pt(self) -> bool { matches!(self, AppLanguage::PtBr) }
+    pub fn is_pt(self) -> bool {
+        matches!(self, AppLanguage::PtBr)
+    }
     /// Score-card burn kicker.
     pub fn seal_kicker(self) -> &'static str {
-        if self.is_pt() { "ZERADO · HUNDY" } else { "FINISHED · HUNDY" }
+        if self.is_pt() {
+            "ZERADO · HUNDY"
+        } else {
+            "FINISHED · HUNDY"
+        }
     }
 }
 
@@ -2684,12 +2859,20 @@ pub struct Settings {
     /// that predate the field load as `None`.
     #[serde(default)]
     pub language: Option<AppLanguage>,
+    /// Whole-app UI scale in percent (Dan, 2026-12-29): smaller
+    /// and larger versions of the entire interface -- main window,
+    /// panels and the quick-log popup. 100 is the design size;
+    /// clamped to `75..=150` and snapped to 5-point steps by
+    /// [`Settings::sanitized`]. Applied as webview zoom, so layout
+    /// breakpoints and container queries see the scaled viewport
+    /// and reflow instead of clipping.
+    #[serde(default = "default_ui_scale_percent")]
+    pub ui_scale_percent: u32,
     // NOTE: settings files written by older builds may still carry
     // `card_box_style` (the removed 3D-box toggle). Serde ignores
     // unknown fields by default, so those files load cleanly and the
     // field simply stops being written back.
 }
-
 
 /// The factory quick-log hotkey.
 pub fn default_hotkey() -> String {
@@ -2709,7 +2892,10 @@ pub fn canonical_hotkey(raw: &str) -> Option<String> {
     let mut meta = false;
     let mut key: Option<String> = None;
     for part in raw.split('+') {
-        let token = part.trim().to_ascii_lowercase().replace([' ', '_', '-'], "");
+        let token = part
+            .trim()
+            .to_ascii_lowercase()
+            .replace([' ', '_', '-'], "");
         if token.is_empty() {
             return None;
         }
@@ -2735,15 +2921,26 @@ pub fn canonical_hotkey(raw: &str) -> Option<String> {
     let key = key?;
     let function_key = key.len() > 1
         && key.starts_with('f')
-        && key[1..].parse::<u32>().map(|n| (1..=24).contains(&n)).unwrap_or(false);
+        && key[1..]
+            .parse::<u32>()
+            .map(|n| (1..=24).contains(&n))
+            .unwrap_or(false);
     if !ctrl && !alt && !meta && !function_key {
         return None;
     }
     let mut parts: Vec<&str> = Vec::new();
-    if ctrl { parts.push("ctrl"); }
-    if alt { parts.push("alt"); }
-    if shift { parts.push("shift"); }
-    if meta { parts.push("meta"); }
+    if ctrl {
+        parts.push("ctrl");
+    }
+    if alt {
+        parts.push("alt");
+    }
+    if shift {
+        parts.push("shift");
+    }
+    if meta {
+        parts.push("meta");
+    }
     parts.push(&key);
     Some(parts.join("+"))
 }
@@ -2811,6 +3008,7 @@ impl Default for Settings {
             share_audience_asked: false,
             hotkey: default_hotkey(),
             language: None,
+            ui_scale_percent: default_ui_scale_percent(),
         }
     }
 }
@@ -2856,6 +3054,8 @@ impl Settings {
             author
         };
         self.hotkey = canonical_hotkey(&self.hotkey).unwrap_or_else(default_hotkey);
+        self.ui_scale_percent = self.ui_scale_percent.clamp(75, 150);
+        self.ui_scale_percent = (self.ui_scale_percent + 2) / 5 * 5;
         self
     }
 }
@@ -3077,7 +3277,10 @@ fn write_json_atomic(path: &Path, json: &str, label: &str) -> Result<(), String>
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             std::fs::create_dir_all(parent).map_err(|e| {
-                format!("failed to create {label} directory {}: {e}", parent.display())
+                format!(
+                    "failed to create {label} directory {}: {e}",
+                    parent.display()
+                )
             })?;
         }
     }
@@ -3154,10 +3357,85 @@ pub fn modal_position_xy(
         let max = origin + (monitor_len - window_len).max(0.0);
         value.clamp(origin, max).round() as i32
     };
+    (clamp_axis(x, mx, mw, ww), clamp_axis(y, my, mh, wh))
+}
+
+// ---------------------------------------------------------------------------
+// Main-window geometry (pure logic; the shell owns the window)
+// ---------------------------------------------------------------------------
+
+/// Saved main-window geometry, physical pixels. Kept in its own
+/// `window-state.json` next to settings, never inside `Settings`:
+/// the frontend rewrites settings wholesale from its normalized
+/// copy, and geometry it does not know about would be wiped on the
+/// first Settings save. `maximized` rides along so a maximized
+/// window reopens maximized over its last unmaximized geometry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowState {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    #[serde(default)]
+    pub maximized: bool,
+}
+
+/// Centered top-left for a `width`x`height` window inside a monitor
+/// rect `(x, y, width, height)`, all physical pixels. A window
+/// larger than the monitor pins to the monitor's top-left.
+pub fn centered_window_position(
+    monitor: (i32, i32, u32, u32),
+    width: u32,
+    height: u32,
+) -> (i32, i32) {
+    let (mx, my, mw, mh) = monitor;
     (
-        clamp_axis(x, mx, mw, ww),
-        clamp_axis(y, my, mh, wh),
+        mx + (i64::from(mw) - i64::from(width)).max(0) as i32 / 2,
+        my + (i64::from(mh) - i64::from(height)).max(0) as i32 / 2,
     )
+}
+
+/// Validate a saved geometry against the monitors that exist now
+/// (rects in physical pixels, work areas). Returns the geometry to
+/// restore, clamped fully inside the monitor it mostly lives on,
+/// or `None` when it no longer makes sense -- absurd size, or so
+/// little of it on any monitor that the titlebar would be
+/// unreachable (monitor unplugged, resolution changed) -- and the
+/// caller should center on the primary monitor instead. Partially
+/// off-screen but reachable is respected, pulled back inside.
+pub fn sane_window_state(
+    state: WindowState,
+    monitors: &[(i32, i32, u32, u32)],
+) -> Option<WindowState> {
+    if !(400..=20_000).contains(&state.width) || !(300..=20_000).contains(&state.height) {
+        return None;
+    }
+    let (x0, y0) = (i64::from(state.x), i64::from(state.y));
+    let (x1, y1) = (x0 + i64::from(state.width), y0 + i64::from(state.height));
+    // The monitor holding the largest visible slice of the window.
+    let (monitor, overlap_w, overlap_h) = monitors
+        .iter()
+        .map(|&(mx, my, mw, mh)| {
+            let ow = (x1.min(i64::from(mx) + i64::from(mw)) - x0.max(i64::from(mx))).max(0);
+            let oh = (y1.min(i64::from(my) + i64::from(mh)) - y0.max(i64::from(my))).max(0);
+            ((mx, my, mw, mh), ow, oh)
+        })
+        .max_by_key(|&(_, ow, oh)| ow * oh)?;
+    // Reachable means a real strip of titlebar to grab: at least
+    // 160px wide and 48px tall on some monitor.
+    if overlap_w < 160 || overlap_h < 48 {
+        return None;
+    }
+    let (mx, my, mw, mh) = monitor;
+    let clamp_axis = |value: i32, origin: i32, monitor_len: u32, window_len: u32| {
+        let max = i64::from(origin) + (i64::from(monitor_len) - i64::from(window_len)).max(0);
+        i64::from(value).clamp(i64::from(origin), max) as i32
+    };
+    Some(WindowState {
+        x: clamp_axis(state.x, mx, mw, state.width),
+        y: clamp_axis(state.y, my, mh, state.height),
+        ..state
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -3281,7 +3559,8 @@ pub struct Segment {
 
 impl Segment {
     fn ended_unix(&self) -> u64 {
-        self.started_unix.saturating_add(u64::from(self.duration_secs))
+        self.started_unix
+            .saturating_add(u64::from(self.duration_secs))
     }
 }
 
@@ -3693,8 +3972,11 @@ pub enum AudioTrackKind {
 impl AudioTrackKind {
     /// Canonical track order in the MP4 (game first: it is the default
     /// track players pick).
-    pub const ALL: [AudioTrackKind; 3] =
-        [AudioTrackKind::Game, AudioTrackKind::Discord, AudioTrackKind::Mic];
+    pub const ALL: [AudioTrackKind; 3] = [
+        AudioTrackKind::Game,
+        AudioTrackKind::Discord,
+        AudioTrackKind::Mic,
+    ];
 
     /// Ring subdirectory for this track's WAV segments.
     pub fn dir_name(self) -> &'static str {
@@ -3806,7 +4088,10 @@ pub fn build_track_select_args(
         "-avoid_negative_ts".into(),
         "make_zero".into(),
     ]);
-    let titles: Vec<String> = keep.iter().map(|(_, kind)| kind.title().to_owned()).collect();
+    let titles: Vec<String> = keep
+        .iter()
+        .map(|(_, kind)| kind.title().to_owned())
+        .collect();
     args.extend(audio_title_metadata_args(&titles));
     args.push(out.to_string_lossy().into_owned());
     args
@@ -3988,11 +4273,7 @@ pub fn plan_audio_track(
 
 /// Like [`plan_clip`] but returns the segments themselves, so the shell
 /// knows the exact video window the audio tracks must line up against.
-pub fn plan_clip_segments(
-    segments: &[Segment],
-    now_unix: u64,
-    want_secs: u32,
-) -> Vec<Segment> {
+pub fn plan_clip_segments(segments: &[Segment], now_unix: u64, want_secs: u32) -> Vec<Segment> {
     if want_secs == 0 {
         return Vec::new();
     }
@@ -4056,7 +4337,13 @@ pub fn build_mux_args(
         if track.offset_secs >= 0.001 {
             args.extend(["-itsoffset".into(), format!("{:.3}", track.offset_secs)]);
         }
-        args.extend(["-f".into(), "concat".into(), "-safe".into(), "0".into(), "-i".into()]);
+        args.extend([
+            "-f".into(),
+            "concat".into(),
+            "-safe".into(),
+            "0".into(),
+            "-i".into(),
+        ]);
         args.push(track.concat_list.to_string_lossy().into_owned());
     }
 
@@ -4216,8 +4503,7 @@ pub fn seal_meta(finished_at: &str, signature: &str) -> Option<String> {
     let month: u32 = date.get(5..7)?.parse().ok()?;
     let day: u32 = date.get(8..10)?.parse().ok()?;
     const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
-        "Nov", "Dec",
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];
     let month_name = MONTHS.get(month.checked_sub(1)? as usize)?;
     let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
@@ -4284,8 +4570,7 @@ pub fn seal_barcode_bars(code: &str) -> Vec<(u32, u32)> {
     let mut i = 0usize;
     while x < 128 {
         let c = units[i % units.len()];
-        let width = WIDTHS[(rnd() * WIDTHS.len() as f64) as usize]
-            + u32::from(c % 3 == 0);
+        let width = WIDTHS[(rnd() * WIDTHS.len() as f64) as usize] + u32::from(c % 3 == 0);
         let mut gap = GAPS[(rnd() * GAPS.len() as f64) as usize];
         if rnd() < 0.06 {
             gap += 9;
@@ -4333,8 +4618,7 @@ fn display_text_width(text: &str, fontsize: f64) -> f64 {
 /// lines are exact (0.6em per character), the title is estimated
 /// by [`display_text_width`].
 pub fn seal_geometry(score: &str, title: &str, meta: &str) -> SealGeometry {
-    let score_width =
-        (display_text_width(score, 96.0).ceil() as u32 + 64).max(176);
+    let score_width = (display_text_width(score, 96.0).ceil() as u32 + 64).max(176);
     // Kicker (FINISHED/ZERADO · HUNDY, same width) at 20px mono.
     let kicker_width = (19.0 * 0.6 * 20.0) as u32;
     let title_width = display_text_width(title, 48.0).ceil() as u32;
@@ -4371,11 +4655,17 @@ pub struct WatermarkCard<'a> {
     /// Record code the barcode is generated from:
     /// `title|score|YYYY-MM-DD` with the title as logged.
     pub barcode_code: &'a str,
-    /// Display face for score/title (Anton when the PC has it,
-    /// Impact otherwise — the prototype's own fallback stack; the
-    /// bundled Anton is woff2, which ffmpeg cannot read).
+    /// Display face for score/title. The shell writes the embedded
+    /// Anton TTF to its temp dir and always passes it: drawtext
+    /// without a fontfile resolves a font *name* through
+    /// fontconfig, and the bundled Windows ffmpeg has no default
+    /// fontconfig config — that lookup printed "Cannot load
+    /// default config file" and crashed the fallback burn with
+    /// 0xc0000005 (Dan's SUPERHOT clip, 2026-12-29). `None` stays
+    /// representable for tests, never for a real burn.
     pub display_fontfile: Option<&'a Path>,
-    /// Mono face for kicker/meta.
+    /// Mono face for kicker/meta (embedded DejaVu Sans Mono TTF,
+    /// same rule as above).
     pub mono_fontfile: Option<&'a Path>,
     /// Seal window in seconds (the Card duration setting), clamped
     /// to `2..=15` here as well as in Settings sanitizing.
@@ -4386,6 +4676,11 @@ pub struct WatermarkCard<'a> {
     pub language: AppLanguage,
     pub encoder: VideoEncoder,
     pub audio_titles: &'a [String],
+    /// Re-encode audio to AAC instead of stream-copying. The
+    /// fallback burn uses this: an attached clip whose audio codec
+    /// MP4 cannot carry (Opus/Vorbis in a foreign file) makes the
+    /// copy fail the whole card, while AAC always muxes.
+    pub audio_reencode: bool,
 }
 
 /// ffmpeg arguments to burn the seal into `input`, writing `out`.
@@ -4418,9 +4713,7 @@ pub fn build_watermark_args(input: &Path, card: &WatermarkCard, out: &Path) -> V
     };
     let display_font = font(card.display_fontfile);
     let mono_font = font(card.mono_fontfile);
-    let textfile = |file: &Path| {
-        format!("textfile='{}':expansion=none", escape_filter_path(file))
-    };
+    let textfile = |file: &Path| format!("textfile='{}':expansion=none", escape_filter_path(file));
     let drawtext = |font: &str, body: String, fontsize: u32, color: &str, x: String, y: u32| {
         format!("drawtext={font}{body}:fontsize={fontsize}:fontcolor={color}:x={x}:y={y}")
     };
@@ -4495,6 +4788,21 @@ pub fn build_watermark_args(input: &Path, card: &WatermarkCard, out: &Path) -> V
          1.5-0.5*(t-{SEAL_IN_AT_SECS})/{:.2}\\,1))",
         SEAL_IN_DONE_SECS - SEAL_IN_AT_SECS
     );
+    // Canonical encoder input, whatever the clip carried in:
+    // square pixels, even dimensions (padded, never cropped —
+    // an attached clip can be odd-sized), and the pixel format
+    // the encoder actually consumes. Hardware encoders get NV12
+    // (their native surface format; feeding NVENC the filter's
+    // negotiated yuv420p with odd/anamorphic geometry is one of
+    // the shapes that comes back as a bare "Invalid argument /
+    // Operation not permitted" from the encoder thread, Dan's
+    // SUPERHOT burn), software encoders yuv420p. The 160x90
+    // floor keeps tiny attached clips inside NVENC's minimum
+    // frame size instead of failing the whole card.
+    let pix_fmt = match card.encoder {
+        VideoEncoder::Nvenc | VideoEncoder::Amf | VideoEncoder::Qsv => "nv12",
+        VideoEncoder::X264 | VideoEncoder::OpenH264 => "yuv420p",
+    };
     let filter = format!(
         "color=c=black@0:s={width}x{height}:r=30:d={duration},format=rgba,{draw},\
          geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':\
@@ -4509,7 +4817,9 @@ pub fn build_watermark_args(input: &Path, card: &WatermarkCard, out: &Path) -> V
          y='main_h-{SEAL_MARGIN}/{SEAL_REFERENCE_WIDTH}*main_w-main_w*{height}/{SEAL_REFERENCE_WIDTH}\
          -(overlay_h-main_w*{height}/{SEAL_REFERENCE_WIDTH})/2\
          +main_w*32/{SEAL_REFERENCE_WIDTH}*min(1\\,max(0\\,(t-{out_start:.2})/{SEAL_OUT_SECS}))':\
-         eof_action=pass:enable='between(t,{SEAL_IN_AT_SECS},{duration})'[vout]",
+         eof_action=pass:enable='between(t,{SEAL_IN_AT_SECS},{duration})',\
+         setsar=1,pad=w='max(ceil(iw/2)*2\\,160)':h='max(ceil(ih/2)*2\\,90)':x=0:y=0:color=black,\
+         format={pix_fmt}[vout]",
         draw = draw.join(","),
         notch_y = height - SEAL_NOTCH,
         in_fade = SEAL_IN_DONE_SECS - SEAL_IN_AT_SECS,
@@ -4531,7 +4841,16 @@ pub fn build_watermark_args(input: &Path, card: &WatermarkCard, out: &Path) -> V
         "0:a?".into(),
     ];
     args.extend(encoder_args(card.encoder, CAPTURE_FPS, 10));
-    args.extend(["-c:a".into(), "copy".into()]);
+    // Pin the negotiated format to the filter's canonical output
+    // (capture's encoder_args deliberately leaves hardware
+    // encoders unpinned for zero-copy ddagrab frames; a burn
+    // re-encode has no such path and must not renegotiate).
+    args.extend(["-pix_fmt".into(), pix_fmt.into()]);
+    if card.audio_reencode {
+        args.extend(["-c:a".into(), "aac".into(), "-b:a".into(), "160k".into()]);
+    } else {
+        args.extend(["-c:a".into(), "copy".into()]);
+    }
     args.extend(audio_title_metadata_args(card.audio_titles));
     args.push(out.to_string_lossy().into_owned());
     args

@@ -7,11 +7,17 @@ Outputs (24-bit BMP, the sizes MUI2 expects):
                                           (also the uninstaller header)
 
 Art direction is the approved installer prototype (design system,
-"3 · Installer"): Night ground, Anton poster type ("Every ending,
-kept."), one Ultraviolet accent, squares that light up, mono
-annotation, ghost "SP". The inner NSIS pages are native Win32 and
-cannot be restyled; these bitmaps plus the page texts in
-src-tauri/windows/hooks.nsh are what carry the brand there.
+"3 · Installer") with the final logo (docs/brand): Night ground,
+cream trophy mark with its negative diamond, Anton poster type
+("Every ending, kept."), squares that light up, mono annotation,
+ghost mark clipped by the edge. Neutral cream/night on purpose:
+the installer runs before any accent is chosen, and in the app
+the colour is the user's accent, never a fixed brand colour.
+The inner NSIS pages are native Win32 and cannot be restyled;
+these bitmaps plus the page texts in src-tauri/windows/hooks.nsh
+are what carry the brand there.
+
+The mark is pasted from docs/brand/png/hundy-mark-cream.png.
 
 Anton ships in the repo only as woff2 (src/fonts/anton-latin.woff2),
 so it is decompressed to a temp TTF with fontTools for rendering;
@@ -28,14 +34,17 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "src-tauri" / "windows"
 
-# Tokens from src/tokens.css (Ultraviolet brand default).
+# Tokens from src/tokens.css; cream is the logo colour
+# (docs/brand). No accent colour here: neutral by design.
 NIGHT = (0x05, 0x08, 0x07)
 SURFACE2 = (0x14, 0x1A, 0x16)
 BONE = (0xF4, 0xF2, 0xEC)
+CREAM = (0xF4, 0xF1, 0xEA)
 MUTED = (0xA8, 0xB0, 0xA9)
 FAINT = (0x7E, 0x87, 0x7F)
-ACCENT = (0xB8, 0x4B, 0xF0)
-ACCENT_BRIGHT = (0xCE, 0x7B, 0xFF)
+GHOST = (28, 34, 30)
+
+MARK_PNG = ROOT / "docs" / "brand" / "png" / "hundy-mark-cream.png"
 
 MONO_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
@@ -63,55 +72,67 @@ def mono(size: int) -> ImageFont.FreeTypeFont:
 
 def squares(draw: ImageDraw.ImageDraw, x: int, y: int, cell: int, gap: int,
             cols: int, lit: int) -> None:
-    """The installing-squares motif: lit accent, one bone 'now', rest slab."""
+    """The installing-squares motif: lit cream, one muted 'now', rest slab."""
     for i in range(cols * 2):
         cx = x + (i % cols) * (cell + gap)
         cy = y + (i // cols) * (cell + gap)
-        colour = ACCENT if i < lit else BONE if i == lit else SURFACE2
+        colour = CREAM if i < lit else MUTED if i == lit else SURFACE2
         draw.rectangle([cx, cy, cx + cell - 1, cy + cell - 1], fill=colour)
+
+
+def paste_mark(img: Image.Image, x: int, y: int, size: int,
+               colour: tuple | None = None) -> None:
+    """Paste the final mark at (x, y); `colour` recolours it (ghost)."""
+    mark = Image.open(MARK_PNG).convert("RGBA").resize(
+        (size, size), Image.LANCZOS
+    )
+    if colour is not None:
+        solid = Image.new("RGBA", mark.size, colour + (255,))
+        solid.putalpha(mark.getchannel("A"))
+        mark = solid
+    img.paste(mark, (x, y), mark)
 
 
 def sidebar(anton: str) -> Image.Image:
     img = Image.new("RGB", (164, 314), NIGHT)
     d = ImageDraw.Draw(img)
 
-    # Ghost SP, clipped by the right/bottom edges like the prototype.
-    ghost = ImageFont.truetype(anton, 150)
-    d.text((78, 196), "SP", font=ghost, fill=NIGHT,
-           stroke_width=1, stroke_fill=(52, 58, 54))
+    # Ghost mark, clipped by the right/bottom edges.
+    paste_mark(img, 92, 208, 140, colour=GHOST)
 
-    # Kicker + poster title. "Every ending," hollow, "kept." accent.
-    d.text((14, 16), "HUNDY SETUP", font=mono(9), fill=ACCENT_BRIGHT)
+    # Final mark + kicker, then the poster title. "Every
+    # ending," hollow, "kept." cream.
+    paste_mark(img, 14, 12, 34)
+    d.text((56, 24), "HUNDY SETUP", font=mono(9), fill=MUTED)
     title = ImageFont.truetype(anton, 34)
-    d.text((13, 34), "EVERY", font=title, fill=NIGHT,
+    d.text((13, 56), "EVERY", font=title, fill=NIGHT,
            stroke_width=1, stroke_fill=BONE)
-    d.text((13, 70), "ENDING,", font=title, fill=NIGHT,
+    d.text((13, 92), "ENDING,", font=title, fill=NIGHT,
            stroke_width=1, stroke_fill=BONE)
-    d.text((13, 106), "KEPT.", font=title, fill=ACCENT)
+    d.text((13, 128), "KEPT.", font=title, fill=CREAM)
 
     # Squares lighting up, mid-install.
-    squares(d, 14, 162, cell=13, gap=4, cols=7, lit=8)
+    squares(d, 14, 182, cell=13, gap=4, cols=7, lit=8)
 
     # Meta, mono annotation voice.
-    d.text((14, 214), "ACCOUNT", font=mono(8), fill=FAINT)
-    d.text((14, 225), "OPTIONAL", font=ImageFont.truetype(anton, 17), fill=BONE)
-    d.text((14, 252), "HOTKEY", font=mono(8), fill=FAINT)
-    d.text((14, 263), "CTRL+ALT+F9", font=ImageFont.truetype(anton, 17), fill=BONE)
+    d.text((14, 222), "ACCOUNT", font=mono(8), fill=FAINT)
+    d.text((14, 233), "OPTIONAL", font=ImageFont.truetype(anton, 17), fill=BONE)
+    d.text((14, 258), "HOTKEY", font=mono(8), fill=FAINT)
+    d.text((14, 269), "CTRL+ALT+F9", font=ImageFont.truetype(anton, 17), fill=BONE)
 
     # Footer rule + credit.
-    d.rectangle([14, 292, 149, 293], fill=BONE)
-    d.text((14, 298), "FREE · BY DANIEL TAVARES", font=mono(7), fill=MUTED)
+    d.rectangle([14, 296, 149, 297], fill=BONE)
+    d.text((14, 302), "FREE · BY DANIEL TAVARES", font=mono(7), fill=MUTED)
     return img
 
 
 def header(anton: str) -> Image.Image:
     img = Image.new("RGB", (150, 57), NIGHT)
     d = ImageDraw.Draw(img)
-    # Accent slab with the notch square, then the wordmark.
-    d.rectangle([0, 0, 9, 56], fill=ACCENT)
-    d.text((18, 10), "HUNDY", font=ImageFont.truetype(anton, 21), fill=BONE)
-    d.text((19, 38), "EVERY ENDING, KEPT.", font=mono(7), fill=ACCENT_BRIGHT)
-    squares(d, 122, 12, cell=7, gap=3, cols=2, lit=2)
+    # Final mark, then the wordmark. Neutral cream/night.
+    paste_mark(img, 10, 9, 38)
+    d.text((58, 8), "HUNDY", font=ImageFont.truetype(anton, 21), fill=BONE)
+    d.text((59, 36), "EVERY ENDING, KEPT.", font=mono(7), fill=MUTED)
     return img
 
 

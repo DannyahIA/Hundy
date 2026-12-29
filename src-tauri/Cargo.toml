@@ -1,6 +1,6 @@
 [package]
 name = "hundy"
-version = "0.6.0"
+version = "1.0.0"
 edition = "2021"
 description = "Hundy — a local Letterboxd for games: log finished games with a clip of the ending"
 license = "MIT"

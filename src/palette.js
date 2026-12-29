@@ -10,13 +10,13 @@
   };
   const COMMANDS = [
     { id: 'log_game', label: 'Log a finished game', hint: 'N', run: () => $('logButton')?.click() },
-    { id: 'go_diary', label: 'Go to Diary', hint: '1', run: clickTab('diary') },
-    { id: 'go_library', label: 'Go to Library', hint: '2', run: clickTab('library') },
-    { id: 'go_discover', label: 'Go to Discover', hint: '3', run: clickTab('discover') },
-    { id: 'go_wishlist', label: 'Go to Shelf', hint: '4', run: clickTab('shelf') },
-    { id: 'go_community', label: 'Go to Community feed', hint: '5', run: clickTab('community') },
-    { id: 'go_friends', label: 'Go to Friends', hint: '6', run: clickTab('friends') },
-    { id: 'go_settings', label: 'Go to Settings', hint: '7', run: clickTab('settings') },
+    { id: 'go_diary', label: 'Go to Diary', view: 'diary', run: clickTab('diary') },
+    { id: 'go_library', label: 'Go to Library', view: 'library', run: clickTab('library') },
+    { id: 'go_discover', label: 'Go to Discover', view: 'discover', run: clickTab('discover') },
+    { id: 'go_wishlist', label: 'Go to Shelf', view: 'wishlist', run: clickTab('shelf') },
+    { id: 'go_community', label: 'Go to Community feed', view: 'community', run: clickTab('community') },
+    { id: 'go_friends', label: 'Go to Friends', view: 'friends', run: clickTab('friends') },
+    { id: 'go_settings', label: 'Go to Settings', view: 'settings', run: clickTab('settings') },
     /* Profile has no sidebar item (Dan, 2026-12-28): the palette
        goes through the same door as the mouse -- the user card
        at the foot of the sidebar (signed out it lands in
@@ -41,7 +41,19 @@
 
   function render() {
     const q = input.value.trim().toLowerCase();
-    shown = COMMANDS.filter((c) => c.label.toLowerCase().includes(q));
+    /* Friends is not a door while signed out (its sidebar item
+       is gone), and digit hints follow the visible sidebar. */
+    const visibleTabs = [...document.querySelectorAll('.tab-button')]
+      .filter((t) => !t.hidden && t.getClientRects().length);
+    const hintFor = (c) => {
+      if (!c.view) return c.hint;
+      const at = visibleTabs.findIndex((t) => t.dataset.view === c.view);
+      return at >= 0 ? String(at + 1) : '';
+    };
+    shown = COMMANDS
+      .filter((c) => c.label.toLowerCase().includes(q))
+      .filter((c) => !c.view || hintFor(c))
+      .map((c) => ({ ...c, hint: hintFor(c) }));
     active = Math.min(active, Math.max(shown.length - 1, 0));
     list.replaceChildren(...shown.map((c, i) => {
       const li = document.createElement('li');

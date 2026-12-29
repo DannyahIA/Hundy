@@ -13,12 +13,15 @@
   <script src="posthog-config.js"></script>
   <script src="i18n.js"></script>
   <script src="accent.js"></script>
+  <script src="ui-scale.js"></script>
   <script src="reduce-motion.js"></script>
   <script src="dialog.js"></script>
   <script src="analytics.js" defer></script>
+  <script src="hundy-motion.js" defer></script>
   <script src="motion.js" defer></script>
   <script src="score.js" defer></script>
   <script src="cover-cache.js" defer></script>
+  <script src="session.js" defer></script>
   <script src="catalog.js" defer></script>
   <script src="media.js" defer></script>
   <script src="app.js" defer></script>
@@ -35,7 +38,6 @@
   <div class="titlebar-floor" aria-hidden="true"></div>
   <header class="titlebar" id="titlebar">
     <div class="titlebar-brand" aria-hidden="true">
-      <span class="brand-mark titlebar-mark"></span>
       <span class="titlebar-title">Hundy</span>
     </div>
     <div class="titlebar-controls">
@@ -56,13 +58,16 @@
   </header>
   <div class="app-shell">
     <header class="topbar">
-      <!-- Name lives in the titlebar only (Dan, 2026-12-29).
-           Sidebar carries the logo alone; final logo is still in
-           development, so this is a marked placeholder. -->
+      <!-- Sidebar lockup (Dan, 2026-12-29): final mark +
+           HUNDY wordmark; the titlebar carries text only.
+           Cream trophy, negative diamond (docs/brand). The
+           entrance crystal carries the user's accent colour;
+           reduced motion shows the final frame (src/motion.js). -->
       <div class="brand">
-        <span class="logo-placeholder" role="img"
-              aria-label="Hundy logo (placeholder)"
-              title="Hundy logo — placeholder"></span>
+        <span class="logo-mark" role="img" aria-label="Hundy logo">
+          <canvas id="logoCanvas" width="168" height="168" aria-hidden="true"></canvas>
+        </span>
+        <span class="logo-wordmark" aria-hidden="true"><svg viewBox="14 14 161 56" focusable="false"><path fill="#F4F1EA" transform="translate(14.00 70) scale(0.031818181818181815 -0.031818181818181815)" d="M78 0V1760H428V1131H594V1760H944V0H594V798H428V0Z"/><path fill="#F4F1EA" transform="translate(47.47 70) scale(0.031818181818181815 -0.031818181818181815)" d="M485 -16Q265 -16 161.0 107.5Q57 231 57 471V1760H399V485Q399 441 404.0 400.5Q409 360 427.0 334.0Q445 308 485 308Q526 308 544.0 333.5Q562 359 566.5 400.0Q571 441 571 485V1760H913V471Q913 231 809.0 107.5Q705 -16 485 -16Z"/><path fill="#F4F1EA" transform="translate(79.29 70) scale(0.031818181818181815 -0.031818181818181815)" d="M78 0V1760H440L602 917V1760H942V0H598L422 880V0Z"/><path fill="#F4F1EA" transform="translate(112.70 70) scale(0.031818181818181815 -0.031818181818181815)" d="M78 0V1760H562Q752 1760 848.0 1654.5Q944 1549 944 1346V522Q944 272 856.5 136.0Q769 0 550 0ZM432 311H493Q590 311 590 405V1313Q590 1401 566.5 1426.5Q543 1452 471 1452H432Z"/><path fill="#F4F1EA" transform="translate(145.79 70) scale(0.031818181818181815 -0.031818181818181815)" d="M291 0V579L10 1760H359L457 1164L555 1760H903L623 579V0Z"/></svg></span>
       </div>
 
       <div class="capture-panel" aria-label="Capture Game status">
@@ -226,7 +231,7 @@
         <div id="discoverPoster" class="discover-poster">
           <div class="section-head discover-head">
             <div>
-              <p class="eyebrow">Steam catalog</p>
+              <p class="eyebrow">Steam + IGDB catalog</p>
               <h2 id="discoverHeading" class="sr-only">Discover</h2>
             </div>
             <div class="search-field discover-search family-search">
@@ -248,14 +253,16 @@
           <h3>Find a game to log</h3>
           <p>
             Popular games load here when you open Discover, or search a
-            title above. Pick a cover, give it a score from 0 to 10, and
-            it lands in your diary — even if it is not installed on this PC.
+            title above across Steam and IGDB. Click a card for its game
+            page, or use Log game to score the ending.
           </p>
         </div>
 
         <div id="discoverLoading" class="loading-state" role="status" hidden>
           Loading popular games…
         </div>
+        <p id="discoverCatalogNote" class="discover-catalog-note"
+           role="status" hidden></p>
         <div id="discoverGrid" class="cover-grid" hidden></div>
 
         <div id="discoverEmpty" class="empty-state" hidden>
@@ -265,12 +272,18 @@
           <button id="discoverRetry" class="btn btn-ghost" type="button" hidden>
             Try again
           </button>
+          <button id="discoverManual" class="btn btn-primary" type="button" hidden>
+            Log it manually
+          </button>
         </div>
-        <div class="feature-head">
-          <h3>Any platform — game catalog</h3>
-          <p>Finished it on PlayStation, Switch, Xbox or anywhere else? Search the IGDB catalog (your own free key, in Settings) or add it by hand, and mark the platform yourself. No platform connectors, no account linking.</p>
-        </div>
-        <div id="catalogMount"></div>
+        <!-- No separate any-platform section (Dan, 2026-12-29):
+             unified search covers Steam + IGDB; manual entry is
+             the no-result action above plus this one quiet line. -->
+        <p class="discover-manual-quiet">
+          <button id="discoverManualQuiet" class="word-action" type="button">
+            Can’t find it? Log a game manually
+          </button>
+        </p>
       </section>
       <section id="wishlistView" aria-labelledby="wishlistHeading" hidden>
         <div class="section-head">
@@ -457,6 +470,21 @@
                   <span data-i18n-skip>Português (Brasil)</span>
                 </label>
               </div>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-copy">
+              <p class="set-label" id="uiScaleLabel">Interface size</p>
+              <p class="set-desc">The whole app, smaller or larger: every screen, panel and the quick-log popup. 100% is the design size. Applies right away and stays.</p>
+            </div>
+            <div class="set-control set-control-stack">
+              <div class="set-scale-row">
+                <span aria-hidden="true">75%</span>
+                <input id="uiScale" type="range" min="75" max="150" step="5" value="100"
+                       disabled aria-labelledby="uiScaleLabel">
+                <span aria-hidden="true">150%</span>
+              </div>
+              <p class="set-readout" id="uiScaleValue" role="status">100%</p>
             </div>
           </div>
           <div class="set-row set-row-full">
@@ -781,7 +809,7 @@
           <div class="set-row set-row-full">
             <div class="set-copy">
               <p class="set-label">Game catalog (IGDB)</p>
-              <p class="set-desc">Search any game, on any platform, in Discover. IGDB needs a free Twitch key that is yours — it stays on this PC and is only sent to Twitch/IGDB. Without a key, manual entry keeps working. How to get one: docs/CATALOG.md.</p>
+              <p class="set-desc">Search any game, on any platform, in Discover. Signed in, search runs through Hundy — no key needed. Your own free Twitch key below is only a fallback for signed-out use; it stays on this PC. How to get one: docs/CATALOG.md.</p>
             </div>
             <div class="set-control set-control-full">
               <label class="set-field-label" for="igdbClientId">Twitch Client ID</label>
@@ -888,7 +916,7 @@
             aria-label="Open your profile">
       <span id="sidebarUserAvatar" class="sidebar-user-avatar" aria-hidden="true">P</span>
       <span class="sidebar-user-copy">
-        <strong id="sidebarUserName">Player</strong>
+        <strong id="sidebarUserName" data-i18n-skip>Player</strong>
         <span id="sidebarUserMeta">Not signed in</span>
       </span>
       <span class="sidebar-user-chevron" aria-hidden="true">›</span>
@@ -898,22 +926,27 @@
   <!-- Entry detail: right-hand side panel, page stays navigable -->
   <div id="detailOverlay" class="modal-overlay" hidden>
     <div class="modal modal-detail" role="dialog" aria-modal="false" aria-labelledby="detailTitle">
-      <button id="detailClose" class="icon-button modal-close" type="button"
-              aria-label="Close entry details">&times;</button>
-
-      <div class="detail-layout">
-        <div id="detailCover" class="detail-cover"></div>
-
-        <div class="detail-info">
+      <div class="detail-scroll">
+      <section class="detail-hero">
+        <div id="detailHeroMass" class="detail-hero-mass" aria-hidden="true"></div>
+        <button id="detailClose" class="icon-button modal-close detail-x" type="button"
+                aria-label="Close entry details">&times;</button>
+        <div class="detail-hero-copy">
           <p class="eyebrow">Finished game</p>
-          <h2 id="detailTitle">Untitled game</h2>
+          <h2 id="detailTitle" data-i18n-skip>Untitled game</h2>
           <p id="detailMeta" class="detail-meta"></p>
-
-          <div id="detailReadonly">
-          <div class="detail-rating-row">
-            <span id="detailRating" class="detail-rating">—</span>
-            <span class="detail-rating-scale">/ 10</span>
+          <div class="detail-cover-rating">
+            <div id="detailCover" class="detail-cover"></div>
+            <div class="detail-rating-row">
+              <span id="detailRating" class="detail-rating">—</span>
+              <span class="detail-rating-scale">/ 10</span>
+            </div>
           </div>
+        </div>
+      </section>
+
+      <div class="detail-body">
+          <div id="detailReadonly">
 
           <p id="detailFacts" class="detail-facts"></p>
 
@@ -930,26 +963,6 @@
 
           <p id="detailError" class="form-error" role="alert" hidden></p>
 
-          <div class="detail-actions">
-            <button id="favoriteEntry" class="btn btn-ghost" type="button" aria-pressed="false">
-              Pin to Top 10
-            </button>
-            <button id="editEntry" class="btn btn-ghost" type="button">
-              Edit entry
-            </button>
-            <button id="deleteEntry" class="btn btn-danger-ghost" type="button">
-              Delete entry
-            </button>
-            <span id="deleteConfirm" class="delete-confirm" hidden>
-              <span>Delete this entry for good?</span>
-              <button id="confirmDelete" class="btn btn-danger btn-small" type="button">
-                Yes, delete
-              </button>
-              <button id="cancelDelete" class="btn btn-ghost btn-small" type="button">
-                Keep it
-              </button>
-            </span>
-          </div>
           </div>
 
           <form id="detailEditForm" hidden novalidate>
@@ -1073,193 +1086,233 @@
               <button id="saveEdit" class="btn btn-primary" type="submit">Save changes</button>
             </div>
           </form>
-        </div>
       </div>
+      </div>
+      <footer class="detail-foot" id="detailFoot">
+          <div class="detail-actions">
+            <button id="favoriteEntry" class="btn btn-ghost" type="button" aria-pressed="false">
+              Pin to Top 10
+            </button>
+            <button id="editEntry" class="btn btn-ghost" type="button">
+              Edit entry
+            </button>
+            <button id="deleteEntry" class="btn btn-danger-ghost" type="button">
+              Delete entry
+            </button>
+            <span id="deleteConfirm" class="delete-confirm" hidden>
+              <span>Delete this entry for good?</span>
+              <button id="confirmDelete" class="btn btn-danger btn-small" type="button">
+                Yes, delete
+              </button>
+              <button id="cancelDelete" class="btn btn-ghost btn-small" type="button">
+                Keep it
+              </button>
+            </span>
+          </div>
+        <div id="detailShareSlot"></div>
+      </footer>
     </div>
   </div>
 
-  <!-- Log a finished game: right-hand side panel, page stays navigable -->
+  <!-- Log / edit a finished game: right-hand side panel, page
+       stays navigable. Geometry is the approved prototype
+       (Dan, 2026-12-29): hero bleed on top, one huge thing at
+       a time, quiet sections, save fixed in the footer. Edit
+       reuses this same panel and design. -->
   <div id="logOverlay" class="modal-overlay" hidden>
     <div class="modal modal-log" role="dialog" aria-modal="false" aria-labelledby="logHeading">
-      <button id="logClose" class="icon-button modal-close" type="button"
-              aria-label="Close log form">&times;</button>
+      <form id="logForm" class="log-form" novalidate>
+        <div class="log-scroll" id="logScroll">
+          <div class="log-hero" id="logHero">
+            <div id="logHeroMass" class="log-hero-mass" aria-hidden="true"></div>
+            <div class="log-phead">
+              <p class="log-kick" id="logKick">Log a game</p>
+              <button id="logClose" class="log-x" type="button"
+                      aria-label="Close log form">&times;</button>
+            </div>
+            <h2 id="logHeading" class="log-hero-title" data-i18n-skip>Pick a game</h2>
+            <p id="logHeroMeta" class="log-hero-meta" data-i18n-skip></p>
+            <p id="logSubtitle" class="log-hero-sub" hidden></p>
+            <div class="log-hero-swap">
+              <button id="gamePickerToggle" class="log-word" type="button"
+                      aria-expanded="false" aria-controls="gamePickerPanel">Change game</button>
+            </div>
+          </div>
 
-      <form id="logForm" novalidate>
-        <p class="eyebrow">New diary entry</p>
-        <h2 id="logHeading">Log a finished game</h2>
-        <p id="logSubtitle" class="modal-subtitle">
-          Pick an installed game or enter a title manually.
-        </p>
-
-        <div class="field">
-          <span class="field-label" id="gamePickerLabel">Game</span>
-          <button id="gamePickerToggle" class="game-picker-toggle" type="button"
-                  aria-expanded="false" aria-controls="gamePickerPanel"
-                  aria-haspopup="listbox" aria-labelledby="gamePickerLabel gamePickerName">
-            <span id="gamePickerCover" class="game-picker-cover" aria-hidden="true"></span>
-            <span class="game-picker-copy">
-              <strong id="gamePickerName">Pick an installed game</strong>
-              <span id="gamePickerMeta">Click to search your Steam library</span>
-            </span>
-            <span class="game-picker-chevron" aria-hidden="true">⌄</span>
-          </button>
-          <div id="gamePickerPanel" hidden>
-            <label class="sr-only" for="gameSearch">Search installed games</label>
-            <input id="gameSearch" type="search" placeholder="Search your Steam library…"
+          <div id="gamePickerPanel" class="log-search" hidden>
+            <label class="sr-only" for="gameSearch">Search a game</label>
+            <input id="gameSearch" type="search" placeholder="Search a game…"
                    autocomplete="off">
-            <div id="gameResults" class="game-results" role="listbox"
-                 aria-label="Installed games"></div>
+            <p id="logSearchNote" class="log-note"></p>
+            <div id="gameResults" class="log-results" role="listbox"
+                 aria-label="Search results"></div>
           </div>
-        </div>
 
-        <div class="field">
-          <label for="gameTitle">Game title</label>
-          <input id="gameTitle" type="text" placeholder="e.g. Hollow Knight"
-                 autocomplete="off" required>
-          <p id="selectedGameHint" class="field-hint">
-            Manual entry — no Steam game linked.
-          </p>
-        </div>
-
-        <div class="field-row">
-          <label class="field-inline" for="platformInput">Platform
-            <input id="platformInput" type="text" maxlength="60" autocomplete="off"
-                   placeholder="e.g. PlayStation 5, Switch, PC">
-          </label>
-          <label class="field-inline" for="externalMediaInput">Clip link (optional)
-            <input id="externalMediaInput" type="url" maxlength="500" autocomplete="off"
-                   placeholder="YouTube / Streamable / Vimeo link">
-          </label>
-        </div>
-        <p class="field-hint">
-          A clip link shares without uploading media: the community sees
-          the embed, the file stays wherever you posted it.
-        </p>
-
-
-        <fieldset class="field status-field">
-          <legend class="field-label">Status</legend>
-          <div class="status-picker" role="radiogroup" aria-label="Game status">
-            <label class="status-option">
-              <input type="radio" name="logStatus" value="completed" checked>
-              <span class="status-box" aria-hidden="true"></span>
-              <span class="status-name">Completed</span>
-            </label>
-            <label class="status-option">
-              <input type="radio" name="logStatus" value="want">
-              <span class="status-box" aria-hidden="true"></span>
-              <span class="status-name">Want</span>
-            </label>
-            <label class="status-option">
-              <input type="radio" name="logStatus" value="playing">
-              <span class="status-box" aria-hidden="true"></span>
-              <span class="status-name">Playing</span>
-            </label>
-            <label class="status-option">
-              <input type="radio" name="logStatus" value="abandoned">
-              <span class="status-box" aria-hidden="true"></span>
-              <span class="status-name">Abandoned</span>
-            </label>
+          <div id="logWarn" class="log-warn" hidden>
+            <span id="logWarnText"><strong>Game changed.</strong> Score, date, review and clip stay. Platform resets to the new game's options.</span>
+            <button id="logUndo" class="log-word" type="button">Undo</button>
           </div>
-          <p class="field-hint" id="statusHint">
-            Completed goes to your diary with score and clip. The rest
-            live on your shelf until the ending.
-          </p>
-        </fieldset>
 
-        <div class="field" data-completed-only>
-          <span class="field-label">Your score</span>
-          <div class="score-control">
-            <output id="ratingDisplay" class="rating-display" for="ratingNumber">8.0</output>
-            <div class="score-main">
-              <div id="logScoreScale" class="score-scale" role="slider" tabindex="0"
-                   aria-label="Score from 0 to 10, arrow keys adjust by half a point"
-                   aria-valuemin="0" aria-valuemax="11" aria-valuenow="8"></div>
-              <div class="score-row">
-                <span class="score-ticks-label" aria-hidden="true"><span>0</span><span>5</span><span>10</span></span>
-                <span class="rating-number-row">
-                  <input id="ratingNumber" type="number" min="0" max="11" step="0.1" value="8.0"
-                         inputmode="decimal" aria-label="Type the score, 0 to 10">
-                  <span class="rating-scale">/ 10</span>
-                </span>
+          <input id="gameTitle" type="hidden">
+          <p id="selectedGameHint" class="sr-only" aria-live="polite"></p>
+
+          <section class="log-sec" id="logScoreSec" data-completed-only>
+            <p class="log-label"><span>Your score</span><span>11 is off the scale</span></p>
+            <div class="log-score">
+              <div class="log-score-box">
+                <input id="ratingNumber" type="text" inputmode="decimal" value="8.0"
+                       autocomplete="off" spellcheck="false"
+                       aria-label="Type the score, 0 to 11">
+                <div class="log-score-step">
+                  <button id="ratingUp" type="button" aria-label="Subir">&#9650;</button>
+                  <button id="ratingDown" type="button" aria-label="Descer">&#9660;</button>
+                </div>
               </div>
-              <p class="score-hint">0 unplayable · 10 all-timer · 11 beyond the scale</p>
             </div>
+            <div class="log-bar-row">
+              <div id="logTicks" class="log-ticks" role="slider" tabindex="0"
+                   aria-label="Score from 0 to 10, arrow keys adjust by half a point"
+                   aria-valuemin="0" aria-valuemax="10" aria-valuenow="8"></div>
+              <button id="logEleven" class="log-eleven" type="button"
+                      aria-pressed="false"
+                      aria-label="Score 11, beyond the scale">11</button>
+            </div>
+          </section>
+
+          <section class="log-sec">
+            <p class="log-label"><span>Platform</span></p>
+            <div id="platformChoices" class="log-chips"></div>
+            <label class="sr-only" for="platformInput">Platform</label>
+            <input id="platformInput" class="log-platform-input" type="text" maxlength="60"
+                   autocomplete="off"
+                   placeholder="Platform you played on">
+          </section>
+
+          <section class="log-sec">
+            <p class="log-label"><span>Status</span></p>
+            <div class="log-seg" role="radiogroup" aria-label="Game status">
+              <label><input type="radio" name="logStatus" value="completed" checked><span>Finished</span></label>
+              <label><input type="radio" name="logStatus" value="want"><span>Want</span></label>
+              <label><input type="radio" name="logStatus" value="playing"><span>Playing</span></label>
+              <label><input type="radio" name="logStatus" value="abandoned"><span>Abandoned</span></label>
+            </div>
+            <p class="log-hint" id="statusHint" hidden></p>
+            <div id="statusWarn" class="log-warn" hidden>
+              <span id="statusWarnText"></span>
+              <button id="statusUndo" class="log-word" type="button">Undo</button>
+            </div>
+          </section>
+
+          <div id="logDiaryFields">
+            <section class="log-sec log-row">
+              <div class="log-field">
+                <label class="log-field-label" id="logDateLabel" for="dateInput">Date finished</label>
+                <div class="log-datewrap">
+                  <input id="dateInput" inputmode="numeric" maxlength="10"
+                         autocomplete="off" placeholder=""
+                         aria-label="Date finished">
+                  <button id="dateCalendarBtn" class="log-cal-btn" type="button"
+                          aria-label="Open calendar" aria-haspopup="dialog">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" aria-hidden="true">
+                      <rect x="3" y="5" width="18" height="16"/>
+                      <path d="M3 10h18M8 3v4M16 3v4"/>
+                    </svg>
+                  </button>
+                </div>
+                <p id="datePreview" class="log-dateprev"></p>
+                <input id="finishedDate" type="hidden">
+              </div>
+              <div class="log-field">
+                <label for="hoursInput">Hours played</label>
+                <input id="hoursInput" type="number" min="0" max="10000" step="0.1"
+                       inputmode="decimal" placeholder="—">
+                <p class="log-hint" id="hoursHint" hidden></p>
+              </div>
+            </section>
+
+            <section class="log-sec">
+              <div class="log-field">
+                <label for="reviewInput">Review</label>
+                <textarea id="reviewInput" maxlength="280" rows="4"
+                          placeholder="What will you remember about this one?"></textarea>
+              </div>
+              <div class="log-toggle">
+                <span>Review has spoilers</span>
+                <button id="spoilerToggle" class="log-switch" type="button"
+                        role="switch" aria-checked="true" aria-label="Review has spoilers"></button>
+              </div>
+              <div class="log-toggle">
+                <span>Replay (finished it before)</span>
+                <button id="replayToggle" class="log-switch" type="button"
+                        role="switch" aria-checked="false" aria-label="Replay (finished it before)"></button>
+                <input id="replayInput" type="checkbox" hidden>
+              </div>
+            </section>
+
+            <section class="log-sec">
+              <p class="log-label"><span>Who can see it</span></p>
+              <div class="log-seg" role="radiogroup" aria-label="Who can see it">
+                <label><input type="radio" name="logAudience" value="private"><span>Private</span></label>
+                <label><input type="radio" name="logAudience" value="friends"><span>Friends</span></label>
+                <label><input type="radio" name="logAudience" value="public"><span>Community</span></label>
+              </div>
+            </section>
+
+            <section class="log-sec">
+              <p class="log-label"><span>Ending clip</span></p>
+              <div id="logClipPreview" class="log-clip" hidden>
+                <video id="logClipVideo" preload="metadata" playsinline></video>
+                <button id="logClipPlay" class="log-play" type="button" aria-label="Play clip">▶</button>
+                <span class="log-clip-tag" id="logClipTag">● Rec · Clip saved</span>
+              </div>
+              <div id="logClipNone" class="log-clipnone">
+                <span>No clip attached. The next captured ending lands here.</span>
+              </div>
+              <p class="log-clip-status"><strong id="clipStatus">No clip attached yet.</strong>
+                <span id="clipPath" class="clip-path"></span></p>
+              <div class="log-clip-actions">
+                <button id="attachClip" class="log-word" type="button">Attach last 5 minutes</button>
+                <button id="attachClipFromPc" class="log-word" type="button">Attach clip from PC</button>
+                <button id="removeClip" class="log-word" type="button" hidden>Remove clip</button>
+              </div>
+              <p id="clipHint" class="log-hint"></p>
+            </section>
+
+            <details class="log-sec log-more">
+              <summary>More</summary>
+              <div class="log-field">
+                <label for="listsInput">Lists <span class="label-optional">(comma-separated)</span></label>
+                <input id="listsInput" type="text" maxlength="240" autocomplete="off"
+                       placeholder="e.g. soulslikes finished, for 2027">
+              </div>
+              <div class="log-field">
+                <label for="externalMediaInput">Clip link (optional)</label>
+                <input id="externalMediaInput" type="url" maxlength="500" autocomplete="off"
+                       placeholder="YouTube / Streamable / Vimeo link">
+                <p class="log-hint">A clip link shares without uploading media: the community sees the embed, the file stays wherever you posted it.</p>
+              </div>
+              <div class="log-field">
+                <span class="log-field-label">Screenshot</span>
+                <p class="log-clip-status"><strong id="screenshotStatus">No screenshot.</strong>
+                  <span id="screenshotPath" class="clip-path"></span></p>
+                <img id="screenshotPreview" class="screenshot-preview" alt="" hidden>
+                <div class="log-clip-actions">
+                  <button id="captureScreenshot" class="log-word" type="button">Capture screenshot</button>
+                  <button id="attachScreenshotFromPc" class="log-word" type="button">Attach image from PC</button>
+                  <button id="removeScreenshot" class="log-word" type="button" hidden>Remove</button>
+                </div>
+              </div>
+            </details>
           </div>
+
+          <p id="formError" class="form-error" role="alert" hidden></p>
         </div>
 
-        <div class="field" data-completed-only>
-          <label for="finishedDate">Finished on</label>
-          <input id="finishedDate" type="date">
-          <p class="field-hint">Defaults to today — backdate it for games you finished earlier.</p>
-        </div>
-
-        <div class="field-row" data-completed-only>
-          <label class="settings-toggle">
-            <input id="replayInput" type="checkbox">
-            <span>Replay (finished it before)</span>
-          </label>
-          <label class="field-inline" for="hoursInput">Hours played
-            <input id="hoursInput" type="number" min="0" max="10000" step="0.1"
-                   inputmode="decimal" placeholder="—">
-          </label>
-        </div>
-
-        <div class="field" data-completed-only>
-          <label for="listsInput">Lists <span class="label-optional">(comma-separated)</span></label>
-          <input id="listsInput" type="text" maxlength="240" autocomplete="off"
-                 placeholder="e.g. soulslikes finished, for 2027">
-        </div>
-
-        <div class="field" data-completed-only>
-          <label for="reviewInput">Review <span class="label-optional">(optional)</span></label>
-          <textarea id="reviewInput" maxlength="280" rows="4"
-                    placeholder="What will you remember about this one?"></textarea>
-        </div>
-
-        <div class="field" data-completed-only>
-          <span class="field-label">Ending clip or screenshot</span>
-          <div class="clip-box">
-            <div class="clip-copy">
-              <strong id="clipStatus">No clip attached yet.</strong>
-              <span id="clipPath" class="clip-path"></span>
-            </div>
-            <div class="clip-actions">
-              <button id="attachClip" class="btn btn-ghost btn-small" type="button">
-                Attach last 5 minutes
-              </button>
-              <button id="attachClipFromPc" class="btn btn-ghost btn-small" type="button">
-                Attach clip from PC
-              </button>
-              <button id="removeClip" class="btn btn-ghost btn-small" type="button" hidden>
-                Remove clip
-              </button>
-            </div>
-          </div>
-          <div class="screenshot-box">
-            <div class="clip-copy">
-              <strong id="screenshotStatus">No screenshot.</strong>
-              <span id="screenshotPath" class="clip-path"></span>
-            </div>
-            <img id="screenshotPreview" class="screenshot-preview" alt="" hidden>
-            <div class="clip-actions">
-              <button id="captureScreenshot" class="btn btn-ghost btn-small" type="button">Capture screenshot</button>
-              <button id="attachScreenshotFromPc" class="btn btn-ghost btn-small" type="button">Attach image from PC</button>
-              <button id="removeScreenshot" class="btn btn-ghost btn-small" type="button" hidden>Remove</button>
-            </div>
-          </div>
-          <p id="clipHint" class="field-hint">
-            Capture Game must be recording to save the last ~5 minutes, or attach
-            a video file from this PC.
-          </p>
-        </div>
-
-        <p id="formError" class="form-error" role="alert" hidden></p>
-
-        <div class="form-actions">
-          <button id="cancelLog" class="btn btn-ghost" type="button">Cancel</button>
-          <button id="saveEntry" class="btn btn-primary" type="submit">Save to diary</button>
-        </div>
+        <footer class="log-foot">
+          <button id="cancelLog" class="log-word" type="button">Cancel</button>
+          <button id="saveEntry" class="log-save" type="submit">Save to diary</button>
+        </footer>
       </form>
     </div>
   </div>
@@ -1283,5 +1336,19 @@
   <script src="drafts.js" defer></script>
   <script src="discord-bot.js" defer></script>
   <script src="update.js" defer></script>
+
+  <dialog id="logCalendar" class="log-calendar" aria-label="Open calendar">
+    <div class="log-cal-head">
+      <button id="calPrev" class="log-cal-nav" type="button" aria-label="Previous month">&#8249;</button>
+      <p id="calTitle" class="log-cal-title"></p>
+      <button id="calNext" class="log-cal-nav" type="button" aria-label="Next month">&#8250;</button>
+    </div>
+    <div id="calWeekdays" class="log-cal-weekdays" aria-hidden="true"></div>
+    <div id="calGrid" class="log-cal-grid" role="grid"></div>
+    <div class="log-cal-foot">
+      <button id="calToday" class="log-word" type="button">Today</button>
+      <button id="calClose" class="log-word" type="button">Close</button>
+    </div>
+  </dialog>
 </body>
 </html>

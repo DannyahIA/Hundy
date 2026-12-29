@@ -2,25 +2,28 @@ mod capture;
 mod running;
 
 use capture::Capture;
-use running::RunningGame;
 use hundy_core::{
-    attached_clip_file_name, attached_image_file_name, clean_igdb_id, build_track_select_args, build_trim_args, build_watermark_args,
-    clip_path_within_roots, default_steam_roots,
-    modal_position_xy, parse_clip_audio_tracks, parse_store_item_covers, parse_store_popular,
-    parse_store_search, prepend_cover_candidates, resolve_clips_dir, scan_steam_libraries,
-    store_items_url, store_popular_url, store_search_url,
-    canonical_hotkey, seal_display_title, seal_meta, seal_score_text, validate_finished_on, validate_rating, validate_rating_value,
-    AccentColor, AppLanguage, AudioTrackKind, AudioTrackSelection, DiaryEntry, DiaryStore, EntryStatus, GameAudioMode,
-    InstalledGame, ModalPosition, Settings, SettingsStore, StoreGame, TrimRange, WatermarkCard,
-    ShelfStatus, WishlistAdd, WishlistEntry, WishlistStore, ATTACHABLE_CLIP_EXTENSIONS, ATTACHABLE_IMAGE_EXTENSIONS, ATTACH_CLIP_MAX_BYTES, ATTACH_IMAGE_MAX_BYTES, DEFAULT_BUFFER_MINUTES,
-    STORE_POPULAR_LIMIT, STORE_SEARCH_LIMIT,
+    attached_clip_file_name, attached_image_file_name, build_track_select_args, build_trim_args,
+    build_watermark_args, canonical_hotkey, centered_window_position, clean_igdb_id,
+    clip_path_within_roots, default_steam_roots, modal_position_xy, parse_clip_audio_tracks,
+    parse_loginusers_steam_id, parse_steam_hours_on_record, parse_store_item_covers,
+    parse_store_popular, parse_store_search, prepend_cover_candidates, resolve_clips_dir,
+    sane_window_state, scan_steam_libraries, seal_display_title, seal_meta, seal_score_text,
+    steam_games_xml_url, store_items_url, store_popular_url, store_search_url,
+    validate_finished_on, validate_rating, validate_rating_value, AccentColor, AppLanguage,
+    AudioTrackKind, AudioTrackSelection, DiaryEntry, DiaryStore, EntryIdentity, EntryStatus,
+    GameAudioMode, InstalledGame, ModalPosition, Settings, SettingsStore, ShelfStatus, StoreGame,
+    TrimRange, WatermarkCard, WindowState, WishlistAdd, WishlistEntry, WishlistStore,
+    ATTACHABLE_CLIP_EXTENSIONS, ATTACHABLE_IMAGE_EXTENSIONS, ATTACH_CLIP_MAX_BYTES,
+    ATTACH_IMAGE_MAX_BYTES, DEFAULT_BUFFER_MINUTES, STORE_POPULAR_LIMIT, STORE_SEARCH_LIMIT,
 };
-use std::collections::{HashMap, HashSet};
-use std::time::{Duration, Instant};
+use running::RunningGame;
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, State};
@@ -41,7 +44,11 @@ fn app_language(app: &tauri::AppHandle) -> AppLanguage {
         .unwrap_or(AppLanguage::En)
 }
 fn tr<'a>(lang: AppLanguage, en: &'a str, pt: &'a str) -> &'a str {
-    if lang.is_pt() { pt } else { en }
+    if lang.is_pt() {
+        pt
+    } else {
+        en
+    }
 }
 
 /// Fallback quick-log window size (logical px), used only when the
@@ -74,34 +81,77 @@ fn parse_shortcut(canonical: &str) -> Option<Shortcut> {
         }
     }
     Some(Shortcut::new(
-        if modifiers.is_empty() { None } else { Some(modifiers) },
+        if modifiers.is_empty() {
+            None
+        } else {
+            Some(modifiers)
+        },
         code?,
     ))
 }
 
 fn hotkey_code(key: &str) -> Option<Code> {
     Some(match key {
-        "a" => Code::KeyA, "b" => Code::KeyB, "c" => Code::KeyC,
-        "d" => Code::KeyD, "e" => Code::KeyE, "f" => Code::KeyF,
-        "g" => Code::KeyG, "h" => Code::KeyH, "i" => Code::KeyI,
-        "j" => Code::KeyJ, "k" => Code::KeyK, "l" => Code::KeyL,
-        "m" => Code::KeyM, "n" => Code::KeyN, "o" => Code::KeyO,
-        "p" => Code::KeyP, "q" => Code::KeyQ, "r" => Code::KeyR,
-        "s" => Code::KeyS, "t" => Code::KeyT, "u" => Code::KeyU,
-        "v" => Code::KeyV, "w" => Code::KeyW, "x" => Code::KeyX,
-        "y" => Code::KeyY, "z" => Code::KeyZ,
-        "0" => Code::Digit0, "1" => Code::Digit1, "2" => Code::Digit2,
-        "3" => Code::Digit3, "4" => Code::Digit4, "5" => Code::Digit5,
-        "6" => Code::Digit6, "7" => Code::Digit7, "8" => Code::Digit8,
+        "a" => Code::KeyA,
+        "b" => Code::KeyB,
+        "c" => Code::KeyC,
+        "d" => Code::KeyD,
+        "e" => Code::KeyE,
+        "f" => Code::KeyF,
+        "g" => Code::KeyG,
+        "h" => Code::KeyH,
+        "i" => Code::KeyI,
+        "j" => Code::KeyJ,
+        "k" => Code::KeyK,
+        "l" => Code::KeyL,
+        "m" => Code::KeyM,
+        "n" => Code::KeyN,
+        "o" => Code::KeyO,
+        "p" => Code::KeyP,
+        "q" => Code::KeyQ,
+        "r" => Code::KeyR,
+        "s" => Code::KeyS,
+        "t" => Code::KeyT,
+        "u" => Code::KeyU,
+        "v" => Code::KeyV,
+        "w" => Code::KeyW,
+        "x" => Code::KeyX,
+        "y" => Code::KeyY,
+        "z" => Code::KeyZ,
+        "0" => Code::Digit0,
+        "1" => Code::Digit1,
+        "2" => Code::Digit2,
+        "3" => Code::Digit3,
+        "4" => Code::Digit4,
+        "5" => Code::Digit5,
+        "6" => Code::Digit6,
+        "7" => Code::Digit7,
+        "8" => Code::Digit8,
         "9" => Code::Digit9,
-        "f1" => Code::F1, "f2" => Code::F2, "f3" => Code::F3,
-        "f4" => Code::F4, "f5" => Code::F5, "f6" => Code::F6,
-        "f7" => Code::F7, "f8" => Code::F8, "f9" => Code::F9,
-        "f10" => Code::F10, "f11" => Code::F11, "f12" => Code::F12,
-        "f13" => Code::F13, "f14" => Code::F14, "f15" => Code::F15,
-        "f16" => Code::F16, "f17" => Code::F17, "f18" => Code::F18,
-        "f19" => Code::F19, "f20" => Code::F20, "f21" => Code::F21,
-        "f22" => Code::F22, "f23" => Code::F23, "f24" => Code::F24,
+        "f1" => Code::F1,
+        "f2" => Code::F2,
+        "f3" => Code::F3,
+        "f4" => Code::F4,
+        "f5" => Code::F5,
+        "f6" => Code::F6,
+        "f7" => Code::F7,
+        "f8" => Code::F8,
+        "f9" => Code::F9,
+        "f10" => Code::F10,
+        "f11" => Code::F11,
+        "f12" => Code::F12,
+        "f13" => Code::F13,
+        "f14" => Code::F14,
+        "f15" => Code::F15,
+        "f16" => Code::F16,
+        "f17" => Code::F17,
+        "f18" => Code::F18,
+        "f19" => Code::F19,
+        "f20" => Code::F20,
+        "f21" => Code::F21,
+        "f22" => Code::F22,
+        "f23" => Code::F23,
+        "f24" => Code::F24,
         "space" => Code::Space,
         "enter" => Code::Enter,
         "tab" => Code::Tab,
@@ -192,6 +242,13 @@ struct AppState {
     /// `exact_covers`); session cache so Library/Discover do not
     /// refetch asset metadata for games already resolved.
     cover_cache: Arc<Mutex<HashMap<u32, Vec<String>>>>,
+    /// Discover store pages (term+page -> games), 30 min TTL.
+    /// Suggestion typing and Enter used to refetch the same term
+    /// from Steam (plus the GetItems cover round-trip) every
+    /// time; annotations are applied per serve on a clone, so
+    /// badges never go stale. Unannotated games only in here.
+    store_page_cache: Arc<Mutex<HashMap<String, (Instant, Vec<StoreGame>, bool)>>>,
+
     /// In-memory Twitch OAuth token for IGDB catalog search, keyed by a
     /// fingerprint of the user's own credentials. Never persisted: the
     /// credentials themselves stay in the webview's localStorage (see
@@ -212,6 +269,18 @@ struct AppState {
     /// Checking is automatic; downloading and installing only ever
     /// happen from an explicit user action (src/update.js).
     update: Arc<Mutex<UpdateSlot>>,
+    /// Main-window geometry (`window-state.json` next to settings;
+    /// see `place_main_window`). `placed` stays false until startup
+    /// placement ran, so creation-time move/resize events cannot
+    /// overwrite the saved geometry with the config default.
+    window_state: Arc<Mutex<WindowStateSlot>>,
+}
+
+#[derive(Default)]
+struct WindowStateSlot {
+    state: Option<WindowState>,
+    placed: bool,
+    last_saved: Option<Instant>,
 }
 
 /// How long a fetched popular list is served without touching the
@@ -352,15 +421,16 @@ fn clean_banner_url(value: &Option<String>) -> Option<String> {
     let host = rest.split('/').next().unwrap_or("");
     matches!(
         host,
-        "images.igdb.com"
-            | "cdn.cloudflare.steamstatic.com"
-            | "shared.akamai.steamstatic.com"
+        "images.igdb.com" | "cdn.cloudflare.steamstatic.com" | "shared.akamai.steamstatic.com"
     )
     .then(|| raw.to_owned())
 }
 
 fn clean_platform(value: &Option<String>) -> Option<String> {
-    value.as_deref().map(str::trim).filter(|v| !v.is_empty())
+    value
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
         .map(|v| v.chars().take(60).collect())
 }
 
@@ -409,6 +479,33 @@ async fn list_installed_games(state: State<'_, AppState>) -> Result<Vec<Installe
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+/// Steam playtime prefill (Dan, 2026-12-29): local SteamID from
+/// config/loginusers.vdf + public profile games feed, no API
+/// key. Private profile, offline or unknown game = None, and
+/// the hours field stays manual. Never invented.
+#[tauri::command]
+async fn steam_playtime_hours(appid: u32) -> Result<Option<f64>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut steam_id: Option<String> = None;
+        for root in default_steam_roots() {
+            let path = root.join("config").join("loginusers.vdf");
+            if let Ok(text) = std::fs::read_to_string(&path) {
+                steam_id = parse_loginusers_steam_id(&text);
+                if steam_id.is_some() {
+                    break;
+                }
+            }
+        }
+        let Some(steam_id) = steam_id else {
+            return Ok(None);
+        };
+        let body = fetch_store_body(&steam_games_xml_url(&steam_id), "Steam public profile")?;
+        Ok(parse_steam_hours_on_record(&body, appid))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Fetch one keyless Steam storefront endpoint body with ureq. Runs on
@@ -482,10 +579,7 @@ fn exact_covers(
 /// Prepend exact GetItems cover URLs to store games' chains (and
 /// make the portrait capsule the persisted primary). Games Steam
 /// returned no assets for keep their chain untouched.
-fn enrich_store_covers(
-    games: &mut [StoreGame],
-    cover_cache: &Mutex<HashMap<u32, Vec<String>>>,
-) {
+fn enrich_store_covers(games: &mut [StoreGame], cover_cache: &Mutex<HashMap<u32, Vec<String>>>) {
     let appids: Vec<u32> = games.iter().map(|g| g.appid).collect();
     let exact = exact_covers(&appids, cover_cache);
     for game in games {
@@ -589,23 +683,49 @@ struct StorePage {
 
 /// One page of Discover: top sellers when `term` is empty, else search.
 #[tauri::command]
-async fn store_page(state: State<'_, AppState>, term: String, page: u32) -> Result<StorePage, String> {
+async fn store_page(
+    state: State<'_, AppState>,
+    term: String,
+    page: u32,
+) -> Result<StorePage, String> {
     let games_cache = state.games.clone();
     let diary = state.diary.clone();
     let wishlist = state.wishlist.clone();
     let cover_cache = state.cover_cache.clone();
+    let page_cache = state.store_page_cache.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<StorePage, String> {
-        let url = hundy_core::store_page_url(&term, page);
-        let body = fetch_store_body(&url, "Steam catalog")?;
-        let (mut games, raw) = hundy_core::parse_store_page(&body)?;
-        enrich_store_covers(&mut games, &cover_cache);
+        let key = format!("{}|{page}", term.trim().to_lowercase());
+        let cached = page_cache.lock().ok().and_then(|cache| {
+            cache.get(&key).and_then(|(at, games, has_more)| {
+                (at.elapsed() < POPULAR_CACHE_TTL).then(|| (games.clone(), *has_more))
+            })
+        });
+        let (mut games, has_more) = match cached {
+            Some(hit) => hit,
+            None => {
+                let url = hundy_core::store_page_url(&term, page);
+                let body = fetch_store_body(&url, "Steam catalog")?;
+                let (mut games, raw) = hundy_core::parse_store_page(&body)?;
+                enrich_store_covers(&mut games, &cover_cache);
+                let has_more = raw >= hundy_core::STORE_PAGE_SIZE;
+                if let Ok(mut cache) = page_cache.lock() {
+                    // Bounded: typing many terms must not grow forever.
+                    if cache.len() >= 64 {
+                        cache.retain(|_, (at, _, _)| at.elapsed() < POPULAR_CACHE_TTL);
+                    }
+                    if cache.len() < 64 {
+                        cache.insert(key, (Instant::now(), games.clone(), has_more));
+                    }
+                }
+                (games, has_more)
+            }
+        };
         annotate_store_games(&mut games, &games_cache, &diary, &wishlist);
-        Ok(StorePage { games, has_more: raw >= hundy_core::STORE_PAGE_SIZE })
+        Ok(StorePage { games, has_more })
     })
     .await
     .map_err(|e| e.to_string())?
 }
-
 
 /// IGDB catalog search, routed through Rust on purpose: IGDB (and the
 /// Twitch token endpoint) send no CORS headers, so a webview `fetch`
@@ -632,7 +752,11 @@ struct IgdbError {
 
 impl IgdbError {
     fn new(code: &str, message: String, status: Option<u16>) -> Self {
-        Self { code: code.into(), message, status }
+        Self {
+            code: code.into(),
+            message,
+            status,
+        }
     }
 }
 
@@ -704,10 +828,18 @@ fn igdb_mint_token(client_id: &str, client_secret: &str) -> Result<(String, Dura
         ])
         .map_err(|e| igdb_http_error("Twitch", e))?;
     let body = response.into_string().map_err(|e| {
-        IgdbError::new("network", format!("Could not read Twitch response: {e}"), None)
+        IgdbError::new(
+            "network",
+            format!("Could not read Twitch response: {e}"),
+            None,
+        )
     })?;
     let data: serde_json::Value = serde_json::from_str(&body).map_err(|_| {
-        IgdbError::new("http", "Twitch returned an unreadable token response.".into(), None)
+        IgdbError::new(
+            "http",
+            "Twitch returned an unreadable token response.".into(),
+            None,
+        )
     })?;
     let token = data
         .get("access_token")
@@ -751,7 +883,11 @@ fn igdb_token(
     Ok(token)
 }
 
-fn igdb_query_games(client_id: &str, token: &str, query: &str) -> Result<serde_json::Value, IgdbError> {
+fn igdb_query_games(
+    client_id: &str,
+    token: &str,
+    query: &str,
+) -> Result<serde_json::Value, IgdbError> {
     // Apicalypse string literal: strip control chars, escape backslashes
     // first, then quotes. Fields are fixed here, never caller-supplied.
     let escaped: String = query
@@ -761,7 +897,7 @@ fn igdb_query_games(client_id: &str, token: &str, query: &str) -> Result<serde_j
         .replace('\\', "\\\\")
         .replace('"', "\\\"");
     let body = format!(
-        "search \"{escaped}\"; fields name,cover.image_id,artworks.image_id,screenshots.image_id,first_release_date,platforms.name,genres.name; limit 24;"
+        "search \"{escaped}\"; fields name,category,cover.image_id,artworks.image_id,screenshots.image_id,first_release_date,platforms.name,genres.name,external_games.category,external_games.uid; limit 50;"
     );
     let response = igdb_agent()
         .post("https://api.igdb.com/v4/games")
@@ -772,7 +908,11 @@ fn igdb_query_games(client_id: &str, token: &str, query: &str) -> Result<serde_j
         .send_string(&body)
         .map_err(|e| igdb_http_error("IGDB", e))?;
     let text = response.into_string().map_err(|e| {
-        IgdbError::new("network", format!("Could not read IGDB response: {e}"), None)
+        IgdbError::new(
+            "network",
+            format!("Could not read IGDB response: {e}"),
+            None,
+        )
     })?;
     let data: serde_json::Value = serde_json::from_str(&text).map_err(|_| {
         IgdbError::new("http", "IGDB returned an unreadable response.".into(), None)
@@ -802,7 +942,11 @@ async fn igdb_search(
     let client_secret = client_secret.trim().to_owned();
     let query = query.trim().chars().take(100).collect::<String>();
     if client_id.is_empty() || client_secret.is_empty() {
-        return Err(IgdbError::new("no_creds", "No IGDB keys configured.".into(), None));
+        return Err(IgdbError::new(
+            "no_creds",
+            "No IGDB keys configured.".into(),
+            None,
+        ));
     }
     if query.chars().count() < 2 {
         return Ok(serde_json::Value::Array(Vec::new()));
@@ -819,7 +963,13 @@ async fn igdb_search(
         }
     })
     .await
-    .map_err(|e| IgdbError::new("network", format!("Catalog search was interrupted: {e}"), None))?
+    .map_err(|e| {
+        IgdbError::new(
+            "network",
+            format!("Catalog search was interrupted: {e}"),
+            None,
+        )
+    })?
 }
 
 /// Small copy for sharing: FIRST 30 s (Dan's call, 2026-12-26 — the
@@ -835,7 +985,23 @@ async fn igdb_search(
 /// A listed-but-broken encoder (no GPU behind NVENC) falls through
 /// to the next one instead of failing the share.
 #[tauri::command]
-async fn prepare_share_clip(app: tauri::AppHandle, path: String) -> Result<String, String> {
+async fn prepare_share_clip(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<String, String> {
+    // ffmpeg reads whatever it is handed (files, URLs, protocols), and the
+    // result gets uploaded: only clips that belong to the diary may pass.
+    let is_diary_clip = state
+        .diary
+        .lock()
+        .map_err(|_| "diary unavailable".to_owned())?
+        .entries()
+        .iter()
+        .any(|e| e.clip_path.as_deref() == Some(path.as_str()));
+    if !is_diary_clip {
+        return Err("That clip is not in your diary.".into());
+    }
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
         let out = dir.join("share.mp4");
@@ -845,7 +1011,12 @@ async fn prepare_share_clip(app: tauri::AppHandle, path: String) -> Result<Strin
                 let mut cmd = capture::ffmpeg_command();
                 cmd.args(["-y", "-i", &path, "-t", "30"])
                     .args(["-map", "0:v:0", "-map", "0:a:0?"])
-                    .args(["-vf", "scale=-2:'min(720,ih)',fps=30", "-c:v", encoder.ffmpeg_name()]);
+                    .args([
+                        "-vf",
+                        "scale=-2:'min(720,ih)',fps=30",
+                        "-c:v",
+                        encoder.ffmpeg_name(),
+                    ]);
                 match encoder {
                     hundy_core::VideoEncoder::Nvenc => {
                         cmd.args(["-preset", "p5", "-rc", "vbr", "-cq", "28", "-b:v", "0"]);
@@ -865,14 +1036,29 @@ async fn prepare_share_clip(app: tauri::AppHandle, path: String) -> Result<Strin
                     }
                 }
                 let output = cmd
-                    .args(["-maxrate", maxrate, "-bufsize", bufsize, "-pix_fmt", "yuv420p"])
-                    .args(["-c:a", "aac", "-b:a", "64k", "-map_metadata", "-1", "-movflags", "+faststart"])
+                    .args([
+                        "-maxrate", maxrate, "-bufsize", bufsize, "-pix_fmt", "yuv420p",
+                    ])
+                    .args([
+                        "-c:a",
+                        "aac",
+                        "-b:a",
+                        "64k",
+                        "-map_metadata",
+                        "-1",
+                        "-movflags",
+                        "+faststart",
+                    ])
                     .arg(&out)
                     .output()
                     .map_err(|e| format!("could not start ffmpeg: {e}"))?;
                 if !output.status.success() {
                     last_tail = String::from_utf8_lossy(&output.stderr)
-                        .lines().rev().take(3).collect::<Vec<_>>().join(" | ");
+                        .lines()
+                        .rev()
+                        .take(3)
+                        .collect::<Vec<_>>()
+                        .join(" | ");
                     break; // this encoder is broken here; try the next
                 }
                 let size = std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
@@ -908,16 +1094,27 @@ enum LoginReturn {
 /// Standard base64, for embedding the bundled fonts in the return
 /// page. Hand-rolled so this one page does not pull a crate in.
 fn base64_encode(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         let n = u32::from(b[0]) << 16 | u32::from(b[1]) << 8 | u32::from(b[2]);
         out.push(ALPHABET[(n >> 18) as usize & 63] as char);
         out.push(ALPHABET[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { ALPHABET[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { ALPHABET[n as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            ALPHABET[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            ALPHABET[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -945,9 +1142,18 @@ fn base64_encode(bytes: &[u8]) -> String {
 fn login_return_page(state: LoginReturn, accent: AccentColor, lang: AppLanguage) -> String {
     if lang.is_pt() {
         let (title, main) = match state {
-            LoginReturn::Success => ("Você entrou &middot; Hundy", r##"<div class="lp-main"><span class="lp-kicker">Conectado &middot; Discord</span><h1 class="lp-title"><span class="o">Você</span> <span class="a">entrou.</span></h1><p class="lp-body"><strong>Volte ao Hundy</strong> &mdash; seus finais já estão sincronizando com esta conta. Nada mais pra fazer aqui.</p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">O Hundy já te reconheceu</span></div><div class="lp-count" aria-hidden="true"><div class="bar"><i id="lpCountBar"></i></div><div class="cap"><span id="lpCountCap">Tentando fechar esta aba</span><span id="lpCountNum">5</span></div></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. O Hundy já te reconheceu.">Se o navegador mantiver esta aba aberta, feche na mão &mdash; navegadores só fecham sozinhos abas abertas pelo login.</p></div>"##),
-            LoginReturn::Cancelled => ("Login cancelado &middot; Hundy", r##"<div class="lp-main"><span class="lp-kicker">Login cancelado</span><h1 class="lp-title"><span class="o">Sem</span> ressentimentos.</h1><p class="lp-body">Você fechou a janela do Discord antes de terminar. <strong>Nada mudou neste PC</strong> &mdash; diário, clipes e configurações estão onde você deixou.</p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">Tente de novo pelo Hundy, quando quiser</span></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. Entrar serve só pra sincronizar, publicar e seu círculo. O Hundy funciona inteiro sem conta.">Entrar serve só pra sincronizar, publicar e seu círculo. O Hundy funciona inteiro sem conta.</p></div>"##),
-            LoginReturn::Failed => ("Login falhou &middot; Hundy", r##"<div class="lp-main"><span class="lp-kicker bad">Login falhou</span><h1 class="lp-title"><span class="o">Não</span> rolou.</h1><p class="lp-body">O Discord respondeu, mas o Hundy não conseguiu terminar a conexão &mdash; geralmente link expirado ou relógio fora de hora. <strong>Seus finais neste PC estão seguros.</strong></p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">Depois entre de novo nas Configurações</span></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. Se continuar falhando, confira data e hora deste PC e tente de novo. Ainda travado? O código do erro está no Hundy, em Configurações &rarr; Conta.">Se continuar falhando, confira data e hora deste PC e tente de novo. Ainda travado? O código do erro está no Hundy, em Configurações &rarr; Conta.</p></div>"##),
+            LoginReturn::Success => (
+                "Você entrou &middot; Hundy",
+                r##"<div class="lp-main"><span class="lp-kicker">Conectado &middot; Discord</span><h1 class="lp-title"><span class="o">Você</span> <span class="a">entrou.</span></h1><p class="lp-body"><strong>Volte ao Hundy</strong> &mdash; seus finais já estão sincronizando com esta conta. Nada mais pra fazer aqui.</p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">O Hundy já te reconheceu</span></div><div class="lp-count" aria-hidden="true"><div class="bar"><i id="lpCountBar"></i></div><div class="cap"><span id="lpCountCap">Tentando fechar esta aba</span><span id="lpCountNum">5</span></div></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. O Hundy já te reconheceu.">Se o navegador mantiver esta aba aberta, feche na mão &mdash; navegadores só fecham sozinhos abas abertas pelo login.</p></div>"##,
+            ),
+            LoginReturn::Cancelled => (
+                "Login cancelado &middot; Hundy",
+                r##"<div class="lp-main"><span class="lp-kicker">Login cancelado</span><h1 class="lp-title"><span class="o">Sem</span> ressentimentos.</h1><p class="lp-body">Você fechou a janela do Discord antes de terminar. <strong>Nada mudou neste PC</strong> &mdash; diário, clipes e configurações estão onde você deixou.</p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">Tente de novo pelo Hundy, quando quiser</span></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. Entrar serve só pra sincronizar, publicar e seu círculo. O Hundy funciona inteiro sem conta.">Entrar serve só pra sincronizar, publicar e seu círculo. O Hundy funciona inteiro sem conta.</p></div>"##,
+            ),
+            LoginReturn::Failed => (
+                "Login falhou &middot; Hundy",
+                r##"<div class="lp-main"><span class="lp-kicker bad">Login falhou</span><h1 class="lp-title"><span class="o">Não</span> rolou.</h1><p class="lp-body">O Discord respondeu, mas o Hundy não conseguiu terminar a conexão &mdash; geralmente link expirado ou relógio fora de hora. <strong>Seus finais neste PC estão seguros.</strong></p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">Depois entre de novo nas Configurações</span></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. Se continuar falhando, confira data e hora deste PC e tente de novo. Ainda travado? O código do erro está no Hundy, em Configurações &rarr; Conta.">Se continuar falhando, confira data e hora deste PC e tente de novo. Ainda travado? O código do erro está no Hundy, em Configurações &rarr; Conta.</p></div>"##,
+            ),
         };
         return login_return_document(title, main, accent, "pt-BR");
     }
@@ -1021,7 +1227,7 @@ const LOGIN_RETURN_HEAD: &str = r##"<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23__ACCENT_NOHASH__'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%230A0510' transform='rotate(45 16 16)'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='21.6' fill='%23__ACCENT_NOHASH__'/%3E%3Cpath fill='%23000F08' fill-rule='evenodd' transform='translate(13.4 13.4) scale(0.72)' d='M11%2010H85Q88%2010%2087.6%2013L84%2026H69L78%2038Q74%2056%2056%2066V78H65L69%2086H27L31%2078H40V66Q22%2056%2018%2038L27%2026H12L8.4%2013Q8%2010%2011%2010ZM48%2024L62%2038L48%2052L34%2038Z'/%3E%3C/svg%3E">
 <title>__TITLE__</title>
 <style>
 @font-face{font-family:"Anton";src:url(data:font/woff2;base64,__ANTON_FONT__) format("woff2");font-weight:400;font-display:swap}
@@ -1051,11 +1257,10 @@ button{font:inherit;cursor:pointer;min-height:40px}
 .mono{font-family:var(--mono);font-size:var(--text-meta);line-height:var(--leading-meta);letter-spacing:.1em;text-transform:uppercase}
 .faint{color:var(--faint)}
 .login-page{position:relative;padding:clamp(var(--space-3),5vw,var(--space-8));overflow:hidden;min-height:100svh;display:flex;flex-direction:column}
-.login-page .lp-ghost{position:absolute;right:-.18em;top:-.22em;font-family:var(--display);font-size:clamp(var(--text-poster-xl),26vw,var(--text-ghost));line-height:.8;color:transparent;-webkit-text-stroke:1px rgba(244,242,236,.12);pointer-events:none;user-select:none}
+.login-page .lp-ghost{position:absolute;right:-60px;top:-60px;width:clamp(220px,26vw,var(--text-ghost));height:auto;color:rgba(244,242,236,.07);pointer-events:none;user-select:none}
 .lp-top{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2) var(--space-4);align-items:center;margin-bottom:var(--space-6)}
 .lp-brand{display:flex;gap:var(--space-2);align-items:center}
-.lp-brand .mark{width:32px;height:32px;background:var(--accent);display:grid;place-items:center;flex:none}
-.lp-brand .mark i{width:14px;height:14px;background:var(--accent-ink);transform:rotate(45deg);display:block}
+.lp-brand .mark{width:32px;height:32px;color:#F4F1EA;flex:none;display:block}
 .lp-brand b{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:var(--text-title-sm);line-height:1;display:block}
 .lp-brand span{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
 .lp-top .mono{color:var(--faint)}
@@ -1081,9 +1286,9 @@ button{font:inherit;cursor:pointer;min-height:40px}
 </head>
 <body>
 <div class="login-page">
-  <span class="lp-ghost" aria-hidden="true">SP</span>
+  <svg class="lp-ghost" viewBox="0 0 96 96" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M11 10H85Q88 10 87.6 13L84 26H69L78 38Q74 56 56 66V78H65L69 86H27L31 78H40V66Q22 56 18 38L27 26H12L8.4 13Q8 10 11 10ZM48 24L62 38L48 52L34 38Z"/></svg>
   <div class="lp-top">
-    <span class="lp-brand"><span class="mark" aria-hidden="true"><i></i></span><span><b>Hundy</b><span>Every ending, kept.</span></span></span>
+    <span class="lp-brand"><svg class="mark" viewBox="0 0 96 96" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M11 10H85Q88 10 87.6 13L84 26H69L78 38Q74 56 56 66V78H65L69 86H27L31 78H40V66Q22 56 18 38L27 26H12L8.4 13Q8 10 11 10ZM48 24L62 38L48 52L34 38Z"/></svg><span><b>Hundy</b><span>Every ending, kept.</span></span></span>
     <span class="mono">Discord sign-in</span>
   </div>
   "##;
@@ -1147,7 +1352,12 @@ const LOGIN_RETURN_TAIL: &str = r##"
 /// Writes the return page as the whole HTTP response. No-store and
 /// no-referrer: the callback URL carried a one-time code, and
 /// nothing about this exchange belongs in a cache or a Referer.
-fn write_login_return(stream: &mut std::net::TcpStream, state: LoginReturn, accent: AccentColor, lang: AppLanguage) {
+fn write_login_return(
+    stream: &mut std::net::TcpStream,
+    state: LoginReturn,
+    accent: AccentColor,
+    lang: AppLanguage,
+) {
     use std::io::Write as _;
     let page = login_return_page(state, accent, lang);
     let header = format!(
@@ -1203,7 +1413,10 @@ async fn oauth_loopback(state: State<'_, AppState>, url: String) -> Result<Strin
     let (accent, lang) = state
         .settings
         .lock()
-        .map(|store| { let s = store.get(); (s.accent_color, s.language.unwrap_or(AppLanguage::En)) })
+        .map(|store| {
+            let s = store.get();
+            (s.accent_color, s.language.unwrap_or(AppLanguage::En))
+        })
         .unwrap_or((AccentColor::default(), AppLanguage::En));
     tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
         use std::io::{Read, Write};
@@ -1231,9 +1444,7 @@ async fn oauth_loopback(state: State<'_, AppState>, url: String) -> Result<Strin
             // the first read.
             let mut request = Vec::new();
             let mut chunk = [0u8; 4096];
-            while request.len() < 16384
-                && !request.windows(4).any(|w| w == b"\r\n\r\n")
-            {
+            while request.len() < 16384 && !request.windows(4).any(|w| w == b"\r\n\r\n") {
                 match stream.read(&mut chunk) {
                     Ok(0) | Err(_) => break,
                     Ok(n) => request.extend_from_slice(&chunk[..n]),
@@ -1297,9 +1508,7 @@ async fn oauth_loopback(state: State<'_, AppState>, url: String) -> Result<Strin
 /// UI can declare it. With no cache at all, the error is returned
 /// honestly and the tab offers retry.
 #[tauri::command]
-async fn popular_store_games(
-    state: State<'_, AppState>,
-) -> Result<PopularStoreGames, String> {
+async fn popular_store_games(state: State<'_, AppState>) -> Result<PopularStoreGames, String> {
     let games_cache = state.games.clone();
     let diary = state.diary.clone();
     let wishlist = state.wishlist.clone();
@@ -1323,13 +1532,15 @@ async fn popular_store_games(
             }
         }
 
-        let fetched = fetch_store_body(&store_popular_url(), "Steam popular list")
-            .and_then(|body| {
+        let fetched =
+            fetch_store_body(&store_popular_url(), "Steam popular list").and_then(|body| {
                 let mut games = parse_store_popular(&body, STORE_POPULAR_LIMIT);
                 enrich_store_covers(&mut games, &cover_cache);
                 if games.is_empty() {
-                    Err("Steam returned no popular games right now. Try again in a moment."
-                        .to_owned())
+                    Err(
+                        "Steam returned no popular games right now. Try again in a moment."
+                            .to_owned(),
+                    )
                 } else {
                     Ok(games)
                 }
@@ -1360,10 +1571,7 @@ async fn popular_store_games(
                 match stale_games {
                     Some(mut games) => {
                         annotate_store_games(&mut games, &games_cache, &diary, &wishlist);
-                        Ok(PopularStoreGames {
-                            games,
-                            stale: true,
-                        })
+                        Ok(PopularStoreGames { games, stale: true })
                     }
                     None => Err(error),
                 }
@@ -1375,13 +1583,15 @@ async fn popular_store_games(
 }
 
 #[tauri::command]
-async fn get_running_game(
-    state: State<'_, AppState>,
-) -> Result<Option<RunningGame>, String> {
+async fn get_running_game(state: State<'_, AppState>) -> Result<Option<RunningGame>, String> {
     let cache = state.games.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let games = cache.lock().map(|g| g.clone()).unwrap_or_default();
-        let games = if games.is_empty() { scan_games() } else { games };
+        let games = if games.is_empty() {
+            scan_games()
+        } else {
+            games
+        };
         running::running_game(&games)
     })
     .await
@@ -1390,15 +1600,15 @@ async fn get_running_game(
 
 #[tauri::command]
 fn list_entries(state: State<'_, AppState>) -> Vec<DiaryEntry> {
-    state
-        .diary
-        .lock()
-        .map(|d| d.entries())
-        .unwrap_or_default()
+    state.diary.lock().map(|d| d.entries()).unwrap_or_default()
 }
 
 #[tauri::command]
-fn add_entry(app: tauri::AppHandle, state: State<'_, AppState>, entry: NewEntry) -> Result<DiaryEntry, String> {
+fn add_entry(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    entry: NewEntry,
+) -> Result<DiaryEntry, String> {
     let finished_at = finished_at_or_now(entry.finished_at.as_deref());
     let clip_path = entry.clip_path.clone();
     let diary_entry = DiaryEntry {
@@ -1446,15 +1656,45 @@ fn delete_entry(state: State<'_, AppState>, id: String) -> Result<bool, String> 
     diary.remove(&id)
 }
 
-/// Edit a diary entry after the fact: rating, review, finished date
-/// and clip. Contract: `invoke('update_entry', { id, rating, review,
-/// finishedOn, clipPath })` (Tauri maps the camelCase keys onto the
-/// snake_case parameters). Rating is 0–10 with one decimal place
-/// (validated as `f64`, stored rounded); `finishedOn` is a
-/// `YYYY-MM-DD` date (a full ISO datetime is also accepted);
-/// `clipPath` must be a real file inside the accepted clips folders
-/// (current or legacy, same validation as trim/watermark) or `null`
-/// to clear the clip. Returns the entry as stored.
+/// Edit a diary entry after the fact: rating, review, finished
+/// date, clip — and, optionally, which game the entry is about.
+/// Contract:
+///
+/// ```js
+/// invoke('update_entry', {
+///   id, rating, review, finishedOn, clipPath, screenshotPath,
+///   replay, hoursPlayed, lists,
+///   identity: null, // or omitted: keep the stored game identity
+///   // identity: {   // present: replace the identity wholesale
+///   //   game_name: 'Bloodborne',        // required, non-empty
+///   //   appid: null,                    // Steam appid > 0, or null
+///   //   cover_url: 'https://…',         // or null
+///   //   banner_url: 'https://…',        // or null (see below)
+///   //   platform: 'PlayStation 5',      // or null
+///   //   igdb_id: 7346,                  // IGDB id > 0, or null
+///   //   external_media_url: 'https://…',// https only, or null
+///   // },
+/// })
+/// ```
+///
+/// Tauri maps the camelCase top-level keys onto the snake_case
+/// parameters; the nested `identity` object keeps the snake_case
+/// field names of the stored entry (same shape `add_entry`
+/// takes). `identity` absent or `null` preserves the stored
+/// `game_name` / `appid` / `cover_url` / `banner_url` /
+/// `platform` / `igdb_id` / `external_media_url` exactly; a
+/// present object replaces all of them, and a `null` (or omitted)
+/// field inside it clears that field — that is how an entry moves
+/// to a manual game with no ids/art. Rating is 0–10 with one
+/// decimal place (validated as `f64`, stored rounded);
+/// `finishedOn` is a `YYYY-MM-DD` date (a full ISO datetime is
+/// also accepted); `clipPath` must be a real file inside the
+/// accepted clips folders (current or legacy, same validation as
+/// trim/watermark) or `null` to clear the clip. Identity fields
+/// get the same shell cleaning as `add_entry`: an off-allowlist
+/// `banner_url` is dropped to `null` (decorative, never an
+/// error), `platform` is trimmed/capped, `external_media_url`
+/// must be a plain https URL. Returns the entry as stored.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 fn update_entry(
@@ -1469,6 +1709,7 @@ fn update_entry(
     replay: bool,
     hours_played: Option<f32>,
     lists: Vec<String>,
+    identity: Option<EntryIdentity>,
 ) -> Result<DiaryEntry, String> {
     let rating = validate_rating_value(rating)?;
     let finished_on = validate_finished_on(&finished_on)?;
@@ -1494,10 +1735,33 @@ fn update_entry(
         }
         _ => None,
     };
+    // A present identity gets the same shell cleaning as
+    // add_entry (banner allowlist, platform cap, external-media
+    // shape); name/id/https validation proper lives in the core.
+    // Absent/null identity stays None: preserve the stored game.
+    let identity = identity
+        .map(|mut identity| -> Result<EntryIdentity, String> {
+            identity.banner_url = clean_banner_url(&identity.banner_url);
+            identity.platform = clean_platform(&identity.platform);
+            identity.external_media_url = clean_external_media(&identity.external_media_url)?;
+            Ok(identity)
+        })
+        .transpose()?;
     let saved = {
         let mut diary = state.diary.lock().map_err(|_| "diary lock poisoned")?;
         diary
-            .update_entry(&id, rating, review, finished_on, clip_path, screenshot_path, replay, hours_played, lists)?
+            .update_entry(
+                &id,
+                rating,
+                review,
+                finished_on,
+                clip_path,
+                screenshot_path,
+                replay,
+                hours_played,
+                lists,
+                identity,
+            )?
             .ok_or_else(|| "diary entry not found".to_string())?
     };
     if let Some(clip) = &saved.clip_path {
@@ -1524,11 +1788,10 @@ async fn attach_clip_file(
     source_path: String,
 ) -> Result<String, String> {
     let clips_dir = current_clips_dir(&state);
-    let attached = tauri::async_runtime::spawn_blocking(move || {
-        attach_clip_file_to(&clips_dir, &source_path)
-    })
-    .await
-    .map_err(|e| e.to_string())??;
+    let attached =
+        tauri::async_runtime::spawn_blocking(move || attach_clip_file_to(&clips_dir, &source_path))
+            .await
+            .map_err(|e| e.to_string())??;
     let attached = attached.to_string_lossy().into_owned();
     grant_clip_scope(&app, &attached);
     Ok(attached)
@@ -1540,10 +1803,7 @@ async fn attach_clip_file(
 /// and its size is within `1..=ATTACH_CLIP_MAX_BYTES` (4 GiB). The
 /// destination is reserved with `create_new`, so a name collision
 /// retries with a fresh unique suffix instead of overwriting.
-fn attach_clip_file_to(
-    clips_dir: &std::path::Path,
-    source_path: &str,
-) -> Result<PathBuf, String> {
+fn attach_clip_file_to(clips_dir: &std::path::Path, source_path: &str) -> Result<PathBuf, String> {
     use std::io::Write;
     let source = PathBuf::from(source_path.trim());
     if hundy_core::attachable_clip_extension(&source).is_none() {
@@ -1552,8 +1812,7 @@ fn attach_clip_file_to(
             ATTACHABLE_CLIP_EXTENSIONS.join(", ")
         ));
     }
-    let metadata = std::fs::metadata(&source)
-        .map_err(|_| "clip file not found".to_string())?;
+    let metadata = std::fs::metadata(&source).map_err(|_| "clip file not found".to_string())?;
     if !metadata.is_file() {
         return Err("clip path is not a file".into());
     }
@@ -1567,13 +1826,11 @@ fn attach_clip_file_to(
             ATTACH_CLIP_MAX_BYTES / (1024 * 1024 * 1024)
         ));
     }
-    std::fs::create_dir_all(clips_dir).map_err(|e| {
-        format!("cannot use clips folder {}: {e}", clips_dir.display())
-    })?;
-    static ATTACH_COUNTER: std::sync::atomic::AtomicU64 =
-        std::sync::atomic::AtomicU64::new(0);
-    let mut source_file = std::fs::File::open(&source)
-        .map_err(|e| format!("could not read clip file: {e}"))?;
+    std::fs::create_dir_all(clips_dir)
+        .map_err(|e| format!("cannot use clips folder {}: {e}", clips_dir.display()))?;
+    static ATTACH_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let mut source_file =
+        std::fs::File::open(&source).map_err(|e| format!("could not read clip file: {e}"))?;
     for _ in 0..16 {
         let stamp_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1597,8 +1854,8 @@ fn attach_clip_file_to(
                 ))
             }
         };
-        let copied = std::io::copy(&mut source_file, &mut dest_file)
-            .and_then(|_| dest_file.flush());
+        let copied =
+            std::io::copy(&mut source_file, &mut dest_file).and_then(|_| dest_file.flush());
         drop(dest_file);
         match copied {
             Ok(()) => return Ok(dest),
@@ -1656,10 +1913,7 @@ async fn attach_screenshot_file(
     Ok(attached)
 }
 
-fn attach_image_file_to(
-    clips_dir: &std::path::Path,
-    source_path: &str,
-) -> Result<PathBuf, String> {
+fn attach_image_file_to(clips_dir: &std::path::Path, source_path: &str) -> Result<PathBuf, String> {
     use std::io::Write;
     let source = PathBuf::from(source_path.trim());
     if hundy_core::attachable_image_extension(&source).is_none() {
@@ -1668,21 +1922,18 @@ fn attach_image_file_to(
             ATTACHABLE_IMAGE_EXTENSIONS.join(", ")
         ));
     }
-    let metadata = std::fs::metadata(&source)
-        .map_err(|_| "image file not found".to_string())?;
+    let metadata = std::fs::metadata(&source).map_err(|_| "image file not found".to_string())?;
     if !metadata.is_file() || metadata.len() == 0 {
         return Err("image path is not a file".into());
     }
     if metadata.len() > ATTACH_IMAGE_MAX_BYTES {
         return Err("image file is too large; the limit is 25 MiB".into());
     }
-    std::fs::create_dir_all(clips_dir).map_err(|e| {
-        format!("cannot use clips folder {}: {e}", clips_dir.display())
-    })?;
-    static IMAGE_COUNTER: std::sync::atomic::AtomicU64 =
-        std::sync::atomic::AtomicU64::new(0);
-    let mut source_file = std::fs::File::open(&source)
-        .map_err(|e| format!("could not read image file: {e}"))?;
+    std::fs::create_dir_all(clips_dir)
+        .map_err(|e| format!("cannot use clips folder {}: {e}", clips_dir.display()))?;
+    static IMAGE_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let mut source_file =
+        std::fs::File::open(&source).map_err(|e| format!("could not read image file: {e}"))?;
     for _ in 0..16 {
         let stamp_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1706,8 +1957,8 @@ fn attach_image_file_to(
                 ))
             }
         };
-        let copied = std::io::copy(&mut source_file, &mut dest_file)
-            .and_then(|_| dest_file.flush());
+        let copied =
+            std::io::copy(&mut source_file, &mut dest_file).and_then(|_| dest_file.flush());
         drop(dest_file);
         match copied {
             Ok(()) => return Ok(dest),
@@ -1747,7 +1998,10 @@ struct SyncSnapshot {
 #[tauri::command]
 fn sync_snapshot(state: State<'_, AppState>) -> Result<SyncSnapshot, String> {
     let diary = state.diary.lock().map_err(|_| "diary lock poisoned")?;
-    let wishlist = state.wishlist.lock().map_err(|_| "wishlist lock poisoned")?;
+    let wishlist = state
+        .wishlist
+        .lock()
+        .map_err(|_| "wishlist lock poisoned")?;
     Ok(SyncSnapshot {
         diary: diary.all_entries(),
         shelf: wishlist.all_entries(),
@@ -1773,7 +2027,10 @@ fn apply_sync(
         store.merge_remote(diary)?
     };
     let shelf_changed = {
-        let mut store = state.wishlist.lock().map_err(|_| "wishlist lock poisoned")?;
+        let mut store = state
+            .wishlist
+            .lock()
+            .map_err(|_| "wishlist lock poisoned")?;
         store.merge_remote(shelf)?
     };
     Ok(SyncApplied {
@@ -1811,7 +2068,9 @@ fn add_to_wishlist(
         let logged = diary.entries().iter().any(|e| {
             (igdb_id.is_some() && e.igdb_id == igdb_id)
                 || (entry.appid.is_some() && e.appid == entry.appid)
-                || e.game_name.trim().eq_ignore_ascii_case(entry.game_name.trim())
+                || e.game_name
+                    .trim()
+                    .eq_ignore_ascii_case(entry.game_name.trim())
         });
         if logged {
             return Err(format!(
@@ -2096,9 +2355,7 @@ struct ClipsStorageUsage {
 }
 
 #[tauri::command]
-async fn clips_storage_usage(
-    state: State<'_, AppState>,
-) -> Result<ClipsStorageUsage, String> {
+async fn clips_storage_usage(state: State<'_, AppState>) -> Result<ClipsStorageUsage, String> {
     let dir = current_clips_dir(&state);
     tauri::async_runtime::spawn_blocking(move || {
         let mut files: u64 = 0;
@@ -2112,7 +2369,9 @@ async fn clips_storage_usage(
                 continue;
             };
             for entry in entries.flatten() {
-                let Ok(kind) = entry.file_type() else { continue };
+                let Ok(kind) = entry.file_type() else {
+                    continue;
+                };
                 if kind.is_dir() {
                     stack.push(entry.path());
                 } else if kind.is_file() {
@@ -2165,15 +2424,13 @@ fn set_settings(
         video_dir.as_deref(),
         &state.data_dir,
     );
-    std::fs::create_dir_all(&resolved).map_err(|e| {
-        format!("cannot use clips folder {}: {e}", resolved.display())
-    })?;
+    std::fs::create_dir_all(&resolved)
+        .map_err(|e| format!("cannot use clips folder {}: {e}", resolved.display()))?;
     // Writability probe: a folder we cannot write to would only
     // fail later, mid-save, when the moment is already gone.
     let probe = resolved.join(".hundy-write-probe");
-    std::fs::write(&probe, b"").map_err(|e| {
-        format!("clips folder {} is not writable: {e}", resolved.display())
-    })?;
+    std::fs::write(&probe, b"")
+        .map_err(|e| format!("clips folder {} is not writable: {e}", resolved.display()))?;
     let _ = std::fs::remove_file(&probe);
 
     // Hotkey swap is transactional: register the new combination
@@ -2253,7 +2510,6 @@ fn set_settings(
     Ok(saved)
 }
 
-
 /// Suspend the global hotkey while Settings records a new
 /// combination, so pressing the current one to re-record it does
 /// not open the quick-log over the recording UI.
@@ -2270,19 +2526,17 @@ fn suspend_hotkey(app: tauri::AppHandle, state: State<'_, AppState>) {
 #[tauri::command]
 fn resume_hotkey(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let hotkey = current_hotkey(&state);
-    let shortcut = parse_shortcut(&hotkey)
-        .ok_or_else(|| "The saved hotkey is not valid.".to_owned())?;
+    let shortcut =
+        parse_shortcut(&hotkey).ok_or_else(|| "The saved hotkey is not valid.".to_owned())?;
     if app.global_shortcut().is_registered(shortcut) {
         return Ok(());
     }
-    app.global_shortcut()
-        .register(shortcut)
-        .map_err(|e| {
-            format!(
-                "Could not register {} — another app may already use it. ({e})",
-                hotkey_label(&hotkey)
-            )
-        })
+    app.global_shortcut().register(shortcut).map_err(|e| {
+        format!(
+            "Could not register {} — another app may already use it. ({e})",
+            hotkey_label(&hotkey)
+        )
+    })
 }
 
 /// Snapshot of the clips roots a clip path may live under: the
@@ -2418,8 +2672,7 @@ fn select_audio_tracks_file(
     }
     std::fs::create_dir_all(clips_dir).map_err(|e| e.to_string())?;
     let out = derived_clip_path(clips_dir, "tracks");
-    let result =
-        capture::run_ffmpeg_bounded(&build_track_select_args(&input, &keep, &out));
+    let result = capture::run_ffmpeg_bounded(&build_track_select_args(&input, &keep, &out));
     if result.is_err() {
         let _ = std::fs::remove_file(&out);
     }
@@ -2456,39 +2709,53 @@ async fn trim_clip(
     .map_err(|e| e.to_string())?
 }
 
-/// First usable display TTF for the seal's score/title. Anton when
-/// the PC has it installed, then Impact — the prototype's own
-/// fallback stack (`"Anton", Impact, sans-serif`). The bundled
-/// Anton is woff2 for the webview; ffmpeg's drawtext cannot read
-/// woff2, so the burn never pretends to embed it. `None` lets
-/// ffmpeg fall back to its default font.
-fn seal_display_fontfile() -> Option<PathBuf> {
-    [
-        r"C:\Windows\Fonts\Anton-Regular.ttf",
-        r"C:\Windows\Fonts\anton.ttf",
+/// Embedded seal fonts, written to the burn's temp dir and
+/// passed to drawtext as explicit `fontfile=` on **every**
+/// attempt. Anton (OFL, converted from the bundled woff2 subset
+/// to TTF — ffmpeg cannot read woff2) for score/title, DejaVu
+/// Sans Mono for kicker/meta; licenses sit beside the TTFs in
+/// `resources/fonts/`. This is the root fix for Dan's SUPERHOT
+/// burn (2026-12-29): the old fallback dropped the fontfiles and
+/// let drawtext resolve its default font through fontconfig,
+/// which the bundled Windows ffmpeg has no config for — it
+/// crashed with 0xc0000005 instead of burning. A real burn
+/// therefore never passes `None`; if the temp write fails, the
+/// OS fonts below are the fallback, and if even those are
+/// missing the burn errors short instead of crashing ffmpeg.
+const SEAL_DISPLAY_FONT: &[u8] = include_bytes!("../resources/fonts/Anton-Regular.ttf");
+const SEAL_MONO_FONT: &[u8] = include_bytes!("../resources/fonts/DejaVuSansMono.ttf");
+
+fn seal_fontfiles(temp_dir: &std::path::Path) -> Result<(PathBuf, PathBuf), String> {
+    let display = temp_dir.join("Anton-Regular.ttf");
+    let mono = temp_dir.join("DejaVuSansMono.ttf");
+    let embedded = std::fs::write(&display, SEAL_DISPLAY_FONT)
+        .and_then(|()| std::fs::write(&mono, SEAL_MONO_FONT));
+    if embedded.is_ok() {
+        return Ok((display, mono));
+    }
+    let system = |candidates: &[&str]| {
+        candidates
+            .iter()
+            .map(PathBuf::from)
+            .find(|path| path.exists())
+    };
+    let display = system(&[
         r"C:\Windows\Fonts\impact.ttf",
         r"C:\Windows\Fonts\arialbd.ttf",
-        "/usr/share/fonts/truetype/anton/Anton-Regular.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Bold.ttf",
+        r"C:\Windows\Fonts\segoeuib.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ]
-    .iter()
-    .map(PathBuf::from)
-    .find(|path| path.exists())
-}
-
-/// First usable mono TTF for the seal's kicker/meta (the
-/// prototype's `--mono` stack: Cascadia Mono, Consolas).
-fn seal_mono_fontfile() -> Option<PathBuf> {
-    [
+    ]);
+    let mono = system(&[
         r"C:\Windows\Fonts\CascadiaMono.ttf",
         r"C:\Windows\Fonts\consola.ttf",
+        r"C:\Windows\Fonts\cour.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-    ]
-    .iter()
-    .map(PathBuf::from)
-    .find(|path| path.exists())
+    ]);
+    match (display, mono) {
+        (Some(display), Some(mono)) => Ok((display, mono)),
+        _ => Err("no usable font for the score card on this PC".to_owned()),
+    }
 }
 
 /// Burn the score seal into the first seconds of a saved clip:
@@ -2524,10 +2791,7 @@ fn burn_watermark_file(
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    let temp_dir = std::env::temp_dir().join(format!(
-        "hundy-card-{}-{stamp}",
-        std::process::id()
-    ));
+    let temp_dir = std::env::temp_dir().join(format!("hundy-card-{}-{stamp}", std::process::id()));
     let work = (|| -> Result<PathBuf, String> {
         std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
         let title = game_name.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -2539,15 +2803,16 @@ fn burn_watermark_file(
         let score = seal_score_text(rating);
         let score_display = if settings.language.map(|l| l.is_pt()).unwrap_or(false) {
             score.replace('.', ",")
-        } else { score.clone() };
+        } else {
+            score.clone()
+        };
         // Entry date when it parses, today otherwise; the barcode
         // code carries the same date the meta line prints.
         let today = finished_at_or_now(None);
         let (meta, date_iso) = finished_at
             .and_then(|date| {
                 let date = date.trim();
-                seal_meta(date, &settings.card_author)
-                    .map(|meta| (meta, date[..10].to_owned()))
+                seal_meta(date, &settings.card_author).map(|meta| (meta, date[..10].to_owned()))
             })
             .unwrap_or_else(|| {
                 (
@@ -2563,45 +2828,88 @@ fn burn_watermark_file(
         std::fs::write(&title_file, &display_title).map_err(|e| e.to_string())?;
         std::fs::write(&score_file, &score_display).map_err(|e| e.to_string())?;
         std::fs::write(&meta_file, &meta).map_err(|e| e.to_string())?;
-        let encoder = capture::available_encoders()
-            .into_iter()
-            .next()
+        let encoders = capture::available_encoders();
+        let encoder = encoders
+            .first()
+            .copied()
             .unwrap_or(hundy_core::VideoEncoder::OpenH264);
-        let out = derived_clip_path(clips_dir, "card");
-        let display_fontfile = seal_display_fontfile();
-        let mono_fontfile = seal_mono_fontfile();
-        let card = WatermarkCard {
-            title: &display_title,
-            title_file: &title_file,
-            score: &score_display,
-            score_file: &score_file,
-            is_eleven: rating >= 11.0,
-            meta: &meta,
-            meta_file: &meta_file,
-            barcode_code: &barcode_code,
-            display_fontfile: display_fontfile.as_deref(),
-            mono_fontfile: mono_fontfile.as_deref(),
-            duration_secs: settings.watermark_duration_secs,
-            accent: settings.accent_color,
-            language: settings.language.unwrap_or(AppLanguage::En),
-            encoder,
-            audio_titles: &titles,
-        };
-        let args = build_watermark_args(&input, &card, &out);
+        // Fallback attempt (Dan's SUPERHOT burn, 2026-12-29):
+        // NVENC rejected the first encode ("Invalid argument /
+        // Operation not permitted" — a listed-but-unusable
+        // hardware session, e.g. capture already holding one),
+        // and the old fallback then crashed in fontconfig
+        // because it dropped the fontfiles. The retry changes
+        // the encoder to software and the audio to AAC (an
+        // attached clip's Opus/Vorbis cannot stream-copy into
+        // MP4) and keeps the embedded fontfiles, so one retry
+        // covers every known single-cause failure without the
+        // fontconfig crash; the clip itself is never at risk
+        // either way (original preserved, partial output removed).
+        let software = encoders
+            .iter()
+            .copied()
+            .find(|e| {
+                matches!(
+                    e,
+                    hundy_core::VideoEncoder::X264 | hundy_core::VideoEncoder::OpenH264
+                )
+            })
+            .unwrap_or(hundy_core::VideoEncoder::OpenH264);
+        let (display_fontfile, mono_fontfile) = seal_fontfiles(&temp_dir)?;
         // Full re-encode: generous deadline scaled to the buffer
         // length (600 s at the 5-minute default, 1 h at 30 minutes),
         // since a longer clip re-encodes proportionally longer.
         let burn_timeout = 600.max(u64::from(settings.buffer_minutes) * 120);
-        let result = capture::run_ffmpeg_bounded_timeout(
-            &args,
-            burn_timeout,
-            "apply the watermark card",
-        );
-        if result.is_err() {
-            let _ = std::fs::remove_file(&out);
+        let attempts = [(encoder, false), (software, true)];
+        let mut last_error = String::new();
+        for (attempt, (attempt_encoder, audio_reencode)) in attempts.into_iter().enumerate() {
+            // The fallback runs even when the first encoder was
+            // already software: the audio path still differs.
+            let out = derived_clip_path(clips_dir, "card");
+            let card = WatermarkCard {
+                title: &display_title,
+                title_file: &title_file,
+                score: &score_display,
+                score_file: &score_file,
+                is_eleven: rating >= 11.0,
+                meta: &meta,
+                meta_file: &meta_file,
+                barcode_code: &barcode_code,
+                display_fontfile: Some(&display_fontfile),
+                mono_fontfile: Some(&mono_fontfile),
+                duration_secs: settings.watermark_duration_secs,
+                accent: settings.accent_color,
+                language: settings.language.unwrap_or(AppLanguage::En),
+                encoder: attempt_encoder,
+                audio_titles: &titles,
+                audio_reencode,
+            };
+            let args = build_watermark_args(&input, &card, &out);
+            let result = capture::run_ffmpeg_bounded_timeout(
+                &args,
+                burn_timeout,
+                "apply the watermark card",
+            )
+            .and_then(|()| {
+                // Exit 0 with an empty file is still a failed card.
+                match std::fs::metadata(&out) {
+                    Ok(meta) if meta.len() > 0 => Ok(()),
+                    _ => Err("ffmpeg produced an empty score-card clip".to_owned()),
+                }
+            });
+            match result {
+                Ok(()) => return Ok(out),
+                Err(e) => {
+                    let _ = std::fs::remove_file(&out);
+                    last_error = if attempt == 0 {
+                        format!("{} attempt: {e}", attempt_encoder.label())
+                    } else {
+                        format!("{last_error}; fallback attempt: {e}")
+                    };
+                }
+            }
         }
-        result?;
-        Ok(out)
+        Err(last_error)
     })();
     let _ = std::fs::remove_dir_all(&temp_dir);
     work
@@ -2756,8 +3064,7 @@ fn save_entry_background(
         updated_at: String::new(),
         deleted_at: None,
         platform: clean_platform(&job.entry.platform),
-        external_media_url: clean_external_media(&job.entry.external_media_url)
-            .unwrap_or(None),
+        external_media_url: clean_external_media(&job.entry.external_media_url).unwrap_or(None),
         igdb_id: clean_igdb_id(job.entry.igdb_id),
     };
     let saved = {
@@ -2814,19 +3121,10 @@ fn save_entry_background(
                 }
             }
             if let Some(clip) = clip_path.clone() {
-                match select_audio_tracks_file(
-                    &clips_dir,
-                    &roots,
-                    &clip,
-                    job.audio_tracks,
-                ) {
-                    Ok(Some(out)) => {
-                        clip_path = Some(out.to_string_lossy().into_owned())
-                    }
+                match select_audio_tracks_file(&clips_dir, &roots, &clip, job.audio_tracks) {
+                    Ok(Some(out)) => clip_path = Some(out.to_string_lossy().into_owned()),
                     Ok(None) => {}
-                    Err(e) => {
-                        warnings.push(format!("audio track selection failed: {e}"))
-                    }
+                    Err(e) => warnings.push(format!("audio track selection failed: {e}")),
                 }
             }
             if job.watermark {
@@ -2840,11 +3138,10 @@ fn save_entry_background(
                         job.entry.rating,
                         Some(&job_finished_at),
                     ) {
-                        Ok(out) => {
-                            clip_path = Some(out.to_string_lossy().into_owned())
+                        Ok(out) => clip_path = Some(out.to_string_lossy().into_owned()),
+                        Err(e) => {
+                            warnings.push(format!("score card failed, saved without it: {e}"))
                         }
-                        Err(e) => warnings
-                            .push(format!("score card failed, saved without it: {e}")),
                     }
                 }
             }
@@ -2861,12 +3158,7 @@ fn save_entry_background(
                 .lock()
                 .map_err(|_| "diary lock poisoned".to_string())
                 .and_then(|mut diary| {
-                    diary.update_clip_state(
-                        &entry_id,
-                        clip_path.clone(),
-                        status,
-                        warning.clone(),
-                    )
+                    diary.update_clip_state(&entry_id, clip_path.clone(), status, warning.clone())
                 });
             match updated {
                 Ok(_) => {
@@ -2886,10 +3178,15 @@ fn save_entry_background(
                     let lang = app_language(&app);
                     notify_toast(
                         &app,
-                        &format!("{} — {game_name}", tr(lang, "Saved to diary", "Salvo no diário")),
-                        warning
-                            .as_deref()
-                            .unwrap_or(tr(lang, "Clip processed in the background.", "Clipe processado em segundo plano.")),
+                        &format!(
+                            "{} — {game_name}",
+                            tr(lang, "Saved to diary", "Salvo no diário")
+                        ),
+                        warning.as_deref().unwrap_or(tr(
+                            lang,
+                            "Clip processed in the background.",
+                            "Clipe processado em segundo plano.",
+                        )),
                         warning.is_some(),
                     );
                 }
@@ -2897,8 +3194,7 @@ fn save_entry_background(
                     // Persisting the final state failed; the entry
                     // stays processing on disk and the next launch
                     // recovers it as interrupted. Say so plainly.
-                    let message =
-                        format!("could not update entry after processing: {e}");
+                    let message = format!("could not update entry after processing: {e}");
                     let _ = app.emit(
                         "hundy://entry-saved",
                         EntrySavedEvent {
@@ -2910,7 +3206,14 @@ fn save_entry_background(
                     );
                     notify_toast(
                         &app,
-                        &format!("{} — {game_name}", tr(app_language(&app), "Could not finish saving", "Não deu pra terminar de salvar")),
+                        &format!(
+                            "{} — {game_name}",
+                            tr(
+                                app_language(&app),
+                                "Could not finish saving",
+                                "Não deu pra terminar de salvar"
+                            )
+                        ),
                         &message,
                         true,
                     );
@@ -2935,7 +3238,6 @@ fn save_entry_background(
     }
     Ok(())
 }
-
 
 /// Allow the asset protocol to serve a clip's folder. Diary clips
 /// can live outside the home directory (custom clips folder on
@@ -3020,6 +3322,125 @@ fn apply_autostart(app: &tauri::AppHandle, enabled: bool) -> Result<bool, String
     Ok(now)
 }
 
+/// Startup placement of the main window (still hidden): restore
+/// the geometry the user left, clamped onto a monitor that exists
+/// now; with no saved geometry -- first run, or a saved position
+/// that no longer makes sense (monitor unplugged) -- center on
+/// the primary monitor's work area. Runs before the first show,
+/// minimized autostart included, so the first summon is placed
+/// too. Until this ran the window had no `center` and no memory:
+/// Tauri dropped it at the OS default spot every launch (Dan,
+/// 2026-12-29).
+fn place_main_window(app: &tauri::AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let monitors: Vec<(i32, i32, u32, u32)> = window
+        .available_monitors()
+        .map(|list| list.iter().map(toast_monitor_bounds).collect())
+        .unwrap_or_default();
+    let saved = app
+        .try_state::<AppState>()
+        .and_then(|state| state.window_state.lock().ok().and_then(|slot| slot.state));
+    match saved.and_then(|state| sane_window_state(state, &monitors)) {
+        Some(state) => {
+            let _ = window.set_size(tauri::PhysicalSize::new(state.width, state.height));
+            let _ = window.set_position(tauri::PhysicalPosition::new(state.x, state.y));
+            if state.maximized {
+                let _ = window.maximize();
+            }
+        }
+        None => {
+            let primary = window
+                .primary_monitor()
+                .ok()
+                .flatten()
+                .map(|monitor| toast_monitor_bounds(&monitor))
+                .or_else(|| monitors.first().copied());
+            match (primary, window.outer_size()) {
+                (Some(monitor), Ok(size)) => {
+                    let (x, y) = centered_window_position(monitor, size.width, size.height);
+                    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+                }
+                _ => {
+                    let _ = window.center();
+                }
+            }
+        }
+    }
+    if let Some(state) = app.try_state::<AppState>() {
+        if let Ok(mut slot) = state.window_state.lock() {
+            slot.placed = true;
+        }
+    }
+}
+
+/// Remember where the user left the main window. Move/resize
+/// events call this throttled; close-to-tray and exit force a
+/// save. Maximized keeps the last unmaximized geometry under the
+/// flag; minimized never overwrites anything.
+fn capture_window_state(window: &tauri::Window, force: bool) {
+    if window.is_minimized().unwrap_or(false) {
+        return;
+    }
+    let Some(state) = window.try_state::<AppState>() else {
+        return;
+    };
+    let maximized = window.is_maximized().unwrap_or(false);
+    let geometry = if maximized {
+        None
+    } else {
+        match (window.outer_position(), window.outer_size()) {
+            (Ok(pos), Ok(size)) if size.width > 0 && size.height > 0 => Some(WindowState {
+                x: pos.x,
+                y: pos.y,
+                width: size.width,
+                height: size.height,
+                maximized: false,
+            }),
+            _ => return,
+        }
+    };
+    let to_save = {
+        let Ok(mut slot) = state.window_state.lock() else {
+            return;
+        };
+        if !slot.placed {
+            return;
+        }
+        match (geometry, slot.state) {
+            (Some(mut next), _) => {
+                next.maximized = maximized;
+                slot.state = Some(next);
+            }
+            (None, Some(mut previous)) => {
+                previous.maximized = true;
+                slot.state = Some(previous);
+            }
+            (None, None) => return,
+        }
+        let due = force
+            || slot
+                .last_saved
+                .map(|at| at.elapsed() >= Duration::from_millis(500))
+                .unwrap_or(true);
+        if !due {
+            return;
+        }
+        slot.last_saved = Some(Instant::now());
+        slot.state
+    };
+    if let Some(state_to_save) = to_save {
+        if let Ok(json) = serde_json::to_string_pretty(&state_to_save) {
+            let path = state.data_dir.join("window-state.json");
+            let temp = path.with_extension("json.tmp");
+            if std::fs::write(&temp, json + "\n").is_ok() {
+                let _ = std::fs::rename(&temp, &path);
+            }
+        }
+    }
+}
+
 /// Bring the main window forward (tray click, tray menu, toast handoff).
 /// The window is hidden, never destroyed, while the app lives in the
 /// tray; show() also restores a minimized window on Windows.
@@ -3047,14 +3468,22 @@ fn refresh_tray(app: &tauri::AppHandle) {
         .unwrap_or(false);
     let lang = app_language(app);
     if let Some(handles) = app.try_state::<TrayHandles>() {
-        let _ = handles.open_item.set_text(tr(lang, "Open Hundy", "Abrir o Hundy"));
+        let _ = handles
+            .open_item
+            .set_text(tr(lang, "Open Hundy", "Abrir o Hundy"));
         let _ = handles.capture_item.set_text(if running {
             tr(lang, "Stop recording", "Parar de gravar")
         } else {
             tr(lang, "Start recording", "Começar a gravar")
         });
-        let _ = handles.autostart_item.set_text(tr(lang, "Start with Windows", "Iniciar com o Windows"));
-        let _ = handles.quit_item.set_text(tr(lang, "Quit Hundy", "Sair do Hundy"));
+        let _ = handles.autostart_item.set_text(tr(
+            lang,
+            "Start with Windows",
+            "Iniciar com o Windows",
+        ));
+        let _ = handles
+            .quit_item
+            .set_text(tr(lang, "Quit Hundy", "Sair do Hundy"));
     }
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let tooltip = if running {
@@ -3068,6 +3497,74 @@ fn refresh_tray(app: &tauri::AppHandle) {
         };
         let _ = tray.set_tooltip(Some(tooltip.as_str()));
     }
+}
+
+/// Tray logo animation (brand kit motion/tray-32, 16 frames at
+/// 8 fps, cream on transparent -- raster, so no accent): the mark
+/// loops only while Capture Game is recording, which is when the
+/// tray icon carries live state; idle it is the static app icon
+/// as before. One thread, event-free polling at frame rate only
+/// for the icon swap; the running check is the same lock read
+/// refresh_tray already does. Reduced motion lives in the
+/// frontend (localStorage + OS) and cannot reach this thread, so
+/// the tray loop is bounded to recording instead of always-on.
+const TRAY_FRAMES: [&[u8]; 16] = [
+    include_bytes!("../icons/tray-frames/00.rgba"),
+    include_bytes!("../icons/tray-frames/01.rgba"),
+    include_bytes!("../icons/tray-frames/02.rgba"),
+    include_bytes!("../icons/tray-frames/03.rgba"),
+    include_bytes!("../icons/tray-frames/04.rgba"),
+    include_bytes!("../icons/tray-frames/05.rgba"),
+    include_bytes!("../icons/tray-frames/06.rgba"),
+    include_bytes!("../icons/tray-frames/07.rgba"),
+    include_bytes!("../icons/tray-frames/08.rgba"),
+    include_bytes!("../icons/tray-frames/09.rgba"),
+    include_bytes!("../icons/tray-frames/10.rgba"),
+    include_bytes!("../icons/tray-frames/11.rgba"),
+    include_bytes!("../icons/tray-frames/12.rgba"),
+    include_bytes!("../icons/tray-frames/13.rgba"),
+    include_bytes!("../icons/tray-frames/14.rgba"),
+    include_bytes!("../icons/tray-frames/15.rgba"),
+];
+
+fn spawn_tray_animation(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let mut frame = 0usize;
+        let mut animating = false;
+        loop {
+            std::thread::sleep(Duration::from_millis(125));
+            let running = app
+                .try_state::<AppState>()
+                .and_then(|state| {
+                    state
+                        .capture
+                        .lock()
+                        .ok()
+                        .map(|mut capture| capture.running())
+                })
+                .unwrap_or(false);
+            if running {
+                if let Some(tray) = app.tray_by_id(TRAY_ID) {
+                    let icon = tauri::image::Image::new_owned(
+                        TRAY_FRAMES[frame % TRAY_FRAMES.len()].to_vec(),
+                        32,
+                        32,
+                    );
+                    let _ = tray.set_icon(Some(icon));
+                }
+                frame = frame.wrapping_add(1);
+                animating = true;
+            } else if animating {
+                animating = false;
+                frame = 0;
+                if let Some(tray) = app.tray_by_id(TRAY_ID) {
+                    if let Some(icon) = app.default_window_icon().cloned() {
+                        let _ = tray.set_icon(Some(icon));
+                    }
+                }
+            }
+        }
+    });
 }
 
 /// Broadcast a capture state change: tray label/tooltip plus an event so
@@ -3192,13 +3689,8 @@ fn resume_capture_after_failed_update(app: &tauri::AppHandle, was_wanted: bool) 
 /// there — close-to-tray is only wired when this succeeds.
 fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     let open_item = MenuItem::with_id(app, "open", "Open Hundy", true, None::<&str>)?;
-    let capture_item = MenuItem::with_id(
-        app,
-        "toggle-capture",
-        "Start recording",
-        true,
-        None::<&str>,
-    )?;
+    let capture_item =
+        MenuItem::with_id(app, "toggle-capture", "Start recording", true, None::<&str>)?;
     let autostart_item = CheckMenuItem::with_id(
         app,
         "autostart",
@@ -3264,9 +3756,9 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         quit_item,
     });
     refresh_tray(app);
+    spawn_tray_animation(app.clone());
     Ok(())
 }
-
 
 /// Monitor bounds the toast stage may occupy: the work area, so
 /// the fullscreen HUD stage never covers the Windows taskbar
@@ -3291,12 +3783,7 @@ fn toast_monitor_bounds(monitor: &tauri::window::Monitor) -> (i32, i32, u32, u32
 
 /// Size and position the toast window. Size/position only: never
 /// shows the window and never steals focus from the game.
-fn place_toast_sized(
-    app: &tauri::AppHandle,
-    width: f64,
-    height: f64,
-    position: ModalPosition,
-) {
+fn place_toast_sized(app: &tauri::AppHandle, width: f64, height: f64, position: ModalPosition) {
     let Some(toast) = app.get_webview_window("toast") else {
         return;
     };
@@ -3346,7 +3833,11 @@ fn place_toast(app: &tauri::AppHandle, expanded: bool) {
     if let Ok(Some(monitor)) = toast.primary_monitor() {
         let (mx, my, mw, mh) = toast_monitor_bounds(&monitor);
         let scale = monitor.scale_factor();
-        let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
+        let scale = if scale.is_finite() && scale > 0.0 {
+            scale
+        } else {
+            1.0
+        };
         let _ = toast.set_size(tauri::LogicalSize::new(
             f64::from(mw) / scale,
             f64::from(mh) / scale,
@@ -3440,11 +3931,7 @@ fn spawn_game_audio_watcher(app: tauri::AppHandle) {
             if snapshot.pid == 0 {
                 continue;
             }
-            let games = state
-                .games
-                .lock()
-                .map(|g| g.clone())
-                .unwrap_or_default();
+            let games = state.games.lock().map(|g| g.clone()).unwrap_or_default();
             let games = if games.is_empty() {
                 let scanned = scan_games();
                 if let Ok(mut cache) = state.games.lock() {
@@ -3506,7 +3993,11 @@ struct PendingUpdate {
 
 impl Default for UpdateSlot {
     fn default() -> Self {
-        Self { phase: "idle", pending: None, persisted: false }
+        Self {
+            phase: "idle",
+            pending: None,
+            persisted: false,
+        }
     }
 }
 
@@ -3562,9 +4053,7 @@ fn load_persisted_update(data_dir: &std::path::Path, version: &str) -> Option<Ve
         return None;
     }
     match std::fs::read(&bin) {
-        Ok(bytes) if bytes.len() as u64 == sidecar.bytes_len && !bytes.is_empty() => {
-            Some(bytes)
-        }
+        Ok(bytes) if bytes.len() as u64 == sidecar.bytes_len && !bytes.is_empty() => Some(bytes),
         _ => {
             clear_persisted_update(data_dir);
             None
@@ -3616,6 +4105,11 @@ async fn check_for_updates(
             return Ok(update_info(&slot, slot.phase));
         }
     }
+    // Without the updater config the plugin is never registered (see
+    // setup), and `app.updater()` panics instead of returning an error.
+    if !app.config().plugins.0.contains_key("updater") {
+        return Err("updates are not configured in this build".into());
+    }
     let updater = app
         .updater()
         .map_err(|_| "updates are not configured in this build".to_string())?;
@@ -3640,7 +4134,11 @@ async fn check_for_updates(
         Some(update) => {
             let bytes = load_persisted_update(&data_dir, &update.version);
             slot.persisted = bytes.is_some();
-            slot.phase = if bytes.is_some() { "ready" } else { "available" };
+            slot.phase = if bytes.is_some() {
+                "ready"
+            } else {
+                "available"
+            };
             slot.pending = Some(PendingUpdate { update, bytes });
             Ok(update_info(&slot, slot.phase))
         }
@@ -3678,9 +4176,7 @@ async fn download_update(
             |chunk_length, content_length| {
                 downloaded += chunk_length as u64;
                 let percent = match content_length {
-                    Some(total) if total > 0 => {
-                        ((downloaded.min(total) * 100) / total) as i64
-                    }
+                    Some(total) if total > 0 => ((downloaded.min(total) * 100) / total) as i64,
                     _ => -1,
                 };
                 // Whole-percent steps (or every chunk when the
@@ -3689,7 +4185,10 @@ async fn download_update(
                     last_percent = percent;
                     let _ = app_for_progress.emit(
                         "hundy://update-progress",
-                        UpdateProgress { downloaded, total: content_length },
+                        UpdateProgress {
+                            downloaded,
+                            total: content_length,
+                        },
                     );
                 }
             },
@@ -3721,10 +4220,7 @@ async fn download_update(
 /// the install fails, so a failed update never leaves recording
 /// silently off.
 #[tauri::command]
-async fn install_update(
-    app: tauri::AppHandle,
-    state: State<'_, AppState>,
-) -> Result<(), String> {
+async fn install_update(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let (update, bytes) = {
         let mut slot = state.update.lock().map_err(|_| "update lock poisoned")?;
         if slot.phase != "ready" {
@@ -3825,7 +4321,17 @@ fn spawn_buffer_guard(app: tauri::AppHandle) {
                     warned = false;
                 } else if !warned {
                     warned = true;
-                    let lang = app_language(&app); notify_toast(&app, tr(lang, "Not recording", "Sem gravar"), tr(lang, "Capture Game stopped recording. Open Hundy to see why.", "A captura parou de gravar. Abra o Hundy pra ver o motivo."), true);
+                    let lang = app_language(&app);
+                    notify_toast(
+                        &app,
+                        tr(lang, "Not recording", "Sem gravar"),
+                        tr(
+                            lang,
+                            "Capture Game stopped recording. Open Hundy to see why.",
+                            "A captura parou de gravar. Abra o Hundy pra ver o motivo.",
+                        ),
+                        true,
+                    );
                 }
             }
         }
@@ -3965,10 +4471,17 @@ pub fn run() {
     // than overwriting whatever is there.
     let wishlist = WishlistStore::open(&data_dir.join("wishlist.json")).unwrap_or_else(|e| {
         eprintln!("Hundy: could not open wishlist.json ({e}); starting with an empty list");
-        WishlistStore::open(&data_dir.join(format!("wishlist-recovered-{}.json", std::process::id())))
-            .expect("empty wishlist")
+        WishlistStore::open(
+            &data_dir.join(format!("wishlist-recovered-{}.json", std::process::id())),
+        )
+        .expect("empty wishlist")
     });
     let settings_store = SettingsStore::open(&data_dir.join("settings.json"));
+    // Saved main-window geometry; missing/corrupt means first run
+    // (center on the primary monitor in setup).
+    let saved_window_state = std::fs::read_to_string(data_dir.join("window-state.json"))
+        .ok()
+        .and_then(|contents| serde_json::from_str::<WindowState>(&contents).ok());
     let legacy_clips_dir = data_dir.join("clips");
     let clips_dir = resolve_clips_dir(
         settings_store.get().clips_dir.as_deref(),
@@ -4003,11 +4516,17 @@ pub fn run() {
             games: Arc::new(Mutex::new(Vec::new())),
             popular_cache: Arc::new(Mutex::new(None)),
             cover_cache: Arc::new(Mutex::new(HashMap::new())),
+            store_page_cache: Arc::new(Mutex::new(HashMap::new())),
             igdb_token: Arc::new(Mutex::new(None)),
             saving_clip: Arc::new(AtomicBool::new(false)),
             toast_open: Arc::new(AtomicBool::new(false)),
             current_hotkey: Arc::new(Mutex::new(initial_hotkey)),
             update: Arc::new(Mutex::new(UpdateSlot::default())),
+            window_state: Arc::new(Mutex::new(WindowStateSlot {
+                state: saved_window_state,
+                placed: false,
+                last_saved: None,
+            })),
         })
         .plugin(tauri_plugin_dialog::init())
         // Registered with --minimized: when Windows autostarts Hundy
@@ -4024,9 +4543,18 @@ pub fn run() {
             // background. Real quit is the tray menu's Quit. If the tray
             // failed to build there is nowhere to hide to, so the close
             // goes through normally instead of stranding a hidden app.
-            if window.label() == "main"
-                && window.try_state::<TrayHandles>().is_some()
-            {
+            if window.label() == "main" {
+                match event {
+                    tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                        capture_window_state(window, false);
+                    }
+                    tauri::WindowEvent::CloseRequested { .. } => {
+                        capture_window_state(window, true);
+                    }
+                    _ => {}
+                }
+            }
+            if window.label() == "main" && window.try_state::<TrayHandles>().is_some() {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
                     let _ = window.hide();
@@ -4049,10 +4577,7 @@ pub fn run() {
                         state.toast_open.store(false, Ordering::SeqCst);
                     }
                     MODAL_UP.store(false, Ordering::SeqCst);
-                    let _ = window.emit(
-                        "hundy://quick-log",
-                        serde_json::json!({ "open": false }),
-                    );
+                    let _ = window.emit("hundy://quick-log", serde_json::json!({ "open": false }));
                 }
             }
         })
@@ -4090,10 +4615,7 @@ pub fn run() {
                     let saving = state.saving_clip.clone();
                     let app = app.clone();
                     std::thread::spawn(move || {
-                        let games = games_cache
-                            .lock()
-                            .map(|g| g.clone())
-                            .unwrap_or_default();
+                        let games = games_cache.lock().map(|g| g.clone()).unwrap_or_default();
                         let games = if games.is_empty() {
                             scan_games()
                         } else {
@@ -4128,10 +4650,7 @@ pub fn run() {
                                 game,
                                 clip_path: None,
                                 duration_secs: None,
-                                error: Some(
-                                    "No clip saved — is Capture Game recording?"
-                                        .into(),
-                                ),
+                                error: Some("No clip saved — is Capture Game recording?".into()),
                             },
                             Err(e) => ClipEvent {
                                 game,
@@ -4148,7 +4667,8 @@ pub fn run() {
         )
         .setup(move |app| {
             if app.config().plugins.0.contains_key("updater") {
-                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
                 // No startup dialog and no Rust-side check: the
                 // frontend checks on launch and surfaces the quiet
                 // card when idle (src/update.js). Builds without
@@ -4245,6 +4765,7 @@ pub fn run() {
             // autostarted (--minimized) launch never flashes it; a
             // normal launch shows it here. If the tray failed, always
             // show — a hidden app with no tray would be unreachable.
+            place_main_window(app.handle());
             let minimized = std::env::args().any(|arg| arg == "--minimized");
             if !minimized || app.try_state::<TrayHandles>().is_none() {
                 show_main(app.handle());
@@ -4253,6 +4774,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             list_installed_games,
+            steam_playtime_hours,
             search_store_games,
             igdb_search,
             store_page,
@@ -4315,6 +4837,16 @@ pub fn run() {
                 event,
                 tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
             ) {
+                if let Some(window) = app.get_webview_window("main") {
+                    // get_webview_window returns a WebviewWindow
+                    // (Window + Webview); capture_window_state takes
+                    // the plain &Window the window-event path gets.
+                    // AsRef<Webview> -> Webview::window() is the
+                    // Tauri 2 bridge between the two (no Deref or
+                    // AsRef<Window> exists on WebviewWindow).
+                    let webview: &tauri::Webview = window.as_ref();
+                    capture_window_state(&webview.window(), true);
+                }
                 stop_capture_for_exit(app, Duration::from_millis(250));
             }
         });
@@ -4331,8 +4863,7 @@ mod tests {
     }
 
     fn temp_dir(name: &str) -> PathBuf {
-        static COUNTER: std::sync::atomic::AtomicU64 =
-            std::sync::atomic::AtomicU64::new(0);
+        static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let dir = std::env::temp_dir().join(format!(
             "hundy-shell-test-{name}-{}-{}",
             std::process::id(),
@@ -4349,8 +4880,7 @@ mod tests {
         let source = tmp.join("My Ending.MP4");
         std::fs::write(&source, b"fake-video-bytes").expect("write source");
 
-        let first = attach_clip_file_to(&clips, source.to_str().unwrap())
-            .expect("attach first");
+        let first = attach_clip_file_to(&clips, source.to_str().unwrap()).expect("attach first");
         assert!(first.starts_with(&clips));
         assert!(first
             .file_name()
@@ -4362,8 +4892,7 @@ mod tests {
         assert!(source.exists());
 
         // Attaching again never overwrites: a second unique file.
-        let second = attach_clip_file_to(&clips, source.to_str().unwrap())
-            .expect("attach second");
+        let second = attach_clip_file_to(&clips, source.to_str().unwrap()).expect("attach second");
         assert_ne!(first, second);
         assert_eq!(std::fs::read(&first).unwrap(), b"fake-video-bytes");
 
@@ -4386,8 +4915,7 @@ mod tests {
         let file = std::fs::File::create(&huge).unwrap();
         file.set_len(ATTACH_CLIP_MAX_BYTES + 1).unwrap();
         drop(file);
-        let err = attach_clip_file_to(&clips, huge.to_str().unwrap())
-            .expect_err("over cap");
+        let err = attach_clip_file_to(&clips, huge.to_str().unwrap()).expect_err("over cap");
         assert!(err.contains("too large"), "{err}");
 
         let _ = std::fs::remove_dir_all(&tmp);

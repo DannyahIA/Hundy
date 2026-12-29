@@ -2,7 +2,11 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const all = (s, root = document) => [...root.querySelectorAll(s)];
-  const tabs = all('.tab-button');
+  /* Visible tabs only, read live: Friends leaves the sidebar
+     while signed out (community.js), and the digits/arrows must
+     follow the sidebar the user actually sees. */
+  const tabs = () => all('.tab-button')
+    .filter((t) => !t.hidden && t.getClientRects().length);
   const openLayer = () => all('.modal-overlay').find((o) => !o.hidden && o.id !== 'detailOverlay');
   const detail = $('detailOverlay');
   detail.querySelector('[aria-modal]')?.setAttribute('aria-modal', 'false');
@@ -65,11 +69,12 @@
       e.preventDefault();
       const here = () => all('main input[type="search"], main input[type="text"]')
         .find((el) => el.getClientRects().length);
-      if (!here()) tabs[2].click();
+      if (!here()) tabs()[2]?.click();
       here()?.focus();
-    } else if (tabs[Number(e.key) - 1]) {
-      tabs[Number(e.key) - 1].click();
-      tabs[Number(e.key) - 1].focus();
+    } else if (tabs()[Number(e.key) - 1]) {
+      const tab = tabs()[Number(e.key) - 1];
+      tab.click();
+      tab.focus();
     } else if (e.key.startsWith('Arrow')) {
       const card = e.target.closest('.cover-grid .card');
       const tab = e.target.closest('.tab-button');
@@ -77,7 +82,8 @@
       if (card) { e.preventDefault(); moveInGrid(card, e.key); }
       else if (tab && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         e.preventDefault();
-        tabs[(tabs.indexOf(tab) + (e.key === 'ArrowDown' ? 1 : -1) + tabs.length) % tabs.length].focus();
+        const visible = tabs();
+        visible[(visible.indexOf(tab) + (e.key === 'ArrowDown' ? 1 : -1) + visible.length) % visible.length]?.focus();
       } else if (first) { e.preventDefault(); first.focus(); }
     }
   });
