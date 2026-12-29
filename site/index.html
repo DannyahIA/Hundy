@@ -160,7 +160,7 @@ footer .spacer{margin-left:auto}
         <button type="button" data-lang="en" aria-pressed="true">EN</button>
         <button type="button" data-lang="pt-BR" aria-pressed="false">PT-BR</button>
       </span>
-      <a class="btn" href="https://github.com/DannyahIA/Hundy/releases/latest" data-pt="Baixar">Download</a>
+      <a class="btn" href="https://github.com/DannyahIA/Hundy/releases/latest" data-placement="header" data-pt="Baixar">Download</a>
     </nav>
   </div>
 </header>
@@ -184,8 +184,8 @@ footer .spacer{margin-left:auto}
         roll, <strong>one hotkey saves a clip of the final minutes</strong> and you
         add your rating and what you thought — without ever leaving the game.</p>
         <div class="hero-cta">
-          <a class="btn" href="https://github.com/DannyahIA/Hundy/releases/latest" data-pt="Baixar para Windows">Download for Windows</a>
-          <a class="btn btn-ghost" href="#how" data-pt="Como funciona">How it works</a>
+          <a class="btn" href="https://github.com/DannyahIA/Hundy/releases/latest" data-placement="hero" data-pt="Baixar para Windows">Download for Windows</a>
+          <a class="btn btn-ghost" href="#how" data-cta="how_it_works" data-placement="hero" data-pt="Como funciona">How it works</a>
         </div>
         <p class="mono hero-meta" data-pt="Windows 10/11 · Grátis · Código aberto · Inglês e português (Brasil) · Antes Savepoint">Windows 10/11 · Free · Open source · English and Portuguese (Brazil) · Formerly Savepoint</p>
       </div>
@@ -326,8 +326,10 @@ footer .spacer{margin-left:auto}
         <li data-pt="<strong>Compartilhar é explícito.</strong> Só os finais que você escolhe compartilhar chegam aos amigos ou ao Discord — como um trecho curto preparado, só com áudio do jogo, nunca a captura bruta."><strong>Sharing is explicit.</strong> Only endings you choose to share
         reach friends or Discord — as a short prepared excerpt with game audio
         only, never the raw capture.</li>
-        <li data-pt="<strong>Estatísticas são opcionais</strong> e sem conteúdo, desligadas por padrão. Recusar não guarda nada."><strong>Analytics are opt-in</strong> and content-free, off by
-        default. Declining stores nothing.</li>
+        <li data-pt="<strong>Estatísticas são opcionais.</strong> No app, eventos nomeados sem conteúdo, desligados por padrão. Neste site, nada carrega antes do seu aceite no banner de cookies — e recusar não muda nada."><strong>Analytics are opt-in.</strong> In the app, named
+        content-free events, off by default. On this site, nothing loads
+        before you accept in the cookie banner — and declining changes
+        nothing.</li>
       </ul>
     </div>
     <div class="reveal">
@@ -354,8 +356,8 @@ footer .spacer{margin-left:auto}
     <h2 data-pt="Registre<br>o final.">Log the<br>ending.</h2>
     <p data-pt="Baixe o instalador para Windows da última release oficial. O Hundy se atualiza a partir dali, e tudo de que ele precisa vai dentro. <a href=&quot;https://github.com/DannyahIA/Hundy/releases/latest&quot;>Ver a release oficial no GitHub</a>.">Grab the Windows installer from the latest official release. Hundy updates
     itself from there, and everything it needs ships inside.
-    <a href="https://github.com/DannyahIA/Hundy/releases/latest">See the official release on GitHub</a>.</p>
-    <a class="btn" href="https://github.com/DannyahIA/Hundy/releases/latest" data-pt="Baixar o Hundy">Download Hundy</a>
+    <a href="https://github.com/DannyahIA/Hundy/releases/latest" data-placement="download_section">See the official release on GitHub</a>.</p>
+    <a class="btn" href="https://github.com/DannyahIA/Hundy/releases/latest" data-placement="download_section" data-pt="Baixar o Hundy">Download Hundy</a>
     <p class="mono" data-pt="Grátis · Windows 10/11 · Download oficial só aqui e no GitHub">Free · Windows 10/11 · Official download only here and on GitHub</p>
   </div>
 </section>
@@ -372,6 +374,7 @@ footer .spacer{margin-left:auto}
     <a href="terms.html" data-pt="Termos">Terms</a>
     <a href="privacy.html" data-pt="Privacidade">Privacy</a>
     <a href="https://github.com/DannyahIA/Hundy/blob/main/LICENSE" data-pt="Licença MIT">MIT License</a>
+    <a href="privacy.html" data-cookie-settings data-pt="Configurações de cookies">Cookie settings</a>
   </div>
 </footer>
 
@@ -410,5 +413,6 @@ footer .spacer{margin-left:auto}
   document.querySelectorAll('.reveal').forEach(function(el){io.observe(el)});
 })();
 </script>
+<script src="analytics.js" defer></script>
 </body>
 </html>

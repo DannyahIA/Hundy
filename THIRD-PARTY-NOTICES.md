@@ -41,3 +41,12 @@ libvorbis, zlib) under their respective permissive/LGPL licenses.
 Their license texts are included in the build archive and copied
 beside the binary at packaging time. If any component's terms
 conflict with this summary, the shipped license text governs.
+
+## Seal fonts (embedded in the binary)
+
+The score-card burn embeds two TTFs from
+`src-tauri/resources/fonts/`: Anton (SIL Open Font License 1.1,
+converted from the bundled woff2 subset; license text beside the
+font) and DejaVu Sans Mono (DejaVu license, permissive; license
+text beside the font). They are written to a temp dir at burn
+time and handed to ffmpeg drawtext as explicit font files.

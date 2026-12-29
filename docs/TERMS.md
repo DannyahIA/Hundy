@@ -49,13 +49,15 @@ Contato / Contact: danieltavares.mata@gmail.com.
    desligar o anúncio ou desvincular a qualquer momento. Você é
    responsável por ter permissão para vincular o canal e por
    configurar webhooks apenas em canais seus ou autorizados.
-6. **Catálogo IGDB.** A busca no catálogo é opcional e usa suas
-   próprias credenciais gratuitas da Twitch/IGDB, guardadas só
-   neste PC e enviadas apenas à Twitch/IGDB junto com os termos
-   que você buscar. Você é responsável pelas suas credenciais e
-   por respeitar os termos da Twitch/IGDB; não compartilhe seu
-   Client Secret. Adicionar jogos manualmente não exige conta
-   nem credenciais.
+6. **Catálogo IGDB.** A busca no catálogo é opcional. Logado, ela
+   roda pelo servidor do Hundy (proxy) e só o termo buscado é
+   enviado; nenhuma chave sua é necessária. Deslogado, você pode
+   usar suas próprias credenciais gratuitas da Twitch/IGDB,
+   guardadas só neste PC e enviadas apenas à Twitch/IGDB junto
+   com os termos que você buscar — nesse caso você é responsável
+   pelas suas credenciais e por respeitar os termos da
+   Twitch/IGDB; não compartilhe seu Client Secret. Adicionar
+   jogos manualmente não exige conta nem credenciais.
 7. **Exclusão.** Apagar uma entrada do diário/shelf a remove dos
    seus dispositivos via marcador de exclusão com o conteúdo
    limpo (resta só o mínimo para a exclusão se propagar, até você
@@ -122,12 +124,14 @@ Contato / Contact: danieltavares.mata@gmail.com.
    off or unlink at any time. You are responsible for having
    permission to link the channel and for configuring webhooks
    only in channels that are yours or authorized.
-6. **IGDB catalog.** Catalog search is optional and uses your own
-   free Twitch/IGDB credentials, stored only on this PC and sent
-   only to Twitch/IGDB together with the terms you search. You are
-   responsible for your credentials and for following Twitch/IGDB
-   terms; do not share your Client Secret. Adding games manually
-   needs no account or credentials.
+6. **IGDB catalog.** Catalog search is optional. Signed in, it
+   runs through the Hundy server (proxy) and only the search term
+   is sent; no key of yours is needed. Signed out, you may use
+   your own free Twitch/IGDB credentials, stored only on this PC
+   and sent only to Twitch/IGDB together with the terms you
+   search — then you are responsible for your credentials and for
+   following Twitch/IGDB terms; do not share your Client Secret.
+   Adding games manually needs no account or credentials.
 7. **Deletion.** Deleting a diary/shelf entry removes it from your
    devices via a content-cleared deletion marker (only the minimum
    needed for the deletion to propagate remains, until you delete

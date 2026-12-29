@@ -80,3 +80,28 @@ notice, the source offer (exact BtbN tag + upstream FFmpeg), and
 OpenH264/Cisco terms. The fetch script also copies the license
 texts from the archive next to the binary so they ship in the
 installer.
+
+## Failure reporting + score-card fallback (2026-12-29)
+
+Bounded ffmpeg runs capture stderr to a temp log
+(`hundy-ffmpeg-<pid>-<stamp>.log` in the OS temp dir); the
+user-facing failure is one short stderr line plus the log path,
+the detail stays in the log. Every ffmpeg child also gets
+`FONTCONFIG_FILE`/`FONTCONFIG_PATH` pointing at a minimal config
+Hundy generates in the temp dir (OS font dirs + writable cache):
+the bundled BtbN build has fontconfig compiled in but ships no
+`fonts.conf`, and drawtext touching it crashed the score-card
+fallback with 0xc0000005 (SUPERHOT, 2026-12-29).
+
+The score-card burn itself never relies on fontconfig: embedded
+Anton + DejaVu Sans Mono TTFs (`src-tauri/resources/fonts/`,
+licenses beside them) are written to the burn temp dir and passed
+as explicit `fontfile=` on every attempt. The filter output is
+canonicalised before the encoder — square pixels, even dimensions
+padded with a 160x90 floor, NV12 for hardware encoders and
+yuv420p for software, `-pix_fmt` pinned — so NVENC never receives
+odd/anamorphic geometry. The burn retries once on failure with
+the software encoder and AAC audio (same embedded fonts),
+covering a listed-but-unusable hardware session and an audio
+codec MP4 cannot stream-copy. The original clip is kept either
+way; partial card output is removed.

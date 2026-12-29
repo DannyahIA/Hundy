@@ -231,7 +231,9 @@ exatamente como exibido no app.</p>
 <span>Hundy — Every ending, kept</span>
 <a href="./">Home</a><a href="{other}.html">{other_en} / {other_pt}</a>
 <a href="https://github.com/DannyahIA/Hundy/releases/latest">Download</a>
+<a href="privacy.html" data-cookie-settings>Cookie settings</a>
 </div></footer>
+<script src="analytics.js" defer></script>
 </body>
 </html>
 """

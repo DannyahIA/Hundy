@@ -23,7 +23,8 @@
         "shadow": true,
         "title": "Hundy",
         "visible": false,
-        "width": 1180
+        "width": 1180,
+        "center": true
       },
       {
         "label": "toast",
@@ -89,5 +90,5 @@
   "identifier": "dev.dannyahia.hundy",
   "productName": "Hundy",
   "mainBinaryName": "Hundy",
-  "version": "0.6.0"
+  "version": "1.0.0"
 }

@@ -114,6 +114,16 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
   visibility: hidden;
   pointer-events: none;
 }
+/* Long translations wrap inside the button, never cut at the
+   sidebar edge ("+ Registrar um jogo zerado", Dan 2026-12-29). */
+#logButton {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  min-width: 0;
+  padding-inline: var(--space-sm);
+  overflow-wrap: break-word;
+}
 .tagline { color: var(--muted-foreground); }
 .tab-button { color: var(--muted-foreground); background: none; border: 0; }
 .tab-button:hover { color: var(--bone); background: var(--surface-1); }
@@ -131,6 +141,22 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
   outline-offset: -2px;
 }
 .tab-count { color: var(--faint); float: right; }
+/* Friends "New" badge (Dan, 2026-12-29): quiet mono ticket at the
+   row's right edge, where counts sit. Bone on a raised slab, no
+   accent -- accent means score/recording/selection only. It
+   leaves for good once Friends is opened signed in. */
+.tab-new {
+  float: right;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  line-height: var(--leading-meta);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--bone);
+  background: var(--surface-3);
+  padding: 0 var(--space-half);
+}
+.tab-new[hidden] { display: none; }
 
 /* ---------- screen headers: editorial, subordinated ---------- */
 .section-head { margin-bottom: var(--space-lg); gap: var(--space-md); }
@@ -161,6 +187,11 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
 /* ---------- Diary hero: the poster moment ---------- */
 .diary-hero {
   position: relative;
+  /* z30: poster above grid cards, below the stats strip (z31)
+     pulled up over its bottom edge. The fixed Log button is
+     NOT in here anymore -- portaled to <body> at z49, because
+     this stacking context capped it under the stats strip. */
+  z-index: 30;
   overflow: hidden;
   isolation: isolate;
   display: grid;
@@ -373,35 +404,42 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
   font-size: var(--text-display-sm); line-height: var(--leading-display-sm);
   text-transform: uppercase; margin: 0;
 }
-.hero-log { flex: none; }
-/* Sticky Log (Dan, 2026-12-28): the button rides the scroll,
-   keeping its hero spacing from the top and right edges, so
-   logging is one click away down in the grid. Sticky proper
-   cannot leave the hero (overflow hidden clips it at the
-   poster's bottom edge), so it is fixed inside the content
-   area instead: same top/right offsets it has in the hero
-   head (space-lg), sliding left by the panel width when a
-   right panel opens so it never sits under the drawer.
-   z40: above covers, below panels/palette (z50+). It only
-   exists while the Diary hero is up -- other views hide the
-   whole section, the empty diary hides the hero, and the
-   sidebar button returns in both cases (rule above), so
-   there is never a duplicate. Hard shadow + accent mass
-   keep it readable over any cover passing behind. Narrow
-   windows keep it in the hero head: fixed would jump over
-   the topbar there. */
-@media (min-width: 901px) {
+/* Top-layer Log (Dan, 2026-12-29): portaled to <body> by
+   app.js, fixed at the hero-head offsets, riding the whole
+   Diary scroll above hero, stats strip, controls and grid.
+   z49 is the highest content layer: below only panels (z50),
+   toasts (z60), titlebar (z70) and modal dialogs (browser top
+   layer). Inside the hero it was capped by the hero stacking
+   context (z30) and the stats strip (z31) painted over its
+   middle -- never put it back in there. Visible only while
+   Diary + hero are up (other views, Community and the game
+   page hide the section; the sidebar button returns then, so
+   never a duplicate), and hidden while a right panel owns the
+   screen edge instead of sliding over the score/grid. */
+.hero-log {
+  position: fixed; z-index: 49;
+  top: calc(var(--titlebar-h) + var(--space-lg));
+  right: var(--space-lg);
+  background: var(--accent); color: var(--accent-ink);
+  box-shadow: var(--shadow-hard);
+  /* Long translations wrap inside the button, never cut. */
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  max-width: min(320px, 42vw);
+  overflow-wrap: break-word;
+}
+.hero-log:hover { background: var(--accent-bright); }
+body:not(:has(#diaryView:not([hidden]) #diaryHero:not([hidden]))) .hero-log,
+body.panel-detail-open .hero-log,
+body.panel-log-open .hero-log {
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 900px) {
   .hero-log {
-    position: fixed; z-index: 40;
-    top: var(--space-lg); right: var(--space-lg);
-    box-shadow: var(--shadow-hard);
-    transition: right var(--dur-slow) var(--ease);
-  }
-  body.panel-detail-open .hero-log {
-    right: calc(var(--panel-w) + var(--space-lg));
-  }
-  body.panel-log-open .hero-log {
-    right: calc(var(--panel-w-log) + var(--space-lg));
+    top: calc(var(--titlebar-h) + var(--space-md));
+    right: var(--space-md);
   }
 }
 /* z3: dominant title block, IN FRONT of the banner dissolve --
@@ -496,9 +534,6 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
   -webkit-text-stroke: 3px #000;
   paint-order: stroke fill;
 }
-.diary-hero:has(.hero-mass.has-art) .hero-log {
-  background: var(--accent); color: var(--accent-ink);
-}
 /* Stats strip: base of the poster, not a band below it. Pulled
    up into the hero's reserved bottom strip, exactly space-xl
    tall, so its white rule is the hero's bottom edge and the
@@ -509,7 +544,7 @@ body:has(#diaryView:not([hidden]) #diaryHero:not([hidden])) #logButton {
    Only while the hero is visible -- empty diary keeps the
    plain strip in normal flow. */
 #diaryHero:not([hidden]) + .diary-subhead {
-  position: relative; z-index: 5;
+  position: relative; z-index: 31;
   min-height: var(--space-xl);
   margin-top: calc(-1 * var(--space-xl));
   padding: 0;
@@ -1964,6 +1999,40 @@ body:has(.app-shell) { height: 100dvh; overflow: hidden; }
 .shelf-move-item.is-current { color: var(--accent); font-weight: var(--weight-lead); }
 .shelf-move-item.is-remove { color: var(--muted-foreground); }
 
+/* Game page door under Library/Discover/catalog cards: same
+   quiet word-action as the Shelf Move menu, never a second
+   pill competing with Want on the cover. */
+.game-page-link {
+  display: block; margin-top: var(--space-xs);
+  background: var(--surface-1); color: var(--muted-foreground);
+  border: 0; border-radius: 0; cursor: pointer; text-align: left;
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .1em; text-transform: uppercase;
+  padding: var(--space-xs) var(--space-sm); min-height: 32px;
+}
+.game-page-link:hover { background: var(--surface-2); color: var(--bone); }
+.game-page-link:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* Manual entry, quiet (Dan, 2026-12-29): one word-action line
+   under the Discover grid; the loud manual action lives in
+   the no-result empty state. No any-platform section. */
+.discover-manual-quiet { margin: var(--space-lg) 0 0; }
+.discover-manual-quiet .word-action {
+  background: var(--surface-1); color: var(--muted-foreground);
+  border: 0; border-radius: 0; cursor: pointer;
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .1em; text-transform: uppercase;
+  padding: var(--space-xs) var(--space-sm); min-height: 32px;
+}
+.discover-manual-quiet .word-action:hover {
+  background: var(--surface-2); color: var(--bone);
+}
+.discover-manual-quiet .word-action:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
 /* Discover search dropdown (Steam-style): suggestions while
    typing, page updates only on Enter. */
 .discover-search { position: relative; }
@@ -3339,6 +3408,9 @@ body:has(.app-shell) { height: 100dvh; overflow: hidden; }
   width: 100%; height: 100%;
 }
 .profile-recent-thumb img { object-fit: cover; }
+.profile-recent-thumb .cover-fallback {
+  justify-content: center; padding: 6px;
+}
 .profile-recent-thumb .cover-fallback-title { display: none; }
 .profile-recent-thumb .cover-monogram {
   margin: 0; font-size: var(--text-display-sm); line-height: 1;
@@ -3520,12 +3592,21 @@ body:has(.app-shell) { height: 100dvh; overflow: hidden; }
 .post-media-copy .post-game { font-family: var(--font-display); font-weight: 400;
   font-size: clamp(36px, 6vw, 64px); line-height: .92; text-transform: uppercase;
   color: #fff; margin: 4px 0 0; text-shadow: 0 2px 16px rgb(0 0 0 / .85); }
-.post-score { position: absolute; right: 0; bottom: 0; z-index: 3;
+.post-score { position: absolute; left: auto; right: 0; bottom: 0; z-index: 3;
+  width: max-content; max-width: 100%;
   background: #fff; color: #111; font-family: var(--font-display);
   font-size: 48px; line-height: 1; padding: 8px 16px; mix-blend-mode: normal;
   -webkit-text-stroke: 0; text-shadow: none;
   clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); }
 .post-score.is-eleven { background: var(--accent); color: var(--accent-ink); }
+/* With a clip the player adopts the score (.player-score anchors
+   it left, above the bar, for the detail panel). The post slab
+   stays bottom-right at slab size: left:auto is load-bearing --
+   left+right together stretched the white slab across the title
+   (Dan, 2026-12-29). It also stays visible when the player goes
+   idle, same as a post without a clip. */
+.post-media .player .post-score { left: auto; right: 0; bottom: 64px; }
+.post-media .player.is-idle .post-score { opacity: 1; }
 @media (max-width: 640px) { .post-score { font-size: 36px; } }
 .post-play-chip { position: absolute; left: 24px; top: 24px; z-index: 3;
   display: inline-flex; align-items: center; gap: 8px;
@@ -4166,11 +4247,15 @@ body:has(dialog[open]) .app-shell > main::-webkit-scrollbar {
    window controls. */
 body:has(.app-shell) .modal {
   top: var(--titlebar-h);
-  height: calc(100dvh - var(--titlebar-h));
+  /* Anchor to the viewport bottom instead of computing height
+     from 100dvh: the fixed detail footer was cut off at the
+     window edge (Dan, 2026-12-29). */
+  bottom: 0;
+  height: auto;
 }
 
 /* Titlebar: quiet chrome, not a second logo. Night ground,
-   one divider, small diamond mark + mono wordmark left,
+   one divider, small final mark + mono wordmark left,
    Windows-sized square controls right. Close alone gets the
    red hover; minimize/maximize hover in surface tone. */
 .titlebar {
@@ -4193,8 +4278,6 @@ body:has(.app-shell) .modal {
   min-width: 0;
   padding-inline: var(--space-lg);
 }
-.titlebar-mark { width: 14px; height: 14px; }
-.titlebar-mark::after { inset: 5px; }
 .titlebar-title {
   font-family: var(--font-mono);
   font-size: var(--text-meta);
@@ -4247,17 +4330,12 @@ body.is-window-blurred .titlebar-btn-close:hover { color: #fff; }
    narrow window, checked against docs/DESIGN-SYSTEM.md §5/§7/§8
    after the titlebar landed. Only deviations are restated here;
    approved geometry elsewhere is untouched. Z-order as built:
-   sticky Log z40 < panel overlay z50 < toasts z60 < titlebar
+   top-layer Log z49 < panel overlay z50 < toasts z60 < titlebar
    z70 (panel docks below the bar, never over the controls);
    the palette is a modal <dialog>, so the top layer puts it and
    its backdrop above the titlebar while it is open. */
 
-/* The fixed Diary Log button predates the titlebar: at top:32px
-   the 40px bar covered its top edge and the window controls sat
-   over its right end. It keeps the hero-head offset, measured
-   from below the bar. */
 @media (min-width: 901px) {
-  .hero-log { top: calc(var(--titlebar-h) + var(--space-lg)); }
   /* Panel and shell move on the one 220ms curve (§7): the shell
      shrink was instant (transition:none in the shell layer)
      while the panel slid, so covers snapped instead of
@@ -4392,7 +4470,7 @@ body.no-titlebar .titlebar-floor { display: none; }
    guaranteeing the controls' backdrop is pulled dark enough
    that the inversion never washes to mid-grey. No opaque
    box behind anything: the group background is transparent,
-   only glyphs, mark and wordmark paint. Text shadows would
+   only glyphs and the title text paint. Text shadows would
    difference away inside the group, so there are none.
    Screens without a hero: the backdrop is the quiet page
    ground, so the chrome reads near-white and still. */
@@ -4405,11 +4483,10 @@ body.no-titlebar .titlebar-floor { display: none; }
   color: #fff;
 }
 .titlebar[hidden] { display: none; }
-/* Diamond mark in the blend: white diamond inverts, the
-   black inner diamond differences to the backdrop itself,
-   so the mark reads as an inverting ring over any art. */
-.titlebar-mark { background: #fff; }
-.titlebar-mark::after { background: #000; }
+/* Titlebar is text only (Dan, 2026-12-29): no mark here --
+   the lockup lives in the sidebar. White in the blend so the
+   name inverts against whatever bleeds under the bar; the
+   accent lives in the sidebar entrance instead. */
 .titlebar-title { color: #fff; text-shadow: none; }
 .titlebar-btn { color: #fff; text-shadow: none; }
 /* Hover is a white wash inside the group: differenced
@@ -4435,7 +4512,6 @@ body.no-titlebar .titlebar-floor { display: none; }
    ones. Hover restores full white; close hover stays red. */
 body.is-window-blurred .titlebar-title,
 body.is-window-blurred .titlebar-btn { color: rgb(255 255 255 / .55); }
-body.is-window-blurred .titlebar-mark { background: rgb(255 255 255 / .55); }
 body.is-window-blurred .titlebar-btn:hover { color: #fff; }
 body.is-window-blurred .titlebar-btn-close:hover { color: #fff; }
 
@@ -4493,21 +4569,1086 @@ body:has(.app-shell) .app-shell {
   }
 }
 
-/* Logo placeholder (Dan, 2026-12-29): the name lives in the
-   titlebar only; the sidebar carries the logo alone until the
-   final mark lands. Dashed square + diamond = clearly a
-   placeholder, in system colors, no wordmark. */
-.logo-placeholder {
+/* Final logo (Dan, 2026-12-29): sidebar lockup -- mark +
+   HUNDY wordmark aligned on one row; titlebar text only.
+   Cream trophy, negative diamond (docs/brand).
+   The box keeps the old placeholder's exact 56px so nothing
+   in the sidebar moves; the canvas overflows it by 14px on
+   every side so the entrance crystal and its particles have
+   room, while the settled mark (~54px) stays inside the box
+   with the brand clear space around it. Entrance runs once
+   (src/motion.js + src/hundy-motion.js), crystal in the
+   user's accent colour; reduced motion is the final frame. */
+.logo-mark {
   position: relative;
   display: block;
+  flex: none;
   width: 56px; height: 56px;
-  border: 2px dashed var(--muted-foreground);
-  background: var(--surface-1);
 }
-.logo-placeholder::after {
-  content: "";
-  position: absolute; inset: 0; margin: auto;
-  width: 18px; height: 18px;
+.logo-mark canvas {
+  position: absolute;
+  left: -14px; top: -14px;
+  width: 84px; height: 84px;
+  display: block;
+  pointer-events: none;
+}
+.brand { align-items: center; gap: var(--space-xs); }
+.logo-wordmark { display: block; flex: none; line-height: 0; }
+.logo-wordmark svg { display: block; width: 104px; height: auto; }
+
+/* Logo animations (src/motion.js): the opening splash covers the
+   window on a visible cold start, under the titlebar so window
+   controls stay live; click/key skips it. The loading mark sits
+   above the loading text, nothing else moves. */
+.logo-opening {
+  position: fixed; inset: 0; z-index: 65;
+  background: #000F08;
+  transition: opacity 300ms ease;
+}
+.logo-opening.is-leaving { opacity: 0; pointer-events: none; }
+.logo-opening canvas { display: block; width: 100%; height: 100%; }
+.logo-loading {
+  display: block; width: 72px; height: 72px;
+  margin: 0 0 var(--space-sm);
+}
+
+/* Card actions on the cover (Dan, 2026-12-29): Log game and
+   Want are pills over the cover's top right, same glass pattern
+   as the Library Want pill -- never a row under the card. The
+   card click opens the game page; both buttons stop it. Quiet
+   until hover/focus, except a listed Want/Playing/Abandoned,
+   which stays visible as the status indicator. */
+.card-actions {
+  position: absolute; top: 8px; right: 8px; z-index: 3;
+  display: flex; flex-direction: column; align-items: flex-end;
+  gap: 6px; margin: 0;
+}
+.card-shell:has(.family-score) .card-actions { top: 52px; }
+.card-action {
+  box-sizing: border-box; max-width: calc(100vw - 32px);
+  padding: 4px 10px; border-radius: 8px; border: 0;
+  background: rgb(5 8 7 / .66); backdrop-filter: blur(10px);
+  color: var(--foreground); font: 600 12px var(--font-ui);
+  letter-spacing: -.006em; cursor: pointer;
+  white-space: nowrap;
+  opacity: 0; transform: translateY(-2px);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease),
+    background var(--dur) var(--ease);
+}
+.card-shell:hover .card-action,
+.card-shell:focus-within .card-action,
+.card-action:focus-visible { opacity: 1; transform: none; }
+.card-action:hover { background: rgb(5 8 7 / .88); }
+.card-action:active { transform: scale(.96); }
+.card-action:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.card-action.is-listed {
+  opacity: 1; transform: none;
+  background: var(--accent); color: var(--accent-ink);
+}
+.card-action:disabled { opacity: .55; cursor: wait; }
+.grid-sentinel { grid-column: 1 / -1; height: 1px; }
+.card-actions .wishlist-toggle {
+  position: static;
+}
+.card-actions .wishlist-toggle.is-listed {
+  background: var(--accent); color: var(--accent-ink);
+}
+/* Platform choice in the log panel: IGDB platforms as chips. */
+.platform-choices {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--space-xs); margin: var(--space-xs) 0 var(--space-sm);
+}
+.platform-choices[hidden] { display: none; }
+.platform-choices-label {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.platform-chip {
+  padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface-1);
+  color: var(--muted-foreground); font: 600 12px var(--font-ui);
+}
+.platform-chip:hover { color: var(--bone); background: var(--surface-2); }
+.platform-chip.is-active {
+  background: var(--accent); color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.card-platforms { overflow-wrap: anywhere; }
+
+/* ---------- Game page: approved prototype, verbatim geometry
+   (Dan, 2026-12-29). Full-bleed hero poster, outlined kicker,
+   Anton title, average bottom-right in difference, record slab,
+   square distribution, compact reviews, clip, finished-by.
+   Accent tokens follow the user's chosen accent. ---------- */
+.community.is-game-page { max-width: none; }
+.gp-hero {
+  position: relative; isolation: isolate;
+  min-height: 520px; overflow: hidden;
+  margin: calc(-1 * var(--space-lg)) calc(-1 * var(--page-pad)) 0;
+  padding: 88px 48px 40px; display: flex; flex-direction: column;
+  justify-content: flex-end; background: var(--night); color: var(--bone);
+}
+/* Diary poster mass, shared verbatim (buildHeroMass): with
+   banner art it widens to 78% and dissolves into breathing
+   squares toward the title; no banner = contained portrait or
+   solid accent + cut initial. The legibility floor below is
+   the Diary/Profile feathered construction -- strongest left
+   and bottom where kicker/title/meta/actions live, gone before
+   the solid banner subject. */
+.gp-hero:has(.hero-mass.has-art)::before,
+.gp-hero:has(.hero-mass.has-contained-art)::before {
+  content: ""; position: absolute; inset: 0; z-index: 2;
+  background:
+    linear-gradient(to right,
+      rgb(5 8 7 / .86) 0%, rgb(5 8 7 / .6) 34%,
+      rgb(5 8 7 / .18) 52%, transparent 68%),
+    linear-gradient(to top,
+      rgb(5 8 7 / .72) 0%, rgb(5 8 7 / .32) 30%, transparent 54%),
+    linear-gradient(to bottom,
+      rgb(5 8 7 / .42) 0%, transparent 26%);
+  -webkit-mask-image: linear-gradient(to right, #000 56%, transparent 74%);
+  mask-image: linear-gradient(to right, #000 56%, transparent 74%);
+  pointer-events: none;
+}
+/* Copy rides in front of mass (z1) and floor (z2). Back and
+   average are anchored, never flex items: the old blanket
+   position:relative rule out-specified .gp-back's absolute
+   (extra :not() weight) and dropped "Voltar" into the middle
+   of the poster (Dan's screenshot, 2026-12-29). */
+.gp-hero > *:not(.hero-mass):not(.gp-back):not(.gp-avg) {
+  position: relative; z-index: 3;
+}
+.gp-hero > .gp-back {
+  position: absolute; z-index: 4; top: 56px; left: 48px;
+  color: var(--bone);
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em;
+  text-transform: uppercase; text-shadow: 2px 2px 0 #000;
+  background: none; border: 0; cursor: pointer; padding: 0;
+}
+.gp-back:hover { text-decoration: underline; }
+.gp-kicker {
+  font-family: var(--font-display); font-size: 40px; line-height: 1;
+  text-transform: uppercase; color: transparent; margin: 0;
+  -webkit-text-stroke: 1px var(--bone); letter-spacing: .02em;
+}
+.gp-title {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: clamp(64px, 9vw, 128px); line-height: .92;
+  text-transform: uppercase; max-width: 9ch; margin: 0;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / .55);
+}
+.gp-meta {
+  display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 20px;
+  color: var(--bone); font-family: var(--font-mono); font-size: 11px;
+  letter-spacing: .1em; text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95), 0 2px 12px rgb(0 0 0 / .85);
+}
+.gp-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; align-items: center; }
+.gp-primary, .gp-secondary, .gp-ghost-btn {
+  font: inherit; cursor: pointer; border: 0; border-radius: 2px;
+}
+.gp-primary {
+  background: var(--accent); color: var(--accent-ink); font-weight: 700;
+  padding: 14px 26px;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+.gp-primary:hover { background: var(--accent-bright); }
+.gp-secondary { background: var(--bone); color: #000; font-weight: 700; padding: 14px 26px; }
+.gp-secondary[aria-pressed="true"] {
+  background: var(--surface-2); color: var(--bone);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .3);
+}
+.gp-ghost-btn {
+  background: none; color: var(--bone); font-family: var(--font-mono);
+  font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  padding: 12px 6px;
+}
+.gp-ghost-btn:hover { text-decoration: underline; }
+.gp-ghost-btn.is-given { color: var(--accent-bright); }
+.gp-avg { position: absolute; z-index: 3; right: 48px; bottom: 40px; text-align: right; text-shadow: 2px 2px 0 #000; }
+.gp-avg-n {
+  font-family: var(--font-display); font-size: 96px; line-height: .9;
+  color: #fff; mix-blend-mode: difference; font-variant-numeric: tabular-nums;
+}
+.gp-avg-l {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.gp-body { padding: 0 0 96px; max-width: 1180px; }
+.gp-record {
+  background: var(--surface-1); padding: 24px; margin-top: 24px;
+  display: grid; grid-template-columns: auto 1fr auto; gap: 24px;
+  align-items: center;
+}
+.gp-record-score {
+  font-family: var(--font-display); font-size: 64px; line-height: 1;
+  background: var(--bone); color: #000; padding: 10px 18px;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+.gp-record-score.is-eleven { background: var(--accent); color: var(--accent-ink); }
+.gp-record-kicker {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--accent-bright); margin: 0;
+}
+.gp-record-line { color: var(--muted-foreground); font-size: 14px; margin: 4px 0 0; }
+.gp-record-line b { color: var(--bone); }
+.gp-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 64px; }
+.gp-rule {
+  border-top: 2px solid var(--bone); margin-top: 48px; padding-top: 16px;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 24px;
+}
+.gp-rule h3 {
+  font-family: var(--font-display); font-size: 30px; text-transform: uppercase;
+  font-weight: 400; margin: 0;
+}
+.gp-rule-right {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.gp-dist { margin-top: 24px; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
+.gp-dist-row {
+  display: grid; grid-template-columns: 28px 1fr 44px; gap: 12px;
+  align-items: center; font-family: var(--font-mono); font-size: 11px;
+  color: var(--muted-foreground);
+}
+.gp-dist-bar { height: 14px; background: var(--surface-2); position: relative; }
+.gp-dist-fill { position: absolute; inset: 0 auto 0 0; background: var(--bone); }
+.gp-dist-row.is-top .gp-dist-fill { background: var(--accent); }
+.gp-dist-row.is-top { color: var(--bone); }
+.gp-dist-v { text-align: right; }
+.gp-note { margin-top: 16px; color: var(--faint); font-size: 13px; max-width: 640px; }
+.gp-review { padding: 28px 0; border-bottom: 1px solid rgb(255 255 255 / .14); }
+.gp-review-who { display: flex; gap: 12px; align-items: center; }
+.gp-review-who small {
+  display: block; color: var(--faint); font-family: var(--font-mono);
+  font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+}
+.gp-review-score {
+  margin-left: auto; font-family: var(--font-display); font-size: 28px;
+  background: var(--bone); color: #000; padding: 2px 12px;
+}
+.gp-review-score.is-eleven { background: var(--accent); color: var(--accent-ink); }
+.gp-review-text { color: var(--muted-foreground); max-width: 640px; margin-top: 14px; }
+.gp-review-text b { color: var(--bone); font-weight: 500; }
+.gp-review-acts { display: flex; gap: 24px; margin-top: 14px; }
+.gp-veil {
+  margin-top: 14px; background: var(--surface-2); padding: 20px;
+  max-width: 640px; color: var(--muted-foreground); font-size: 14px;
+}
+.gp-veil .gp-ghost-btn { text-decoration: underline; padding: 0; }
+.gp-fin { display: grid; gap: 2px; margin-top: 24px; }
+.gp-fin-row { display: flex; gap: 12px; align-items: center; padding: 10px 8px; }
+.gp-fin-row:hover { background: var(--surface-2); }
+.gp-fin-row small {
+  display: block; color: var(--faint); font-family: var(--font-mono);
+  font-size: 11px; text-transform: uppercase;
+}
+.gp-fin-s { margin-left: auto; font-family: var(--font-display); font-size: 20px; }
+.gp-clip {
+  position: relative; aspect-ratio: 16 / 9; margin-top: 24px;
+  background: linear-gradient(135deg, var(--accent-deep), var(--surface-2) 60%, var(--night));
+  display: grid; place-items: center; overflow: hidden;
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px));
+}
+.gp-clip-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gp-play {
+  width: 72px; height: 72px; border-radius: 50%; background: var(--bone);
+  color: #000; display: grid; place-items: center; font-size: 22px;
+  border: 0; cursor: pointer; position: relative; z-index: 2;
+}
+.gp-clip-tag {
+  position: absolute; left: 16px; bottom: 14px; font-family: var(--font-mono);
+  font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  text-shadow: 2px 2px 0 #000; z-index: 2;
+}
+.gp-clip-dur {
+  position: absolute; right: 16px; bottom: 14px; font-family: var(--font-mono);
+  font-size: 11px; text-shadow: 2px 2px 0 #000; z-index: 2;
+}
+.gp-empty {
+  margin-top: 24px; padding: 48px 32px; position: relative;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 31px, rgb(255 255 255 / .04) 31px 32px),
+    repeating-linear-gradient(90deg, transparent 0 31px, rgb(255 255 255 / .04) 31px 32px),
+    var(--surface-1);
+}
+.gp-plus { position: absolute; font-family: var(--font-mono); color: var(--faint); }
+.gp-empty-head {
+  font-family: var(--font-display); font-size: 40px; text-transform: uppercase;
+  font-weight: 400; color: transparent; margin: 0;
+  -webkit-text-stroke: 1px var(--bone); line-height: 1.05;
+}
+.gp-empty p { color: var(--muted-foreground); max-width: 560px; margin-top: 16px; }
+.gp-empty .gp-actions { margin-top: 24px; }
+.gp-loading { color: var(--faint); margin-top: 48px; }
+@media (max-width: 980px) {
+  .gp-cols { grid-template-columns: 1fr; }
+  .gp-avg { display: none; }
+  .gp-hero { padding-inline: 24px; }
+  .gp-hero > .gp-back { left: 24px; }
+}
+
+.discover-catalog-note {
+  margin: 0 0 var(--space-md);
+  color: var(--muted, inherit);
+  font-size: 0.9em;
+}
+
+/* ---------- Community full width + public profile 1:1
+   (Dan, 2026-12-29) ----------
+   The community surface uses the whole main width like every
+   other screen -- hero, profile, Top 10, heads and grids span
+   it. Posts keep their current measure: message/clip size was
+   already right, so .feed stays capped at 760px. The public
+   profile is the own Profile's bleed hero verbatim; visitor
+   actions sit in the Shelf box's geometry beside the avatar. */
+.community { width: 100%; max-width: none; }
+.community > * { width: 100%; box-sizing: border-box; }
+.community .feed { max-width: 760px; }
+.community-profile-hero { margin-bottom: var(--space-xl); }
+.community-profile-panel { width: 100%; }
+.profile-visitor-hero {
+  display: grid; align-content: center; justify-items: start;
+  gap: var(--space-sm);
+  min-width: 208px; min-height: 88px;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid rgb(255 255 255 / .38); border-radius: 0;
+  background: rgb(5 8 7 / .44); color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95), 0 2px 12px rgb(0 0 0 / .85);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+}
+.profile-visitor-acts {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--space-sm);
+}
+.profile-visitor-note {
+  font-family: var(--font-mono); font-size: var(--text-meta);
+  line-height: var(--leading-meta); letter-spacing: .06em;
+  text-transform: uppercase; color: rgb(255 255 255 / .82);
+}
+.profile-visitor-hero .safety { margin-top: 0; }
+.profile-visitor-hero .safety .post-action {
+  color: rgb(255 255 255 / .72);
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95);
+}
+.profile-visitor-hero .safety input {
+  max-width: 220px;
+  background: rgb(5 8 7 / .72); color: #fff;
+  border: 1px solid rgb(255 255 255 / .38);
+}
+.community-profile-hero .ph-hang { gap: var(--space-md); }
+.community-profile-hero .community-back {
+  flex: none; align-self: center; margin-top: 0;
+}
+@media (max-width: 900px) {
+  .profile-visitor-hero { min-width: 0; width: 100%; }
+}
+
+/* ---- Log / edit panel: approved prototype (Dan, 2026-12-29).
+   Hero bleed at panel scale, one huge thing at a time, quiet
+   sections, save fixed in the footer. Edit reuses this panel. */
+:root { --panel-w-log: min(560px, 94vw); }
+.modal-log { width: var(--panel-w-log); padding: 0; overflow: hidden;
+  background: var(--surface-1); border-left: 2px solid var(--bone);
+  border-radius: 0; display: flex; }
+.log-form { display: flex; flex-direction: column; min-height: 0; width: 100%; }
+.log-scroll { overflow-y: auto; padding: 0 40px 24px; scrollbar-gutter: stable; min-height: 0; }
+.log-hero { position: relative; isolation: isolate; overflow: hidden;
+  margin: 0 -40px 8px; padding: 32px 40px 36px; min-height: 300px;
+  display: flex; flex-direction: column; background: var(--night); }
+.log-hero-mass { position: absolute; inset: 0; z-index: 0; }
+.log-hero-mass .hero-mass { width: 100%; }
+.log-hero-mass .hero-mass.has-art { width: 100%; }
+.log-hero-mass .hero-mass.has-contained-art { width: 100%; }
+.log-hero:has(.hero-mass.has-art)::before,
+.log-hero:has(.hero-mass.has-contained-art)::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    linear-gradient(to right, rgb(5 8 7 / .86) 0%, rgb(5 8 7 / .6) 34%,
+      rgb(5 8 7 / .18) 52%, transparent 68%),
+    linear-gradient(to top, rgb(5 8 7 / .72) 0%, rgb(5 8 7 / .32) 30%, transparent 54%),
+    linear-gradient(to bottom, rgb(5 8 7 / .42) 0%, transparent 26%);
+  -webkit-mask-image: linear-gradient(to right, #000 56%, transparent 74%);
+  mask-image: linear-gradient(to right, #000 56%, transparent 74%);
+}
+.log-hero > *:not(.log-hero-mass) { position: relative; z-index: 3; }
+.log-phead { display: flex; justify-content: space-between; align-items: start; margin-bottom: auto; }
+.log-kick { font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--bone); margin: 0;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95); }
+.log-x { background: none; border: 0; cursor: pointer; font-size: 20px;
+  color: var(--bone); padding: 4px 8px; text-shadow: 0 1px 2px rgb(0 0 0 / .95); }
+.log-hero-title { font-family: var(--font-display); font-weight: 400;
+  font-size: 52px; line-height: .98; text-transform: uppercase;
+  max-width: 11ch; margin: 14px 0 0; color: var(--bone);
+  text-shadow: 0 2px 0 rgb(0 0 0 / .55); overflow-wrap: anywhere; }
+.log-hero-meta { font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--bone); margin-top: 8px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95); }
+.log-hero-sub { color: var(--bone); margin-top: 8px; max-width: 42ch;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95); }
+.log-hero-swap { margin-top: 10px; }
+.log-word { background: none; border: 0; cursor: pointer; padding: 0;
+  color: var(--bone); text-decoration: underline; text-underline-offset: 3px;
+  font-size: 13px; font-family: inherit; }
+.log-word:hover { color: var(--accent-bright); }
+.log-hero .log-word { text-shadow: 0 1px 2px rgb(0 0 0 / .95); }
+.log-search { margin: 24px 0 8px; }
+.log-search > input { width: 100%; background: var(--night);
+  border: 1px solid rgb(255 255 255 / .38); border-radius: 2px;
+  padding: 14px 16px; font-size: 16px; color: var(--bone); }
+.log-search > input:focus { border-color: var(--accent); }
+.log-note { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--faint); margin: 10px 0; }
+.log-note b { color: var(--accent-bright); font-weight: 400; }
+.log-results .game-result { display: flex; gap: 14px; align-items: center;
+  width: 100%; text-align: left; padding: 10px 8px; background: none; border: 0;
+  border-top: 1px solid rgb(255 255 255 / .14); cursor: pointer; color: var(--bone); }
+.log-results .game-result:hover, .log-results .game-result.is-selected { background: var(--surface-2); }
+.log-results .game-result .cover { width: 64px; height: 36px; flex: none; aspect-ratio: auto; }
+.log-results .game-result-copy { display: grid; gap: 2px; min-width: 0; }
+.log-results .game-result-name { font-size: 15px; font-weight: 600; }
+.log-results .game-result-meta { font-family: var(--font-mono); font-size: 11px;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--muted-foreground); }
+.log-results .game-result-selected { margin-left: auto; font-family: var(--font-mono);
+  font-size: 11px; text-transform: uppercase; color: var(--accent-bright); }
+.log-manual { width: 100%; text-align: left; padding: 14px 8px; background: none;
+  border: 0; border-top: 1px solid rgb(255 255 255 / .14);
+  color: var(--muted-foreground); cursor: pointer; font: inherit; }
+.log-manual b { color: var(--bone); }
+.log-results-message, .log-results-more { padding: 14px 8px; color: var(--muted-foreground);
+  border-top: 1px solid rgb(255 255 255 / .14); }
+.log-warn { background: var(--surface-2); border-left: 4px solid var(--accent);
+  padding: 16px; margin-top: 24px; color: var(--muted-foreground);
+  display: flex; gap: 16px; justify-content: space-between; align-items: center; }
+.log-warn[hidden] { display: none; }
+.log-warn strong { color: var(--bone); }
+.log-sec { margin-top: 36px; }
+.log-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--faint); margin: 0 0 12px;
+  display: flex; justify-content: space-between; gap: 16px; }
+.log-score { display: flex; align-items: end; gap: 24px; }
+.log-score input { width: 190px; background: none; border: 0;
+  border-bottom: 2px solid var(--bone); border-radius: 0;
+  font-family: var(--font-display); font-size: 96px; line-height: 1;
+  color: var(--bone); padding: 0; }
+.log-score input:focus { outline: none; border-color: var(--accent); }
+.log-score-of { font-family: var(--font-mono); font-size: 11px; color: var(--faint);
+  text-transform: uppercase; letter-spacing: .1em; padding-bottom: 14px; }
+.log-ticks { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; margin-top: 16px; }
+.log-ticks button { height: 28px; background: var(--surface-2); color: var(--faint);
+  font-family: var(--font-mono); font-size: 11px; border: 0; border-radius: 2px; cursor: pointer; }
+.log-ticks button.fill { background: var(--bone); color: #000; }
+.log-ticks button.top.fill { background: var(--accent); color: var(--accent-ink); }
+.log-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.log-chips:empty { display: none; }
+.log-chips .platform-chip { padding: 10px 14px; background: var(--surface-2);
+  color: var(--muted-foreground); border: 0; border-radius: 2px; cursor: pointer;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.log-chips .platform-chip.is-active { background: var(--bone); color: #000; font-weight: 700; }
+.log-platform-input { width: 100%; margin-top: 12px; background: var(--night);
+  border: 1px solid rgb(255 255 255 / .38); border-radius: 2px;
+  padding: 12px 14px; color: var(--bone); }
+.log-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  background: var(--surface-2); border-radius: 2px; padding: 2px; }
+.log-seg label { position: relative; }
+.log-seg input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.log-seg span { display: block; text-align: center; padding: 11px 6px;
+  color: var(--muted-foreground); font-family: var(--font-mono); font-size: 11px;
+  letter-spacing: .06em; text-transform: uppercase; border-radius: 2px; }
+.log-seg input:checked + span { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.log-seg input:disabled + span { opacity: .35; }
+.log-seg input:focus-visible + span { outline: 2px solid var(--bone); outline-offset: 2px; }
+.log-hint { color: var(--faint); font-size: 13px; margin-top: 10px; }
+.log-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.log-field label, .log-field-label { display: block; font-family: var(--font-mono);
+  font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--faint); margin-bottom: 8px; }
+.log-field input, .log-field textarea { width: 100%; background: var(--night);
+  border: 1px solid rgb(255 255 255 / .38); border-radius: 2px;
+  padding: 12px 14px; color: var(--bone); font: inherit; }
+.log-field textarea { min-height: 96px; resize: vertical; }
+.log-field + .log-field { margin-top: 20px; }
+.log-dategrid { display: grid; gap: 6px; }
+.log-dategrid.pt { grid-template-columns: 1fr 1.2fr 1.4fr; }
+.log-dategrid.en { grid-template-columns: 1.2fr 1fr 1.4fr; }
+.log-dategrid input { text-align: center; }
+.log-dateprev { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--accent-bright); margin-top: 8px; min-height: 1em; }
+.log-toggle { display: flex; justify-content: space-between; align-items: center;
+  margin-top: 16px; color: var(--muted-foreground); gap: 16px; }
+.log-switch { width: 48px; height: 26px; background: var(--surface-3);
+  border: 0; border-radius: 2px; position: relative; flex: none; cursor: pointer; }
+.log-switch::after { content: ""; position: absolute; top: 3px; left: 3px;
+  width: 20px; height: 20px; border-radius: 50%; background: var(--muted-foreground);
+  transition: left .12s; }
+.log-switch[aria-checked="true"] { background: var(--accent); }
+.log-switch[aria-checked="true"]::after { left: 25px; background: var(--accent-ink); }
+.log-clip { aspect-ratio: 16/9; background: var(--night); position: relative;
+  display: grid; place-items: center; border-radius: 2px; overflow: hidden; }
+.log-clip[hidden] { display: none; }
+.log-clip video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.log-play { width: 56px; height: 56px; border-radius: 50%; background: var(--bone);
+  color: #000; font-size: 18px; border: 0; cursor: pointer; position: relative; z-index: 1; }
+.log-clip.is-playing .log-play { display: none; }
+.log-clip-tag { position: absolute; left: 14px; bottom: 12px; z-index: 1;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--bone); text-shadow: 0 1px 2px #000; }
+.log-clipnone { border: 1px dashed rgb(255 255 255 / .38); padding: 24px;
+  color: var(--muted-foreground); }
+.log-clipnone[hidden] { display: none; }
+.log-clip-status { margin-top: 12px; color: var(--muted-foreground); }
+.log-clip-actions { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; }
+.log-more summary { font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--faint); cursor: pointer; margin-bottom: 16px; }
+.log-dim { opacity: .35; pointer-events: none; }
+.log-foot { border-top: 2px solid var(--bone); padding: 20px 40px; flex: none;
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--surface-1); }
+.log-save { background: var(--accent); color: var(--accent-ink); font-weight: 700;
+  border: 0; cursor: pointer; padding: 16px 28px; font: inherit;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
+.log-save:hover { background: var(--accent-bright); }
+.log-save:disabled { opacity: .55; cursor: default; }
+@media (max-width: 900px) {
+  .log-scroll { padding-inline: 24px; }
+  .log-hero { margin-inline: -24px; padding-inline: 24px; }
+  .log-foot { padding-inline: 24px; }
+  .log-row { grid-template-columns: 1fr; }
+}
+
+/* Top 10 rework (Dan, 2026-12-29): the grid breathes -- wider
+   gutters, title capped at two lines so a long name never makes
+   its row taller than the neighbours, meta is only the black-
+   and-white platform symbol + date. Own and public profile
+   share this geometry. */
+.top-four-grid, .profile-top4-grid,
+.top-four-grid.is-expanded, .profile-top4-grid.is-expanded {
+  gap: var(--space-xl) var(--space-lg);
+}
+.top10-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: calc(2 * var(--leading-body));
+  margin-top: var(--space-sm);
+}
+.top10-meta, .profile-recent-meta {
+  display: flex; align-items: center; gap: var(--space-xs);
+  margin-top: var(--space-xs);
+  white-space: nowrap;
+}
+.platform-mark {
+  display: inline-flex; flex: none; align-items: center;
+  line-height: 0;
+  color: var(--bone);
+}
+.platform-mark svg { width: 18px; height: 18px; display: block; }
+.platform-mark img { height: 17px; width: auto; max-width: 104px; object-fit: contain; display: block; }
+@media (max-width: 1100px) {
+  .top-four-grid, .profile-top4-grid,
+  .top-four-grid.is-expanded, .profile-top4-grid.is-expanded {
+    gap: var(--space-lg) var(--space-md);
+  }
+}
+
+/* Log panel score = popup score system (Dan, 2026-12-29):
+   boxed giant number with up/down steppers, skewed equaliser
+   bar snapping to half points, 11 as its own outlined box. */
+.log-score { align-items: stretch; gap: 0; }
+.log-score-box {
+  display: flex; align-items: stretch; gap: 8px;
+  background: var(--surface-2); border-left: 4px solid var(--accent);
+  padding: 6px 8px 6px 14px; width: fit-content;
+}
+.log-score-box:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
+.log-score-box input {
+  width: 118px; background: none; border: 0; padding: 0;
+  font-family: var(--font-display); font-size: 72px; line-height: 1;
+  color: var(--accent); text-align: center;
+  font-variant-numeric: tabular-nums; cursor: text;
+}
+.log-score-box input:focus { outline: none; border-color: transparent; }
+.log-score-step { display: flex; flex-direction: column; gap: 4px; }
+.log-score-step button {
+  background: var(--surface-1); color: var(--bone); border: 0;
+  width: 48px; flex: 1; min-height: 32px; cursor: pointer;
+  font-size: var(--text-corpo);
+}
+.log-score-step button:hover { color: var(--accent-ink); background: var(--accent); }
+.log-bar-row { display: flex; align-items: stretch; gap: 10px; margin-top: 16px; }
+.log-ticks {
+  flex: 1; display: flex; gap: 3px; align-items: flex-end;
+  grid-template-columns: none; margin-top: 0;
+  cursor: ew-resize; touch-action: none; padding: 6px 4px;
+  background: var(--surface-2);
+}
+.log-ticks s {
+  flex: 1; background: #2a332d; height: 16px;
+  transform: skewX(-16deg); text-decoration: none; pointer-events: none;
+}
+.log-ticks s:nth-child(even) { height: 32px; }
+.log-ticks s:nth-child(odd) { height: 24px; }
+.log-ticks s.on { background: var(--accent); }
+.log-eleven {
+  flex: none; width: 56px; background: none; cursor: pointer;
+  border: 1px solid var(--accent); color: var(--accent);
+  font-family: var(--font-display); font-size: var(--text-titulo-card);
+  padding: 0;
+}
+.log-eleven[aria-pressed="true"] {
+  background: var(--accent); color: var(--accent-ink);
+}
+
+/* Entry detail hero + fixed footer (Dan, 2026-12-29): banner
+   bleed behind, portrait cover kept, body scrolls, actions and
+   share live in a fixed footer -- no scrolling to the end of a
+   long review to reach Edit/Share. */
+.modal-overlay:not([hidden]) > .modal.modal-detail {
+  display: flex; flex-direction: column;
+  padding: 0; overflow: hidden;
+}
+.detail-scroll {
+  flex: 1; min-height: 0; overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.detail-hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  min-height: 340px; padding: 28px 32px 32px;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  background: var(--night);
+}
+.detail-hero-mass { position: absolute; inset: 0; z-index: 0; }
+.detail-hero-mass .hero-mass,
+.detail-hero-mass .hero-mass.has-art,
+.detail-hero-mass .hero-mass.has-contained-art { width: 100%; height: 100%; }
+.detail-hero:has(.hero-mass.has-art)::before,
+.detail-hero:has(.hero-mass.has-contained-art)::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    linear-gradient(to right, rgb(5 8 7 / .88) 0%, rgb(5 8 7 / .62) 36%,
+      rgb(5 8 7 / .2) 56%, transparent 72%),
+    linear-gradient(to top, rgb(5 8 7 / .78) 0%, rgb(5 8 7 / .34) 34%, transparent 58%),
+    linear-gradient(to bottom, rgb(5 8 7 / .45) 0%, transparent 28%);
+  -webkit-mask-image: linear-gradient(to right, #000 58%, transparent 78%);
+  mask-image: linear-gradient(to right, #000 58%, transparent 78%);
+}
+.detail-hero > *:not(.detail-hero-mass) { position: relative; z-index: 3; }
+.detail-x {
+  position: absolute; top: 14px; right: 14px; z-index: 4;
+  color: var(--bone); text-shadow: 0 1px 2px rgb(0 0 0 / .95);
+}
+.detail-hero-copy { width: 100%; min-width: 0; }
+/* Cover left of the rating (Dan, 2026-12-29): portrait cover and
+   the big score share one row under title/meta, bottoms aligned.
+   The cover sits outside .detail-rating-row so the player clone
+   of the score never carries it. */
+.detail-cover-rating {
+  display: flex; align-items: flex-end; gap: 20px; margin-top: 18px;
+}
+.detail-hero-copy .eyebrow {
+  color: var(--accent); margin: 0 0 8px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95);
+}
+.modal-detail .detail-hero-copy h2 {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: 52px; line-height: .98; text-transform: uppercase;
+  margin: 0; padding-right: 0; color: var(--bone);
+  text-shadow: 0 2px 0 rgb(0 0 0 / .55); overflow-wrap: anywhere;
+}
+.detail-meta {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--bone); margin-top: 10px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95);
+}
+.modal-detail .detail-cover-rating .detail-rating-row {
+  position: static; margin: 0; width: auto; padding-bottom: 4px;
+  display: flex; align-items: baseline; gap: 8px; pointer-events: none;
+}
+.modal-detail .detail-rating {
+  font-family: var(--font-display); font-size: 84px; line-height: 1;
+  color: var(--accent); text-shadow: 0 4px 24px rgb(0 0 0 / .8);
+  font-variant-numeric: tabular-nums;
+}
+.modal-detail .detail-rating-scale {
+  font-family: var(--font-display); font-size: 20px; color: var(--accent);
+}
+.modal-detail .detail-cover {
+  flex: none; width: 136px; aspect-ratio: 3 / 4;
+  margin: 0; overflow: hidden; border-radius: 0;
+  box-shadow: var(--shadow-hard);
+}
+.modal-detail:has(video) .detail-cover { display: block; }
+.modal-detail .detail-cover > * { width: 100%; height: 100%; }
+.modal-detail .detail-cover img { object-fit: cover; width: 100%; height: 100%; }
+.detail-body { padding: 24px 32px 56px; }
+/* Footer compact + safe bottom padding (Dan, 2026-12-29): every
+   button whole and visible, audience options side by side
+   instead of stacked, no dead space under the last row. The
+   max-height guard keeps a short window usable: the footer
+   scrolls itself rather than pushing buttons off-screen. */
+.detail-foot {
+  flex: none; border-top: 2px solid var(--bone);
+  background: var(--surface-1); padding: 12px 24px 18px;
+  max-height: 46%; overflow-y: auto; overscroll-behavior: contain;
+}
+.detail-foot .detail-actions {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 0;
+  align-items: center;
+}
+.detail-foot .btn { min-height: 40px; }
+.detail-foot .share-bar {
+  margin-top: 10px; padding-top: 10px;
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.detail-foot .audience-picker {
+  display: flex; gap: 8px; flex: none;
+}
+.detail-foot .audience-picker .status-option {
+  min-height: 40px; padding: 8px 12px;
+}
+.modal-detail:has(#detailEditForm:not([hidden])) .detail-foot { display: none; }
+@media (max-width: 640px) {
+  .detail-hero { padding: 24px; min-height: 300px; }
+  .modal-detail .detail-cover { width: 104px; }
+  .modal-detail .detail-hero-copy h2 { font-size: 40px; }
+  .detail-body { padding: 20px 24px 32px; }
+}
+
+/* Date input + calendar modal (Dan, 2026-12-29): one localized
+   input, accent calendar icon, calendar in the system. */
+.log-datewrap { display: flex; gap: 8px; align-items: stretch; }
+.log-datewrap input { flex: 1; min-width: 0; }
+.log-cal-btn {
+  flex: none; width: 48px; display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid rgb(255 255 255 / .38);
+  border-radius: 2px; color: var(--accent); cursor: pointer;
+}
+.log-cal-btn svg { width: 22px; height: 22px; }
+.log-cal-btn:hover { background: var(--accent); color: var(--accent-ink); }
+.log-calendar {
+  border: 0; padding: 20px; width: min(340px, 92vw);
+  background: var(--surface-1); color: var(--bone);
+  box-shadow: var(--shadow-hard);
+}
+.log-calendar::backdrop { background: rgb(0 0 0 / .55); }
+.log-cal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 14px;
+}
+.log-cal-title {
+  margin: 0; font-family: var(--font-display); font-size: 24px;
+  text-transform: uppercase; text-align: center;
+}
+.log-cal-nav {
+  width: 40px; height: 40px; flex: none; cursor: pointer;
+  background: var(--surface-2); color: var(--accent); border: 0;
+  font-size: 24px; line-height: 1;
+}
+.log-cal-nav:hover { background: var(--accent); color: var(--accent-ink); }
+.log-cal-weekdays, .log-cal-grid {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+}
+.log-cal-weekdays span {
+  text-align: center; font-family: var(--font-mono); font-size: 11px;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--faint);
+  padding-bottom: 6px;
+}
+.log-cal-day {
+  height: 40px; background: var(--surface-2); color: var(--bone);
+  border: 0; cursor: pointer; font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.log-cal-day:hover { background: var(--bone); color: #000; }
+.log-cal-day.is-today { box-shadow: inset 0 0 0 2px var(--accent); }
+.log-cal-day.is-selected { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.log-cal-foot {
+  display: flex; justify-content: space-between; margin-top: 16px;
+}
+.log-platform-input[hidden] { display: none; }
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(72%) sepia(68%) saturate(900%) hue-rotate(2deg);
+  cursor: pointer;
+}
+
+/* ---------- Top 10 grid rebuild (Dan, 2026-12-29) ----------
+   His print: covers touching, titles and meta painting over
+   the next column, empty slots narrower than filled cells.
+   Root cause: .top10-cell was display:grid with NO column
+   definition, so its implicit column sized to max-content --
+   the nowrap meta ("28 DE JAN. DE 2024") and long titles made
+   every cell wider than its track and it painted over the
+   neighbour, eating the gap. This final layer owns the whole
+   geometry: fixed responsive columns, every child contained
+   in its column, cover at portrait 2/3, title clamped to two
+   reserved lines, meta = platform symbol + compact date that
+   fits, empty slots in the exact filled-cell geometry. Own
+   and public profile share it. */
+.top-four, .community-top10 { container-type: inline-size; }
+.top-four-grid, .profile-top4-grid,
+.top-four-grid.is-expanded, .profile-top4-grid.is-expanded {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 40px clamp(16px, 2.5cqi, 32px);
+  align-items: start;
+  width: 100%; min-width: 0; max-width: 100%;
+}
+.top10-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  width: 100%; min-width: 0; max-width: 100%;
+}
+.top10-cell > * { min-width: 0; max-width: 100%; }
+.top10-cover-btn {
+  display: block; width: 100%; min-width: 0; max-width: 100%;
+  padding: 0; border: 0; background: none;
+}
+.top10-wrap, .top10-cover-wrap, .top-four-slot {
+  position: relative; display: block;
+  width: 100%; min-width: 0; max-width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+}
+.top-four-slot {
+  display: grid; place-items: center;
+  padding: var(--space-sm); text-align: center;
+  align-self: start;
+}
+.top10-wrap .cover, .top10-wrap > img,
+.top10-cover-wrap .cover, .top10-cover-wrap > img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; max-width: 100%;
+  aspect-ratio: auto; object-fit: cover;
+}
+.top10-rank {
+  position: absolute; z-index: 4; top: 0; left: 0;
+  max-width: 45%; white-space: nowrap; overflow: hidden;
+}
+.top10-wrap .rating-badge, .top10-cover-wrap .rating-badge {
+  position: absolute; z-index: 4; top: 0; right: 0;
+  max-width: 55%; white-space: nowrap; overflow: hidden;
+}
+.top10-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  width: 100%; min-width: 0; max-width: 100%;
+  height: calc(2 * var(--leading-body));
+  margin-top: var(--space-sm);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.top10-meta {
+  display: flex; align-items: center; gap: 6px;
+  width: 100%; min-width: 0; max-width: 100%;
+  margin-top: var(--space-xs);
+  font-size: 11px; letter-spacing: .05em;
+  white-space: nowrap; overflow: hidden;
+}
+.top10-meta .platform-mark { flex: none; }
+.top10-meta .platform-mark svg { width: 16px; height: 16px; }
+.top10-meta .platform-mark img { height: 15px; max-width: 92px; }
+.top10-meta .platform-date {
+  min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.profile-recent-meta { min-width: 0; max-width: 100%; overflow: hidden; }
+.profile-recent-meta .platform-date {
+  min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+/* Narrow container (sidebar open, small window): fewer, wider
+   columns instead of five squeezed ones. Container queries
+   react to the profile column itself, not the viewport. */
+@container (max-width: 780px) {
+  .top-four-grid, .profile-top4-grid,
+  .top-four-grid.is-expanded, .profile-top4-grid.is-expanded {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 36px 20px;
+  }
+}
+@container (max-width: 460px) {
+  .top-four-grid, .profile-top4-grid,
+  .top-four-grid.is-expanded, .profile-top4-grid.is-expanded {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 16px;
+  }
+}
+
+/* Interface size slider (Settings > Appearance): whole-app
+   scale 75-150%, readout under the track. */
+.set-scale-row {
+  display: flex; align-items: center; gap: 10px; min-width: 240px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--faint);
+}
+.set-scale-row input[type="range"] {
+  flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer;
+}
+.set-scale-row input[type="range"]:disabled { cursor: not-allowed; opacity: .5; }
+
+/* ---------- Detail footer, popup search, log row (Dan,
+   2026-12-29 prints) ----------
+   Footer: the bottom was hard to reach -- seven controls wrapped
+   into a self-scrolling footer (max-height 46%). Now a compact
+   fixed grid, no internal scroll: Pin/Edit/Delete, audience +
+   spoiler, Share/Discord/Game page. The body above scrolls; the
+   footer never does, short window included.
+   Popup search: results leaked past the silhouette and the
+   "no game detected" banner sat absolute over the list. The
+   search panel is contained, the list scrolls inside it, and
+   the error routes into the search note while searching (JS).
+   Log row: date/calendar/hours misaligned because the stacked-
+   field margin leaked into the grid's second column. */
+.detail-foot {
+  padding: 10px 20px 14px; max-height: none; overflow: visible;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.detail-foot .detail-actions {
+  display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px;
+  align-items: stretch;
+}
+.detail-foot .detail-actions .btn { width: 100%; padding-inline: 10px; }
+.detail-foot .delete-confirm {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;
+  flex-wrap: wrap;
+}
+.detail-foot .delete-confirm[hidden] { display: none; }
+.detail-foot .share-bar {
+  display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 8px;
+  margin: 0; padding-top: 8px; align-items: stretch;
+  border-top: 1px solid var(--divider, rgb(255 255 255 / .14));
+}
+.detail-foot .share-bar > * { min-width: 0; }
+.detail-foot .share-bar .audience-picker {
+  grid-column: 1 / 3; display: flex; gap: 2px; padding: 2px;
+  background: var(--surface-2);
+}
+.detail-foot .share-bar .audience-picker .status-option {
+  flex: 1; min-height: 36px; padding: 6px 8px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.detail-foot .share-bar > label {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; cursor: pointer; white-space: nowrap;
+}
+.detail-foot .share-bar .btn {
+  width: 100%; min-height: 42px; padding-inline: 8px;
+  white-space: normal; line-height: 1.15;
+}
+/* Share is the primary of the three destinations. */
+.detail-foot .share-bar > .btn:nth-of-type(1) {
+  background: var(--accent); color: var(--accent-ink); font-weight: 700;
+}
+.detail-foot .share-bar .share-cancel { grid-column: 1 / -1; }
+@media (max-height: 640px) {
+  .detail-foot { padding: 8px 16px 10px; gap: 6px; }
+  .detail-foot .btn, .detail-foot .share-bar .btn { min-height: 36px; }
+  .detail-foot .share-bar .audience-picker .status-option { min-height: 32px; }
+  .detail-foot .share-bar > label { min-height: 36px; }
+}
+
+.toast-card .toast-search {
+  overflow: hidden; padding: 14px 20px 18px; gap: 10px;
+  min-height: 0; max-width: 100%;
+}
+.toast-card .toast-search > input {
+  flex: none; width: 100%; min-width: 0; box-sizing: border-box;
+}
+.toast-card .toast-results {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  scrollbar-gutter: stable; padding-right: 2px;
+}
+.toast-card .toast-result {
+  flex: none; width: 100%; min-width: 0; box-sizing: border-box;
+}
+.toast-card .toast-search-note { flex: none; margin: 0; }
+/* Belt to the JS routing: the absolute error banner never paints
+   over the open search list again. */
+.toast-card.is-searching .toast-error { display: none; }
+
+.log-row { align-items: start; }
+.log-row .log-field + .log-field { margin-top: 0; }
+.log-row .log-field > label, .log-row .log-field-label {
+  min-height: 14px; margin-bottom: 8px;
+}
+.log-row .log-field input, .log-row .log-datewrap { height: 52px; }
+.log-row .log-datewrap input { height: 100%; }
+.log-row .log-cal-btn { height: 52px; }
+@media (max-width: 900px) {
+  .log-row .log-field + .log-field { margin-top: 20px; }
+}
+
+/* ---------- Panel geometry, close X, footer (Dan, 2026-12-29
+   prints) ----------
+   Root cause of the cut footer, maximized included: the panel
+   was top:var(--titlebar-h) from the chrome layer but kept
+   height:100% from layout.css (.modal-overlay:not([hidden]) >
+   .modal.modal-detail out-specifies body:has(.app-shell)
+   .modal), so the whole panel ran one titlebar-height past
+   the window bottom and the last footer row sat under the
+   taskbar. The panel now owns the full window height like the
+   page heroes: art bleeds under the transparent titlebar with
+   no black band cutting its continuity, copy reserves the
+   bar's height as top padding, and bottom:0 + height:auto
+   anchors the footer inside the window at every UI scale.
+   The close X is one fixed accent notch, top-left below the
+   titlebar in both panels (hoisted to the panel root in
+   app.js so it never scrolls away with the hero). */
+.modal-overlay:not([hidden]) > .modal.modal-detail,
+.modal-overlay:not([hidden]) > .modal.modal-log {
+  top: 0;
+  bottom: 0;
+  height: auto;
+  max-height: none;
+}
+.detail-hero { padding-top: calc(var(--titlebar-h) + 28px); }
+.log-hero { padding-top: calc(var(--titlebar-h) + 32px); }
+.log-phead { padding-left: 56px; }
+.modal-detail > .detail-x,
+.modal-log > .log-x {
+  position: absolute;
+  top: calc(var(--titlebar-h) + 12px);
+  left: 16px;
+  right: auto;
+  z-index: 8;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
   background: var(--accent);
-  transform: rotate(45deg);
+  color: var(--accent-ink);
+  border: 0;
+  border-radius: 0;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  text-shadow: none;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+.modal-detail > .detail-x:hover,
+.modal-log > .log-x:hover { background: var(--accent-bright); }
+.modal-detail > .detail-x:focus-visible,
+.modal-log > .log-x:focus-visible {
+  background: var(--bone);
+  color: #000;
+  outline: none;
+}
+/* Delete confirm replaces the share rows (JS hides the slot):
+   footer height never grows past the window. */
+#detailShareSlot[hidden] { display: none; }
+.detail-foot {
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+.log-foot {
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
 }

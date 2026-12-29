@@ -26,12 +26,23 @@
   };
 
   function loadIndex() {
+    if (indexCache) return indexCache;
     try {
       const raw = JSON.parse(store.get(INDEX_KEY) || '{}');
-      return raw && typeof raw === 'object' ? raw : {};
-    } catch { return {}; }
+      indexCache = raw && typeof raw === 'object' ? raw : {};
+      return indexCache;
+    } catch { indexCache = {}; return indexCache; }
   }
-  function saveIndex(index) { store.set(INDEX_KEY, JSON.stringify(index)); }
+  /* Index writes are debounced: writing 40 covers used to parse +
+     stringify the whole sidecar 40 times on the render path. */
+  let indexCache = null, indexTimer = null;
+  function saveIndex(index) {
+    indexCache = index;
+    clearTimeout(indexTimer);
+    indexTimer = setTimeout(() => {
+      store.set(INDEX_KEY, JSON.stringify(indexCache || {}));
+    }, 400);
+  }
 
   function openCache() {
     if (!hasCacheStorage) return Promise.resolve(null);
@@ -168,26 +179,130 @@
     catch { return url; }
   }
 
-  /* Idle-time prefetch with bounded concurrency. Fire-and-forget friendly:
-     the returned promise always resolves, never rejects. */
-  function warm(urls) {
-    const queue = [...new Set((Array.isArray(urls) ? urls : []).filter(cacheable))];
-    if (!queue.length) return Promise.resolve();
-    return new Promise((done) => {
-      const start = () => {
-        let next = 0, active = 0;
-        const step = () => {
-          if (next >= queue.length && active === 0) return done();
-          while (active < 4 && next < queue.length) {
-            active++;
-            put(queue[next++]).catch(() => {}).finally(() => { active--; step(); });
-          }
+  /* Intelligent prefetch (Dan, 2026-12-29): art loads before the
+     click, never at the cost of the click. One shared priority
+     queue for every surface -- visible first, probable next
+     (hover/focus intent, search results, the next grid rows),
+     background last -- with hard bounds so it cannot download
+     forever: 3 concurrent, a capped queue, a per-session budget,
+     idle-time starts, and a full stop on save-data / 2g for
+     anything but explicit intent. Covers go through put() (the
+     300px WebP thumbnail cache); banners preload the original
+     into the HTTP cache and decode it, because hero art must
+     never be the thumbnail. Everything dedupes by URL across
+     calls; re-queueing at a higher priority promotes the job. */
+  const PREFETCH = {
+    queue: [],          // {url, kind, priority, seq}
+    queued: new Map(),  // url -> job (promotion + dedupe)
+    seen: new Set(),    // urls already fetched this session
+    active: 0,
+    seq: 0,
+    budget: 420,        // fetches per session, all surfaces
+    scheduled: false,
+  };
+  const CONCURRENCY = 3;
+  const QUEUE_CAP = 240;
+
+  function connectionFrugal() {
+    try {
+      const c = navigator.connection;
+      return Boolean(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || '')));
+    } catch { return false; }
+  }
+
+  function prefetchOne(job) {
+    if (job.kind === 'banner') {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          if (img.decode) img.decode().catch(() => {}).finally(resolve);
+          else resolve();
         };
-        step();
-      };
-      if (typeof requestIdleCallback === 'function') requestIdleCallback(start, { timeout: 2000 });
-      else setTimeout(start, 50);
-    });
+        img.onerror = () => resolve();
+        img.src = job.url;
+      });
+    }
+    return put(job.url).catch(() => {});
+  }
+
+  function pumpPrefetch() {
+    PREFETCH.scheduled = false;
+    while (PREFETCH.active < CONCURRENCY && PREFETCH.queue.length) {
+      /* Background work never competes with a hidden window or a
+         frugal connection; intent (priority >= 3) still runs. */
+      const head = PREFETCH.queue[0];
+      if ((document.hidden || connectionFrugal()) && head.priority < 3) {
+        schedulePrefetch(1200);
+        return;
+      }
+      const job = PREFETCH.queue.shift();
+      PREFETCH.queued.delete(job.url);
+      if (PREFETCH.seen.has(job.url) || PREFETCH.budget <= 0) continue;
+      PREFETCH.seen.add(job.url);
+      PREFETCH.budget -= 1;
+      PREFETCH.active += 1;
+      prefetchOne(job).finally(() => {
+        PREFETCH.active -= 1;
+        pumpPrefetch();
+      });
+    }
+  }
+
+  function schedulePrefetch(delay) {
+    if (PREFETCH.scheduled) return;
+    PREFETCH.scheduled = true;
+    const run = () => pumpPrefetch();
+    if (delay) setTimeout(run, delay);
+    else if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(run, { timeout: 1500 });
+    } else setTimeout(run, 60);
+  }
+
+  /* items: [{url, kind: 'cover'|'banner', priority}] or plain
+     URLs. Priorities: 3 intent (hover/focus), 2 visible/next,
+     1 probable (other screens), 0 background. Fire-and-forget;
+     returns how many jobs were accepted. */
+  function prefetch(items, defaults) {
+    const list = Array.isArray(items) ? items : [];
+    const kind0 = (defaults && defaults.kind) || 'cover';
+    const prio0 = Number(defaults && defaults.priority) || 0;
+    let accepted = 0;
+    for (const item of list) {
+      const url = typeof item === 'string' ? item : item && item.url;
+      if (!cacheable(url) || PREFETCH.seen.has(url)) continue;
+      const kind = (item && item.kind) || kind0;
+      const priority = Math.max(0, Math.min(3,
+        Number(item && item.priority !== undefined ? item.priority : prio0) || 0));
+      const existing = PREFETCH.queued.get(url);
+      if (existing) {
+        if (priority > existing.priority) {
+          existing.priority = priority;
+          existing.kind = kind;
+          PREFETCH.queue.sort((a, b) =>
+            b.priority - a.priority || a.seq - b.seq);
+        }
+        continue;
+      }
+      if (PREFETCH.queue.length >= QUEUE_CAP && priority < 2) continue;
+      const job = { url, kind, priority, seq: PREFETCH.seq++ };
+      PREFETCH.queued.set(url, job);
+      PREFETCH.queue.push(job);
+      accepted += 1;
+    }
+    if (accepted) {
+      PREFETCH.queue.sort((a, b) => b.priority - a.priority || a.seq - b.seq);
+      /* Intent starts now; the rest waits for idle. */
+      if (PREFETCH.queue[0] && PREFETCH.queue[0].priority >= 3) pumpPrefetch();
+      else schedulePrefetch();
+    }
+    return accepted;
+  }
+
+  /* Back-compat: warm(urls) is a low-priority cover prefetch. */
+  function warm(urls) {
+    prefetch(urls, { kind: 'cover', priority: 1 });
+    return Promise.resolve();
   }
 
   /* -> {count, bytes} (bytes approximate, from the index sidecar). */
@@ -209,7 +324,9 @@
       memory.clear();
       cachePromise = null;
       if (hasCacheStorage) await caches.delete(CACHE_NAME).catch(() => {});
-      store.del(INDEX_KEY);
+      indexCache = null;
+    clearTimeout(indexTimer);
+    store.del(INDEX_KEY);
     } catch { /* ignore */ }
   }
 
@@ -225,5 +342,5 @@
   if (typeof requestIdleCallback === 'function') requestIdleCallback(pruneExpired, { timeout: 5000 });
   else setTimeout(pruneExpired, 1000);
 
-  window.SPCoverCache = { get, put, resolve, warm, stats, clear };
+  window.SPCoverCache = { get, put, resolve, warm, prefetch, stats, clear };
 })();

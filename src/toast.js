@@ -106,8 +106,9 @@
       watermark_duration_secs: 5,
       audio_tracks: { game: true, discord: true, mic: true },
       card_author: 'Player',
-      accent_color: 'ultraviolet',
+      accent_color: window.SPAccent ? window.SPAccent.current().id : 'ultraviolet',
       modal_position: 'left-middle',
+      ui_scale_percent: 100,
     },
     phase: 'saving',   // 'saving' | 'saved'
     overlayCounted: false, // overlay_opened emitted for the current card
@@ -246,12 +247,22 @@
         : 'Player',
       accent_color: window.SPAccent.ids.includes(raw.accent_color)
         ? raw.accent_color
-        : window.SPAccent.defaultId,
+        /* Missing/invalid in settings: keep the mirrored colour
+           already on screen instead of snapping to the default. */
+        : window.SPAccent.current().id,
       modal_position: normalizeModalPosition(raw.modal_position),
+      ui_scale_percent: window.HundyScale
+        ? window.HundyScale.normalize(raw.ui_scale_percent)
+        : 100,
     };
     els.card.dataset.origin = state.settings.modal_position;
     els.stage.dataset.origin = state.settings.modal_position;
     window.SPAccent.apply(state.settings.accent_color);
+    // Whole-app scale reaches the popup too (Dan, 2026-12-29);
+    // placeHud below re-measures in the scaled viewport.
+    if (window.HundyScale) {
+      window.HundyScale.apply(state.settings.ui_scale_percent);
+    }
     if (window.SPI18n && ['en', 'pt-BR'].includes(raw.language)) {
       window.SPI18n.set(raw.language);
     }
@@ -792,6 +803,14 @@
   }
 
   function showError(message) {
+    // While the game search is open the absolute error banner
+    // would paint over the results (Dan's print, 2026-12-29):
+    // the message goes to the search note, in flow, instead.
+    if (message && !els.search.hidden) {
+      setSearchNote(message);
+      els.error.hidden = true;
+      return;
+    }
     els.error.textContent = message || '';
     els.error.title = message || '';
     els.error.hidden = !message;
@@ -1196,6 +1215,9 @@
     // a game is picked (or Escape brings the form back).
     els.search.hidden = false;
     els.form.hidden = true;
+    // The stale "no game detected" banner is the thing the user
+    // is fixing right now; it must not cover the results.
+    els.error.hidden = true;
     els.card.classList.add('is-searching');
     els.stage.classList.add('is-searching');
     renderGame();
@@ -1211,6 +1233,9 @@
 
   function closeSearch() {
     els.search.hidden = true;
+    if (!effectiveGame().name && state.clipPath && !state.clipError) {
+      showError('No game detected — click the game above to search for it.');
+    }
     els.card.classList.remove('is-searching');
     els.stage.classList.remove('is-searching');
     if (state.phase === 'saved') {

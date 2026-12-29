@@ -1,6 +1,6 @@
 # Data inventory — what is local, what leaves the PC
 
-Audited from the code on 2026-12-26; account sync added 2026-12-27. This is the source the privacy
+Audited from the code on 2026-12-26; account sync added 2026-12-27; shared hours/finished date added 2026-12-29. This is the source the privacy
 policy (docs/PRIVACY.md) summarizes. Update it whenever a data flow
 changes; a flow not listed here should not exist.
 
@@ -30,10 +30,11 @@ storage like cookies:
 | `hundy.analytics_choice` | `on`/`off` | Analytics consent record. |
 | `hundy.analytics_id` | Random UUID, created only after opt-in | Anonymous analytics id. Deleted on opt-out. |
 | `hundy.analytics_queue` | Queued analytics events (max 100, 7-day expiry) | Offline batching. Deleted on opt-out. |
-| `hundy.igdb.client_id` / `.client_secret` / `.token` | User's own Twitch/IGDB key + OAuth token | Catalog search (docs/CATALOG.md). Only sent to Twitch/IGDB. Removing the key in Settings deletes them. |
+| `hundy.igdb.client_id` / `.client_secret` / `.token` | User's own Twitch/IGDB key (signed-out fallback) | Catalog search fallback (docs/CATALOG.md); signed-in search uses the `igdb-search` proxy with server-side credentials. Own key only sent to Twitch/IGDB. Removing the key in Settings deletes it. |
 | `hundy.discord_notify` | `on`/`off` | Whether shared endings announce in linked Discord channels. |
+| `hundy.friends-seen.<account id>` | `1` | The Friends "New" badge was seen by that account on this PC. Local only, never sent anywhere. |
 | Cover thumbnail cache | Cache Storage `hundy-covers-v1` (WebP, 300px, 90-day TTL) | Fast/offline covers. Clearable in Settings. |
-| Catalog search cache | Recent IGDB results (7 days) | Instant repeat searches; queries only go to IGDB when searching. |
+| Catalog search cache | Recent IGDB results (7 days) | Instant repeat searches; search text only leaves the device when searching (signed in: to the Hundy proxy, which forwards to IGDB and caches public results 10 min; signed out with own keys: to IGDB directly). |
 
 ## Supabase (community backend) — only after Discord sign-in
 
@@ -60,6 +61,7 @@ by design, `service_role` never ships in the app):
 | `entries` extra fields (012) | platform, external_media_url/kind (YouTube/Streamable/Vimeo link the user pasted) | Same visibility as the shared entry; embed loads from the provider |
 | `discord_links` / `discord_link_codes` (012) | Linked guild/channel ids+names; one-use 15-min link codes | Owner only; bot token is a server secret, never in the app. Only explicitly shared endings are announced (docs/DISCORD-BOT.md) |
 | `entries.igdb_id` / `cover_url` (013) | Catalog game id + allowlisted cover URL on shared posts | Same visibility as the shared entry; feeds the game page aggregates (public posts only) |
+| `entries.hours_played` / `finished_at` (018) | Hours played (when recorded) + finished date on shared posts | Same visibility as the shared entry; shown on the feed post, public profile (stats sum + recent endings) and game page finished-by/reviews. Sent only by the explicit share; pre-018 shared rows are backfilled by the client once per session from the local diary (already-shared rows only, audience unchanged) — never copied server-side from the private `diary_entries` sync table |
 | `diary_entries.igdb_id` / `shelf_items.igdb_id` (013) | Catalog game id in private sync | Owner only; never read by any aggregate |
 | `game_wants` (013) | Explicit public want/playing mark per game (button on the game page) | Owner reads own rows; everyone else sees counts only via `game_stats()` |
 

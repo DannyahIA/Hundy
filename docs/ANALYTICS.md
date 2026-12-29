@@ -1,8 +1,11 @@
-# Analytics — named events, opt-in, no content
+# Analytics — opt-in everywhere, named events in the app
 
-Hundy is local-first, so analytics is built to be boring to audit:
-one file (`src/analytics.js`), a closed event taxonomy, no SDK, no
-autocapture, and nothing sent until the person says yes.
+Hundy is local-first, so analytics is built to be boring to audit.
+The desktop app: one file (`src/analytics.js`), a closed event
+taxonomy, no SDK, no autocapture, and nothing sent until the
+person says yes. The official website is the one deliberate
+exception, documented at the end: full PostHog behind a cookie
+banner, SDK loaded only after acceptance.
 
 ## How it turns on
 
@@ -105,7 +108,7 @@ overnight correctly shows no new `app_opened` the next day. `draft_created` fire
 the provisional draft written at clip-saved only becomes a rescue
 draft then, so overlay saves never inflate it.
 
-## Never collected
+## Never collected (desktop app)
 
 Game names, list names or Steam appids (an appid still reveals what someone
 played), reviews, clips or clip metadata, file paths, usernames,
@@ -123,3 +126,39 @@ There is no autocapture and no session replay.
   hotkey flow is not the main path, the tray story needs work.
 - Community appetite: `community_feed_viewed` (public) vs
   `clip_shared` with `audience=public`.
+
+## Official website (site/analytics.js)
+
+The GitHub Pages site uses the **same PostHog project** as the app,
+so site visit → `download_clicked` → `app_opened` is one funnel;
+every site event carries `surface=website`. A separate project
+would split that funnel and double the dashboards for no privacy
+gain — revisit only if a web app ships.
+
+Consent design, no dark patterns:
+
+- Banner in English and Portuguese (Brazil), following the page
+  language; Accept and Decline have identical size and styling.
+- The PostHog SDK script is injected **only after acceptance**
+  (or on later visits with a stored acceptance). Declined, or
+  Global Privacy Control / Do Not Track with no stored choice:
+  zero requests to PostHog, no banner nagging.
+- The choice persists in `localStorage` (`hundy-site-consent`,
+  versioned) and can be changed any time via "Cookie settings"
+  in the footer. Revoking opts out, stops recording, clears
+  PostHog cookies/storage and reloads without the SDK.
+
+With acceptance: page views/page-leave, autocapture (copied text
+off), heatmaps (`capture_heatmaps`), session replay with
+`maskAllInputs: true` and `maskTextSelector: '*'` (all text and
+inputs hidden), console-log recording off, person profiles
+identified-only, plus named `download_clicked` / `cta_clicked`
+(placement and language only) and `site_consent_granted`.
+
+Panel flips required once (code alone is not enough): enable
+**Record user sessions** in Project settings → Session replay
+(sample rate and retention there; privacy text promises replays
+up to 30 days), and enable heatmap capture in Project settings →
+Heatmaps, listing the site URLs on the free plan (up to 3 pages:
+home, terms, privacy). Add the site to authorized URLs for the
+toolbar.

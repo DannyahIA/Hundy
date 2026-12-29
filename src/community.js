@@ -8,6 +8,110 @@
   const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text || '', className: cls || '' });
   const configured = () => Boolean(cfg.url && cfg.key);
 
+  /* Profile meta (Dan, 2026-12-29): black-and-white platform
+     symbol + date only, same as the own profile. No "clip
+     saved". Rating text follows the language (8,2 in pt-BR). */
+  const ratingText = (value) => {
+    const v = Number(value);
+    if (!Number.isFinite(v)) return '–';
+    const text = v >= 11 ? '11' : v.toFixed(1).replace(/\.0$/, '');
+    return (window.SPI18n && window.SPI18n.current() === 'pt-BR')
+      ? text.replace('.', ',') : text;
+  };
+  /* Shared hours + finished date (018): the diary already had
+     both, the shared copy never carried them, so the public
+     profile summed a column that did not exist and showed 0.
+     Validation mirrors the core (hours > 0 and <= 10000, one
+     decimal; finished_at a real YYYY-MM-DD date with an optional
+     THH:MM:SS(.fff)(Z|offset) time, <= 40 chars like the private
+     sync column). Anything else becomes null instead of failing
+     the share or tripping the database check. */
+  const sharedHours = (value) => {
+    const n = typeof value === 'number' ? value
+      : typeof value === 'string' && value.trim()
+        ? Number(value.trim().replace(',', '.')) : NaN;
+    if (!Number.isFinite(n)) return null;
+    const rounded = Math.round(n * 10) / 10;
+    return rounded > 0 && rounded <= 10000 ? rounded : null;
+  };
+  const sharedFinishedAt = (value) => {
+    if (typeof value !== 'string') return null;
+    const text = value.trim();
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?$/
+      .exec(text);
+    if (!m || text.length > 40) return null;
+    const [year, month, day] = [+m[1], +m[2], +m[3]];
+    const probe = new Date(Date.UTC(year, month - 1, day));
+    if (probe.getUTCFullYear() !== year ||
+        probe.getUTCMonth() !== month - 1 ||
+        probe.getUTCDate() !== day) return null;
+    if (m[4] !== undefined &&
+        (+m[4] > 23 || +m[5] > 59 || +m[6] > 60)) return null;
+    return text;
+  };
+  /* A date-only finished_at is a calendar day, not an instant:
+     new Date('2026-12-29') is UTC midnight and renders as the
+     28th in pt-BR. Parse the day as local; datetimes keep their
+     own offset semantics. */
+  const finishedDate = (value) => {
+    const text = sharedFinishedAt(value);
+    if (!text) return null;
+    if (text.length === 10) {
+      const [year, month, day] = text.split('-').map(Number);
+      return new Date(year, month - 1, day);
+    }
+    const parsed = new Date(text);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+  const localizedDecimal = (value) => {
+    const rounded = Math.round(Number(value) * 10) / 10;
+    const text = Number.isInteger(rounded)
+      ? String(rounded) : rounded.toFixed(1);
+    return (window.SPI18n && window.SPI18n.current() === 'pt-BR')
+      ? text.replace('.', ',') : text;
+  };
+  const hoursText = (value) => {
+    const hours = sharedHours(value);
+    return hours === null ? '' : localizedDecimal(hours) + 'h';
+  };
+  const platformDateMeta = (entry, cls, includeHours) => {
+    const meta = el('span', '', cls);
+    if (window.SPPlatform) {
+      meta.append(window.SPPlatform.mark(entry.platform, entry));
+    }
+    const parsed = finishedDate(entry.finished_at);
+    if (parsed && !Number.isNaN(parsed.getTime())) {
+      const locale = window.SPI18n ? window.SPI18n.locale() : undefined;
+      const full = parsed.toLocaleDateString(locale,
+        { month: 'short', day: 'numeric', year: 'numeric' });
+      /* Top 10 columns are narrow: compact date, full in title,
+         same as the own profile. */
+      let text = full;
+      if (cls.includes('top10-meta')) {
+        const parts = new Intl.DateTimeFormat(locale,
+          { month: 'short', day: 'numeric', year: 'numeric' })
+          .formatToParts(parsed);
+        const pick = (type) =>
+          (parts.find((p) => p.type === type) || {}).value || '';
+        const pt = window.SPI18n && window.SPI18n.current() === 'pt-BR';
+        text = pt
+          ? pick('day') + ' ' + pick('month').replace(/\.$/, '') +
+            ' ' + pick('year')
+          : pick('month') + ' ' + pick('day') + ', ' + pick('year');
+      }
+      const date = el('span', text, 'platform-date');
+      date.title = full;
+      meta.append(date);
+    }
+    /* Recent endings have room for the hours; the narrow Top 10
+       meta stays platform + date only. */
+    if (includeHours && hoursText(entry.hours_played)) {
+      meta.append(el('span', '· ' + hoursText(entry.hours_played),
+        'platform-hours'));
+    }
+    return meta;
+  };
+
   /* One friendly sentence per failure kind; details stay in console. */
   const friendly = (e) => {
     const m = String(e?.message || e || '');
@@ -70,28 +174,19 @@
     } catch { return null; }
   };
 
-  async function session(retried) {
-    const s = load();
-    if (!configured() || !s) throw new Error('Sign in with Discord in Settings first.');
+  const SESSION_ERRORS = {
+    'signed-out': 'Sign in with Discord in Settings first.',
+    unreadable: 'Session is unreadable. Sign out and in again in Settings.',
+    network: 'Network unreachable while refreshing the session.',
+    expired: 'Session expired. Sign out and in again in Settings.',
+  };
+  async function session() {
+    if (!configured() || !load()) throw new Error(SESSION_ERRORS['signed-out']);
     if (window.SPTerms && !(await window.SPTerms.ask())) {
       throw new Error('Community needs the Terms of Use. Your diary works without them.');
     }
-    let claims;
-    try {
-      claims = JSON.parse(atob(s.access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    } catch { throw new Error('Session is unreadable. Sign out and in again in Settings.'); }
-    if (claims.exp * 1000 > Date.now() + 60000) return { ...s, id: claims.sub };
-    if (retried) throw new Error('Session expired. Sign out and in again in Settings.');
-    const res = await fetch(cfg.url + '/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST', headers: { apikey: cfg.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: s.refresh }),
-      signal: AbortSignal.timeout(8000),
-    }).catch(() => { throw new Error('Network unreachable while refreshing the session.'); });
-    if (!res.ok) throw new Error('Session expired. Sign out and in again in Settings.');
-    const d = await res.json().catch(() => null);
-    if (!d?.access_token) throw new Error('Session expired. Sign out and in again in Settings.');
-    localStorage.setItem('hundy.session', JSON.stringify({ ...s, access: d.access_token, refresh: d.refresh_token || s.refresh }));
-    return session(true);
+    try { return await window.HundySession.fresh(); }
+    catch (e) { throw new Error(SESSION_ERRORS[e.reason] || SESSION_ERRORS.expired); }
   }
   async function call(path, { method = 'GET', body, headers = {}, raw, signal } = {}) {
     const s = await session();
@@ -133,6 +228,72 @@
   const igdbId = (v) => {
     const id = Number(v);
     return Number.isInteger(id) && id > 0 ? id : null;
+  };
+  /* Unified identity: Steam appid preferred, IGDB second. The
+     legacy `appid` spelling is the same Steam id. */
+  const steamId = (g) => igdbId(g?.steam_appid ?? g?.appid);
+  /* Canonical title for catalog complement matching: trailing
+     roman numerals read as digits, so Steam's "Path of Exile 2"
+     matches IGDB's "Path of Exile II" (same rule as catalog.js). */
+  const canonicalGameTitle = (name) => {
+    const roman = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6',
+      vii: '7', viii: '8', ix: '9', x: '10' };
+    return String(name || '').toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ')
+      .map((token, i) => (i > 0 && roman[token]) || token).join(' ');
+  };
+
+
+  /* Profile covers (Dan, 2026-12-29: "e as capas do perfil?").
+     Recent endings and Top 10 hand-rolled an <img> from
+     cover_url alone: a shared row whose cover_url is null (older
+     share, local Steam art stripped on share, IGDB match added
+     later) rendered an empty slab even when steam_appid could
+     derive the whole Steam chain, and the fallback monogram had
+     no designed plate behind it. Use app.js createCover -- same
+     chain, cache and monogram as Diary/own Top 10. IGDB-only
+     rows with no cover_url cannot derive art from igdb_id alone,
+     so enrich from the catalog by identity-safe match (same
+     igdb_id + title agrees, or exact canonical title with no
+     conflicting id); failure keeps the designed monogram. */
+  const profileCover = (entry, className) => {
+    const name = entry?.game_name || entry?.name || 'Untitled game';
+    let thumb;
+    if (window.SPCover?.create) {
+      thumb = window.SPCover.create(okImage(entry?.cover_url, COVER_HOSTS),
+        name, className, steamId(entry));
+    } else {
+      thumb = el('span', '', className);
+      const fallback = el('span', '', 'cover-fallback');
+      fallback.append(el('span',
+        ((name || '').match(/\p{L}/u)?.[0] || 'S').toUpperCase(),
+        'cover-monogram'));
+      thumb.append(fallback);
+      thumb.classList.add('no-art');
+    }
+    if (!okImage(entry?.cover_url, COVER_HOSTS) && !steamId(entry) &&
+        window.SPCatalog?.canSearch?.()) {
+      const wanted = canonicalGameTitle(name);
+      const id = igdbId(entry?.igdb_id);
+      Promise.race([
+        window.SPCatalog.search(name),
+        new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
+      ]).then((results) => {
+        if (!Array.isArray(results) || !thumb.isConnected) return;
+        const titleAgrees = (g) => canonicalGameTitle(g?.name) === wanted;
+        const match = results.find((g) => id && igdbId(g?.igdb_id) === id &&
+            titleAgrees(g) && okImage(g.cover_url, COVER_HOSTS)) ||
+          results.find((g) => titleAgrees(g) &&
+            (!id || !igdbId(g?.igdb_id) || igdbId(g.igdb_id) === id) &&
+            okImage(g.cover_url, COVER_HOSTS));
+        if (!match || !window.SPCover?.create) return;
+        const next = window.SPCover.create(
+          okImage(match.cover_url, COVER_HOSTS), name, className,
+          steamId(match));
+        thumb.replaceWith(next);
+      }).catch(() => { /* monogram stays, honestly */ });
+    }
+    return thumb;
   };
 
   /* Soft delete (Dan, 2026-12-26): deleting a shared post sets
@@ -244,6 +405,101 @@
       if (e.code !== 'PGRST202' && !migration008) migration008 = null;
     }
     return migration008;
+  }
+  /* One-time-per-session backfill (018): rows shared before the
+     columns existed have null hours/finished_at. Fill ONLY those
+     gaps, ONLY on rows that are already shared (owner = me,
+     deleted_at null, visibility friends/public), from the local
+     diary entry with the same id. The PATCH carries just the two
+     fields and is guarded by the row's current visibility, so
+     the audience never changes and a private entry is never
+     published by this. A non-null shared value is never
+     overwritten or cleared here — editing/re-sharing is the
+     explicit path for that, and this PC's diary may be older
+     than a share made elsewhere. Soft-deleted rows and deleted
+     local entries are skipped. Any failure (018 not run yet,
+     offline, terms declined) is a named console warning only:
+     the feed and the diary never wait on an error from this. */
+  let sharedHoursBackfill = null;
+  let sharedHoursBackfillFor = null;
+  const sessionSubject = () => {
+    try {
+      const claims = JSON.parse(atob(load().access.split('.')[1]
+        .replace(/-/g, '+').replace(/_/g, '/')));
+      return claims.sub || null;
+    } catch { return null; }
+  };
+  function backfillSharedHours() {
+    if (!configured() || !load()) return Promise.resolve(0);
+    const subject = sessionSubject();
+    if (sharedHoursBackfill && sharedHoursBackfillFor === subject) {
+      return sharedHoursBackfill;
+    }
+    sharedHoursBackfillFor = subject;
+    sharedHoursBackfill = (async () => {
+      const me = (await session()).id;
+      const shared = [];
+      for (let offset = 0; ; offset += 1000) {
+        const page = rows(await call(
+          '/rest/v1/entries?select=id,visibility,hours_played,finished_at' +
+          '&owner=eq.' + encodeURIComponent(me) +
+          '&deleted_at=is.null&order=id.asc&limit=1000&offset=' + offset));
+        shared.push(...page);
+        if (page.length < 1000) break;
+      }
+      const localById = new Map(
+        rows(await api.core.invoke('list_entries'))
+          .filter((e) => e && typeof e.id === 'string' && !e.deleted_at)
+          .map((e) => [e.id, e]));
+      const patches = [];
+      shared.forEach((row) => {
+        if (row.visibility !== 'friends' && row.visibility !== 'public') return;
+        const local = localById.get(row.id);
+        if (!local) return;
+        const patch = {};
+        const hours = sharedHours(local.hours_played);
+        if (hours !== null && sharedHours(row.hours_played) === null) {
+          patch.hours_played = hours;
+        }
+        const finished = sharedFinishedAt(local.finished_at);
+        if (finished && !sharedFinishedAt(row.finished_at)) {
+          patch.finished_at = finished;
+        }
+        if (Object.keys(patch).length) patches.push({ row, patch });
+      });
+      let patched = 0;
+      for (let i = 0; i < patches.length; i += 8) {
+        const results = await Promise.allSettled(
+          patches.slice(i, i + 8).map(({ row, patch }) => call(
+            entryQuery({ owner: me, id: row.id }) +
+            '&deleted_at=is.null&visibility=eq.' + row.visibility,
+            { method: 'PATCH', body: patch })));
+        results.forEach((result, j) => {
+          if (result.status === 'fulfilled') patched += 1;
+          else console.warn('[community] shared hours backfill row skipped',
+            patches[i + j].row.id, result.reason);
+        });
+      }
+      if (patched) {
+        console.info('[community] shared hours backfill (018): filled',
+          patched, 'already-shared entries');
+      }
+      return patched;
+    })().catch((e) => {
+      console.warn('[community] shared hours backfill skipped ' +
+        '(run supabase/018_shared_hours.sql if the columns are missing)', e);
+      return 0;
+    });
+    return sharedHoursBackfill;
+  }
+  /* Kick it at startup when the terms are already accepted, so
+     other people see the hours even if this session never opens
+     Community; show() awaits the same promise. Without accepted
+     terms nothing asks here — opening Community is the moment
+     that may ask, exactly like the rest of the feed. */
+  if (configured() && load() &&
+      (!window.SPTerms || window.SPTerms.accepted())) {
+    backfillSharedHours();
   }
   /* Signed media URLs, cached for the session (they live 1h).
      Feed cards load media only near the viewport, so a long feed
@@ -380,10 +636,13 @@
      1. Clip upload fails (bucket missing = 002 not run, ffmpeg
         prepare fails, file too big): share the entry without the
         clip and say so, instead of losing the whole share.
-     2. `visibility` column missing (003 not run): retry without
-        it; the entry lands friends-only under the base RLS.
-     3. `clip_path` column missing (002 not run): retry without it.
-     4. Profile row missing (signed up before the trigger, or the
+     2. A newer column missing (002/003/006/012/013/017/018 not
+        run): strip exactly the named columns and retry, as many
+        rounds as the server names them, noting each migration.
+        Without `visibility` the entry lands friends-only under
+        the base RLS; without hours_played/finished_at (018) it
+        shares as before and the note names the file.
+     3. Profile row missing (signed up before the trigger, or the
         trigger never landed): try to create it (005 grants this);
         if that is refused too, name the migration to run.
      Returns { clip: bool, visibility: string|null } for the label. */
@@ -530,7 +789,8 @@
       }
     }
     const external = window.SPMedia?.parse(entry.external_media_url);
-    const body = { owner: s.id, id: entry.id, appid: entry.appid ?? null, game_name: entry.game_name,
+    const body = { owner: s.id, id: entry.id, appid: steamId(entry),
+      steam_appid: steamId(entry), game_name: entry.game_name,
       rating: entry.rating, review: (entry.review || '').slice(0, 280), spoiler,
       visibility: visibility || 'friends', clip_path: clipPath,
       screenshot_path: shotPath,
@@ -539,60 +799,90 @@
       cover_url: okImage(entry.cover_url, COVER_HOSTS),
       external_media_url: external ? external.url : null,
       external_media_kind: external ? external.kind : null,
+      /* Hours + finished date ride the same explicit share, under
+         the same visibility/RLS as the rest of the row (018).
+         Private entries never reach share() at all. */
+      hours_played: sharedHours(entry.hours_played),
+      finished_at: sharedFinishedAt(entry.finished_at),
       updated_at: new Date().toISOString(), deleted_at: null };
     progress('Posting…');
     const post = (payload) => call('/rest/v1/entries?on_conflict=owner,id', {
       method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: payload,
     });
-    try {
-      await post(body);
-      renderRecentlyDeleted().catch(() => {});
-      return { clip: Boolean(clipPath), screenshot: Boolean(shotPath), visibility: body.visibility, clipNote: clipNote || shotNote };
-    } catch (e) {
-      /* 012/013 columns missing: strip exactly the named ones and
-         retry once. The share itself must not die on a migration
-         the user has not run yet. */
-      const newer = ['external_media_url', 'external_media_kind',
-        'platform', 'igdb_id', 'cover_url'];
-      const missing = newer.filter((col) => missingColumn(e, col) ||
-        new RegExp(col).test(String(e.serverMessage || '')));
-      if (missing.length &&
-          (e.code === 'PGRST204' || e.code === '42703')) {
-        const rest = { ...body };
-        missing.forEach((col) => delete rest[col]);
-        await post(rest);
-        return { clip: Boolean(clipPath), screenshot: Boolean(shotPath), visibility: body.visibility,
-          clipNote: 'shared without ' + missing.join('/') +
-            ' (run supabase/012_discord_bot_media.sql and 013_game_page.sql)' };
+    /* Missing-column ladder: strip exactly the columns the server
+       names and retry, round after round (PostgREST names one at
+       a time, so 018 missing on top of 013 missing used to kill
+       the retry). The share itself must not die on a migration
+       the user has not run yet; each stripped group names its
+       file in the note. */
+    const columnMigration = {
+      clip_path: '002_clips.sql',
+      visibility: '003_public_feed.sql',
+      screenshot_path: '006_screenshots.sql',
+      external_media_url: '012_discord_bot_media.sql',
+      external_media_kind: '012_discord_bot_media.sql',
+      platform: '012_discord_bot_media.sql',
+      igdb_id: '013_game_page.sql',
+      cover_url: '013_game_page.sql',
+      steam_appid: '017_unified_game_identity.sql',
+      hours_played: '018_shared_hours.sql',
+      finished_at: '018_shared_hours.sql',
+    };
+    const payload = { ...body };
+    const stripped = [];
+    for (;;) {
+      try {
+        await post(payload);
+        break;
+      } catch (e) {
+        const missing = Object.keys(columnMigration).filter((col) =>
+          col in payload && (missingColumn(e, col) ||
+            ((e.code === 'PGRST204' || e.code === '42703') &&
+              String(e.serverMessage || '').includes(col))));
+        if (!missing.length) {
+          if (e.code === '23503') {
+            throw new Error('Your community profile is missing. Run migration 005_profile_favorites.sql in the Supabase SQL editor, then share again.');
+          }
+          if (e.status) throw clipStageError('post',
+            'posting the entry was refused by the server (' + (e.code || e.status) + ')' +
+            (e.serverMessage ? ': ' + e.serverMessage : ''), e);
+          throw clipStageError('post', 'posting the entry did not reach the server: ' + e.message, e);
+        }
+        missing.forEach((col) => { delete payload[col]; stripped.push(col); });
       }
-      if (missingColumn(e, 'visibility')) {
-        const { visibility: _v, ...rest } = body;
-        try {
-          await post(rest);
-          return { clip: Boolean(clipPath), screenshot: Boolean(shotPath), visibility: null, clipNote: clipNote || shotNote,
-            note: 'public feed is not set up yet (supabase/003_public_feed.sql), so this went to friends only' };
-        } catch (e2) { e = e2; }
-      }
-      if (missingColumn(e, 'screenshot_path')) {
-        const { screenshot_path: _s, ...rest } = body;
-        await post(rest);
-        return { clip: Boolean(clipPath), screenshot: false, visibility: body.visibility,
-          clipNote: 'the screenshot stayed local (supabase/006_screenshots.sql)' };
-      }
-      if (missingColumn(e, 'clip_path')) {
-        const { clip_path: _c, ...rest } = body;
-        await post(rest);
-        return { clip: false, visibility: body.visibility,
-          clipNote: 'clip storage is not set up yet (supabase/002_clips.sql)' };
-      }
-      if (e.code === '23503') {
-        throw new Error('Your community profile is missing. Run migration 005_profile_favorites.sql in the Supabase SQL editor, then share again.');
-      }
-      if (e.status) throw clipStageError('post',
-        'posting the entry was refused by the server (' + (e.code || e.status) + ')' +
-        (e.serverMessage ? ': ' + e.serverMessage : ''), e);
-      throw clipStageError('post', 'posting the entry did not reach the server: ' + e.message, e);
     }
+    renderRecentlyDeleted().catch(() => {});
+    const notes = [clipNote || shotNote];
+    if (stripped.includes('clip_path')) {
+      notes.push('clip storage is not set up yet (supabase/002_clips.sql)');
+    }
+    if (stripped.includes('screenshot_path')) {
+      notes.push('the screenshot stayed local (supabase/006_screenshots.sql)');
+    }
+    const sharedWithout = (cols, files) => {
+      const named = cols.filter((col) => stripped.includes(col));
+      if (named.length) {
+        notes.push('shared without ' + named.join('/') +
+          ' (run ' + files + ')');
+      }
+    };
+    sharedWithout(['external_media_url', 'external_media_kind', 'platform'],
+      'supabase/012_discord_bot_media.sql');
+    sharedWithout(['igdb_id', 'cover_url'],
+      'supabase/013_game_page.sql');
+    sharedWithout(['steam_appid'],
+      'supabase/017_unified_game_identity.sql');
+    sharedWithout(['hours_played', 'finished_at'],
+      'supabase/018_shared_hours.sql');
+    return {
+      clip: Boolean(clipPath) && 'clip_path' in payload,
+      screenshot: Boolean(shotPath) && 'screenshot_path' in payload,
+      visibility: 'visibility' in payload ? body.visibility : null,
+      clipNote: notes.filter(Boolean).join('; ') || null,
+      ...('visibility' in payload ? {} : {
+        note: 'public feed is not set up yet (supabase/003_public_feed.sql), so this went to friends only',
+      }),
+    };
   }
   async function toDiscord(entry) {
     const hook = localStorage.getItem('hundy.webhook') || '';
@@ -676,17 +966,17 @@
     window.SPAnalytics?.track('clip_shared', { audience: 'friends', destination: 'discord', has_clip: Boolean(entry.clip_path) });
     b.textContent = 'Sent';
   });
-  const gamePageButton = btn('Game page', async (b) => {
-    const entry = await current();
-    if (!igdbId(entry.igdb_id)) {
-      b.textContent = 'No catalog match yet';
-      setTimeout(() => { b.textContent = 'Game page'; }, 2400);
-      return;
-    }
-    await openGamePage(entry);
+  const gamePageButton = btn('Game page', async () => {
+    /* Always opens the page: without an IGDB match the page
+       itself explains why there is no aggregate yet and how to
+       get one, instead of a transient button label that reads
+       as a dead click. */
+    await openGamePage(await current());
   });
   bar.append(audience, shareButton, cancelButton, discordButton, gamePageButton, label);
-  readonly.append(bar);
+  /* Fixed footer slot (Dan, 2026-12-29): actions reachable
+     without scrolling to the end of a long review. */
+  (document.getElementById('detailShareSlot') || readonly).append(bar);
   /* Default audience (Settings): community preselects Community,
      friends preselects Friends, offline preselects Friends for the
      manual override — the default governs auto-posting, it never
@@ -751,6 +1041,35 @@
     askBar.append(row);
     document.body.append(askBar);
   }
+  /* Log/edit panel audience (Dan, 2026-12-29): the panel's
+     Private/Friends/Community seg is real. Edit re-shares with
+     the chosen audience + spoiler; Private unshares the row. */
+  async function unshare(entry) {
+    if (!configured() || !load()) return;
+    const s = await session();
+    await call('/rest/v1/entries?owner=eq.' + encodeURIComponent(s.id) +
+      '&id=eq.' + encodeURIComponent(entry.id), { method: 'DELETE' });
+  }
+  window.SPCommunityShare = {
+    share: async (entry, spoiler, audience) => {
+      if (!configured() || !load()) return null;
+      const result = await share(entry, spoiler,
+        audience === 'public' ? 'public' : 'friends');
+      window.SPAnalytics?.track('clip_shared', {
+        audience: audience === 'public' ? 'public' : 'friends',
+        destination: 'community', has_clip: result.clip,
+      });
+      window.SPDiscordBot?.notify({ entry_id: entry.id,
+        title: entry.game_name, rating: entry.rating,
+        review_excerpt: (entry.review || '').slice(0, 280),
+        cover_url: entry.cover_url || null,
+        external_media_url: entry.external_media_url || null,
+        platform: entry.platform || null,
+        audience: audience === 'public' ? 'public' : 'friends' });
+      return result;
+    },
+    unshare,
+  };
   const eventApi = api.event;
   if (eventApi?.listen) {
     eventApi.listen('hundy://entry-saved', async (event) => {
@@ -761,6 +1080,34 @@
       defaultAudience = st.share_audience || 'friends';
       const entry = rows(await api.core.invoke('list_entries')).find((e) => e.id === entryId);
       if (!entry) return;
+      /* One-shot intent from the log panel (audience + spoiler
+         chosen there) beats the settings default and the ask. */
+      let pending = null;
+      try {
+        pending = JSON.parse(localStorage.getItem('hundy.pendingShare'));
+        if (pending && (pending.game_name !== entry.game_name ||
+            Date.now() - pending.at > 10 * 60000)) pending = null;
+        if (pending) localStorage.removeItem('hundy.pendingShare');
+      } catch { pending = null; }
+      if (pending) {
+        if (pending.audience === 'private') return;
+        try {
+          const result = await share(entry, pending.spoiler !== false,
+            pending.audience === 'public' ? 'public' : 'friends');
+          window.SPAnalytics?.track('clip_shared', {
+            audience: pending.audience === 'public' ? 'public' : 'friends',
+            destination: 'community', has_clip: result.clip,
+          });
+          window.SPDiscordBot?.notify({ entry_id: entry.id,
+            title: entry.game_name, rating: entry.rating,
+            review_excerpt: (entry.review || '').slice(0, 280),
+            cover_url: entry.cover_url || null,
+            external_media_url: entry.external_media_url || null,
+            platform: entry.platform || null,
+            audience: pending.audience === 'public' ? 'public' : 'friends' });
+        } catch (e) { console.warn('[community] panel share failed (manual share still works)', e); }
+        return;
+      }
       if (!st.share_audience_asked) { askAudience(entry); return; }
       if (st.share_audience === 'offline') return;
       try {
@@ -795,7 +1142,8 @@
       if (favorites.length) {
         const favRows = favorites.slice(0, 10).map((e, i) => ({
           owner: s.id, entry_id: e.id, position: i,
-          game_name: e.game_name, appid: e.appid ?? null,
+          game_name: e.game_name, appid: steamId(e),
+          steam_appid: steamId(e),
           cover_url: okImage(e.cover_url, COVER_HOSTS), rating: e.rating,
           igdb_id: igdbId(e.igdb_id),
           updated_at: new Date().toISOString(),
@@ -805,10 +1153,12 @@
             await call('/rest/v1/profile_favorites',
               { method: 'POST', body: rowsToPost });
           } catch (e) {
-            if (!missingColumn(e, 'igdb_id')) throw e;
+            if (!missingColumn(e, 'igdb_id') &&
+                !missingColumn(e, 'steam_appid')) throw e;
             await call('/rest/v1/profile_favorites', {
               method: 'POST',
-              body: rowsToPost.map(({ igdb_id, ...rest }) => rest),
+              body: rowsToPost.map(
+                ({ igdb_id, steam_appid, ...rest }) => rest),
             });
           }
         };
@@ -865,6 +1215,51 @@
   view.hidden = true;
   main.append(view);
   let mode = 'community'; // 'community' | 'friends'
+  /* Navigation origin for the game page (Dan, 2026-12-29):
+     Back returns to the tab/screen it was opened from -- Diary,
+     Discover, Shelf, a profile, the feed -- with scroll, never
+     always Community. communityScreen remembers which community
+     surface is up; navOrigin snapshots the visible section. */
+  let communityScreen = { kind: 'feed' };
+  let navOrigin = null;
+  let onGamePage = false;
+  let gamePageState = null; // {steam, id, setShelf(status)}
+  const captureOrigin = () => {
+    const scroll = main.scrollTop;
+    if (!view.hidden) {
+      return { kind: 'community', mode, screen: communityScreen, scroll };
+    }
+    const section = [...main.children].find((sec) => !sec.hidden);
+    const tab = tabs.querySelector('.tab-button.is-active');
+    return { kind: 'app', sectionId: section?.id || null,
+      view: tab?.dataset.view || null, scroll };
+  };
+  const goBack = async () => {
+    const origin = navOrigin;
+    navOrigin = null;
+    onGamePage = false;
+    view.classList.remove('is-game-page');
+    gamePageState = null;
+    if (!origin || origin.kind === 'community') {
+      if (origin) mode = origin.mode;
+      markTab(mode === 'friends' ? tabFriends : tabCommunity);
+      await show(origin?.screen?.kind === 'profile'
+        ? origin.screen.owner : undefined);
+      main.scrollTo(0, origin?.scroll || 0);
+      return;
+    }
+    view.hidden = true;
+    if (origin.view) {
+      document.dispatchEvent(new CustomEvent('hundy:return-to-view', {
+        detail: { view: origin.view, scroll: origin.scroll },
+      }));
+    } else {
+      [...main.children].forEach((sec) =>
+        (sec.hidden = sec.id !== origin.sectionId));
+      markTab(null);
+      main.scrollTo(0, origin.scroll || 0);
+    }
+  };
   const tabCommunity = el('button', 'Community', 'tab-button');
   const tabFriends = el('button', 'Friends', 'tab-button');
   tabCommunity.dataset.view = 'community';
@@ -874,6 +1269,35 @@
     t.setAttribute('aria-selected', 'false');
     tabs.insertBefore(t, tabs.lastElementChild);
   });
+  /* Friends is account-only (Dan, 2026-12-29): signed out the
+     sidebar item does not exist; Community stays, it can be
+     peeked without an account. Signed in, Friends carries a
+     quiet "New" badge until its page is opened for the first
+     time -- seen is remembered per account on this installation
+     (JWT subject), so it never comes back for that account here,
+     and a different account signing in gets its own first look. */
+  const friendsNew = el('span', 'New', 'tab-new');
+  friendsNew.hidden = true;
+  tabFriends.append(friendsNew);
+  const friendsSeenKey = () => {
+    const s = load();
+    if (!s) return null;
+    let id = null;
+    try {
+      const claims = JSON.parse(atob(s.access.split('.')[1]
+        .replace(/-/g, '+').replace(/_/g, '/')));
+      if (claims.sub) id = String(claims.sub);
+    } catch { /* fall back to the handle below */ }
+    id = id || s.username || s.name || null;
+    return id ? 'hundy.friends-seen.' + id : null;
+  };
+  const markFriendsSeen = () => {
+    friendsNew.hidden = true;
+    const key = friendsSeenKey();
+    if (key) {
+      try { localStorage.setItem(key, '1'); } catch { /* badge only */ }
+    }
+  };
   /* One selected sidebar item, ever: class and aria-selected are
      set together on every tab. Painting selection from a stale
      aria-selected was the double-highlight bug (Dan, 2026-12-28:
@@ -887,6 +1311,11 @@
   };
   const open = (which) => {
     mode = which;
+    view.classList.remove('is-game-page');
+    communityScreen = { kind: 'feed' };
+    onGamePage = false;
+    gamePageState = null;
+    if (which === 'friends' && load()) markFriendsSeen();
     /* Leaving Profile for the feed clears the user card's
        active state (Profile has no sidebar item; the card is
        its door and its indicator). */
@@ -900,10 +1329,43 @@
   };
   tabCommunity.onclick = () => open('community');
   tabFriends.onclick = () => open('friends');
+  /* Login/logout repaint the sidebar in place, no restart.
+     Logging out while Friends is up lands on Community, the
+     surface that stays peekable signed out. */
+  const syncFriendsTab = () => {
+    const signedIn = Boolean(load());
+    tabFriends.hidden = !signedIn;
+    if (!signedIn) {
+      friendsNew.hidden = true;
+      if (mode === 'friends' && !view.hidden) open('community');
+      return;
+    }
+    let seen = false;
+    const key = friendsSeenKey();
+    try { seen = Boolean(key && localStorage.getItem(key) === '1'); }
+    catch { seen = false; }
+    friendsNew.hidden = seen;
+  };
+  document.addEventListener('hundy:session-changed', syncFriendsTab);
+  /* Shelf is the single status source: a Move on the Shelf or a
+     Want toggle on Discover repaints the open game page marks. */
+  document.addEventListener('hundy:shelf-changed', (event) => {
+    if (!onGamePage || !gamePageState) return;
+    const items = event.detail?.items || [];
+    const item = items.find((x) =>
+      (gamePageState.steam && Number(x.steam_appid ?? x.appid) ===
+        gamePageState.steam) ||
+      (gamePageState.id && Number(x.igdb_id) === gamePageState.id));
+    gamePageState.setShelf(item ? item.shelf_status : null);
+  });
+  syncFriendsTab();
   tabs.addEventListener('click', (e) => {
     const picked = e.target.closest('.tab-button');
     if (picked && picked !== tabCommunity && picked !== tabFriends) {
       view.hidden = true;
+      onGamePage = false;
+      gamePageState = null;
+      navOrigin = null;
       markTab(picked);
     }
   });
@@ -985,7 +1447,9 @@
     const nameBlock = el('span', '', 'feed-name-block');
     nameBlock.append(who, el('span',
       (author.username ? '@' + author.username + ' · ' : '') +
-      (entry.owner === ctx?.me ? 'you · finished' : 'finished'), 'feed-sub'));
+      (entry.owner === ctx?.me ? 'you · finished' : 'finished') +
+      (hoursText(entry.hours_played)
+        ? ' · ' + hoursText(entry.hours_played) : ''), 'feed-sub'));
     const when = el('span', '', 'feed-when');
     if (Number(entry.rating) >= 11) when.append(el('span', '11', 'feed-eleven'));
     when.append(el('span', relativeTime(entry.updated_at)));
@@ -1127,11 +1591,23 @@
         /* No clip/print: same 16:9, cover art fills it when the
            entry carries one, flat mass + ghost otherwise. */
         const cover = okImage(entry.cover_url, COVER_HOSTS);
-        if (cover) {
+        const steam = steamId(entry);
+        const candidates = cover ? [cover] : steam ? [
+          'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + steam + '/header.jpg',
+          'https://cdn.cloudflare.steamstatic.com/steam/apps/' + steam + '/header.jpg',
+          'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/' + steam + '/capsule_616x353.jpg',
+          'https://cdn.cloudflare.steamstatic.com/steam/apps/' + steam + '/capsule_616x353.jpg',
+        ] : [];
+        if (candidates.length) {
           const img = el('img', '', 'post-screenshot');
           img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
-          img.onerror = () => img.remove();
-          img.src = cover;
+          let at = 0;
+          img.onerror = () => {
+            at += 1;
+            if (at < candidates.length) img.src = candidates[at];
+            else art.replaceChildren(el('div', '', 'post-media-empty'));
+          };
+          img.src = candidates[0];
           art.replaceChildren(img);
         } else {
           art.replaceChildren(el('div', '', 'post-media-empty'));
@@ -1171,9 +1647,7 @@
     }
 
     const actions = el('div', '', 'post-actions');
-    if (igdbId(entry.igdb_id)) {
-      actions.append(btn('Game page', () => openGamePage(entry), 'post-action'));
-    }
+    actions.append(btn('Game page', () => openGamePage(entry), 'post-action'));
 
     // Kudos (Strava): one tap, no comment obligation. Hidden on
     // your own posts and when the 004 migration has not run yet.
@@ -1240,65 +1714,537 @@
   }
 
 
-  /* Game page (Letterboxd layer, slice 1 — Dan, 2026-12-27).
-     Aggregates come from game_stats() (migration 013): PUBLIC
-     shared entries only, latest rating per person, average null
-     until 3 people rated. Friends' ratings sit on top, read
-     through normal RLS (friends/public posts they chose to share
-     with you). Want/playing counts come only from game_wants —
-     the explicit public mark below; the private shelf is never
-     read here. Reviews reuse the feed card, spoiler veil and all.
-     Every other-user string still lands via textContent. */
+  /* Game page (Dan, 2026-12-29): implemented identical to the
+     approved prototype (hundy-game-page-prototype.html) -- hero
+     poster, your record, score distribution, compact reviews,
+     ending clip, finished-by -- fed by real data only. Identity
+     is full Steam (Dan, 2026-12-29): the Steam appid is the
+     identity whenever it exists; IGDB only complements platforms
+     and games outside Steam. Meta shows platforms (Steam reads
+     as a platform), never technical origin. Aggregates come from
+     game_stats_v2() (017), PUBLIC entries only, latest rating
+     per person, average null until 3 people rated. */
   async function openGamePage(game) {
-    const id = igdbId(game?.igdb_id);
-    mode = 'community';
+    /* Mutable: the catalog complement below can fill the IGDB id,
+       Steam appid, banner and platforms a Steam-only or shelf row
+       did not carry (Dan, 2026-12-29: meta showed Steam alone). */
+    let id = igdbId(game?.igdb_id);
+    let steam = steamId(game);
+    [['detailOverlay', 'detailClose'], ['logOverlay', 'logClose']]
+      .forEach(([overlayId, closeId]) => {
+        const overlay = document.getElementById(overlayId);
+        if (overlay && !overlay.hidden) {
+          document.getElementById(closeId)?.click();
+        }
+      });
+    if (!onGamePage) navOrigin = captureOrigin();
+    onGamePage = true;
+    view.classList.add('is-game-page');
     [...main.children].forEach((sec) => (sec.hidden = sec !== view));
-    markTab(tabCommunity);
-    const back = btn('Back to feed', () => show(), 'post-action community-back');
-    if (!id) {
-      view.replaceChildren(el('p', 'Game page', 'eyebrow'), back,
-        note('This game has no catalog match yet.',
-          'Game pages aggregate by IGDB id. Log it from Discover → Any platform and it gets one.'));
+    if (navOrigin?.kind === 'app' && navOrigin.view) {
+      markTab(tabs.querySelector(
+        '.tab-button[data-view="' + navOrigin.view + '"]'));
+    } else {
+      markTab(mode === 'friends' ? tabFriends : tabCommunity);
+    }
+    const title = game?.game_name || game?.name || 'Untitled game';
+    let cover = okImage(game?.cover_url, COVER_HOSTS);
+    const own = game?.own || null;
+    let shelfStatus = ['want', 'playing', 'abandoned']
+      .includes(game?.shelf_status) ? game.shelf_status : null;
+    let myMark = null;
+    let paintWant = () => {};
+    gamePageState = { steam, id, setShelf: (status) => {
+      shelfStatus = status; paintWant();
+    } };
+
+    const backLabel = navOrigin?.kind === 'community' &&
+      navOrigin.screen?.kind === 'feed' ? '← Back to feed' : '← Back';
+    const platforms = [];
+    const addPlatforms = (list) => {
+      (Array.isArray(list) ? list : []).forEach((p) => {
+        /* Steam reads as the platform; PC is the same fact in
+           catalog spelling and never duplicates it. */
+        if (p && p !== 'PC' && p !== 'Steam' && !platforms.includes(p)) {
+          platforms.push(p);
+        }
+      });
+    };
+    if (steam) platforms.push('Steam');
+    addPlatforms(game?.platforms);
+    if (!steam && game?.platform && !platforms.includes(game.platform)) {
+      platforms.push(game.platform);
+    }
+
+    /* Catalog complement: a Steam popular/shelf/feed row knows
+       only Steam, while IGDB knows PlayStation/Xbox, the wide
+       artwork and the second id. Search the catalog by title and
+       fold in ONLY an identity-safe match (same Steam appid, same
+       IGDB id, or exact canonical title with no conflicting id).
+       Failure or timeout changes nothing: the page still opens
+       with what it had, it just does not invent platforms. */
+    const enrichFromCatalog = async () => {
+      if ((!steam && !id) || !window.SPCatalog?.canSearch?.()) return;
+      if (id && game?.banner_url && platforms.length > 1) return;
+      let results;
+      try {
+        results = await Promise.race([
+          window.SPCatalog.search(title),
+          new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
+        ]);
+      } catch { return; }
+      if (!Array.isArray(results) || !results.length) return;
+      const wanted = canonicalGameTitle(title);
+      /* An id match with a completely different title is a
+         poisoned mapping, not a complement: Dan's Breath of
+         the Wild rating (8.2, Switch) surfaced on another
+         game's page because one identity spelling pointed at
+         Zelda while the other pointed elsewhere. Identity
+         must agree on ids AND title before anything folds. */
+      const titleAgrees = (g) => canonicalGameTitle(g?.name) === wanted;
+      const noConflict = (g) =>
+        (!steam || !steamId(g) || steamId(g) === steam) &&
+        (!id || !igdbId(g?.igdb_id) || igdbId(g.igdb_id) === id);
+      const match = results.find((g) => steam && steamId(g) === steam &&
+          noConflict(g) && titleAgrees(g)) ||
+        results.find((g) => id && igdbId(g?.igdb_id) === id &&
+          noConflict(g) && titleAgrees(g)) ||
+        results.find((g) => titleAgrees(g) && noConflict(g));
+      if (!match) return;
+      if (!steam && steamId(match)) {
+        steam = steamId(match);
+        platforms.unshift('Steam');
+      }
+      if (!id && igdbId(match.igdb_id)) id = igdbId(match.igdb_id);
+      if (game && typeof game === 'object') {
+        if (!game.banner_url && match.banner_url) {
+          game.banner_url = match.banner_url;
+        }
+        if (!game.year && match.year) game.year = match.year;
+        game.platforms = [...new Set([
+          ...(Array.isArray(game.platforms) ? game.platforms : []),
+          ...(Array.isArray(match.platforms) ? match.platforms : []),
+        ])];
+      }
+      addPlatforms(match.platforms);
+      if (!cover) cover = okImage(match.cover_url, COVER_HOSTS);
+      gamePageState.steam = steam;
+      gamePageState.id = id;
+    };
+
+    const logGame = () => document.dispatchEvent(
+      new CustomEvent('hundy:log-game', { detail: { game: {
+        name: title, appid: steam, steam_appid: steam,
+        cover_url: cover, banner_url: game?.banner_url || null,
+        platforms: Array.isArray(game?.platforms) ? game.platforms : [],
+        platform: game?.platform || null, igdb_id: id,
+        source: 'game-page',
+      } } }));
+    const editLog = () => document.dispatchEvent(
+      new CustomEvent('hundy:edit-entry', { detail: { id: own?.id } }));
+
+    /* Want = shelf status (single source) + explicit public mark
+       when signed in with an identity. Changing the shelf
+       elsewhere never auto-publishes; this click is the consent. */
+    let setMark = async () => {
+      const next = shelfStatus === 'want' ? null : 'want';
+      shelfStatus = next;
+      document.dispatchEvent(new CustomEvent('hundy:shelf-set', {
+        detail: { game: { name: title, appid: steam,
+          steam_appid: steam, igdb_id: id, cover_url: cover },
+          status: next },
+      }));
+      paintWant();
+    };
+
+    const hero = (stats) => {
+      const sec = el('section', '', 'gp-hero');
+      /* Diary recipe, literally (Dan, 2026-12-29: "mesmo estilo
+         do diary, com o fade"): the shared poster mass from
+         app.js -- wide banner chain (IGDB artwork, Steam
+         library_hero/hero_capsule/main capsule/header on both
+         CDNs, exact payload art ranked), dissolving into
+         breathing squares toward the title, cut initial
+         inverting over it, portrait contained only when no
+         banner exists. The old page-local chain tried one
+         guessed library_hero.jpg on one host, then stretched
+         the portrait cover into a dark slab: that was the
+         missing banner in the screenshot. */
+      const posterEntry = {
+        banner_url: okImage(game?.banner_url, COVER_HOSTS),
+        artwork_url: okImage(game?.artwork_url, COVER_HOSTS),
+        hero_url: okImage(game?.hero_url, COVER_HOSTS),
+        cover_url: cover,
+        cover_urls: Array.isArray(game?.cover_urls)
+          ? game.cover_urls : null,
+        appid: steam, steam_appid: steam,
+      };
+      let mass;
+      if (window.SPPoster) {
+        mass = window.SPPoster.buildHeroMass(title,
+          window.SPPoster.heroArtChain(posterEntry),
+          window.SPPoster.heroPortraitChain(posterEntry));
+      } else {
+        mass = el('div', '', 'hero-mass');
+        mass.setAttribute('aria-hidden', 'true');
+        const initial = el('span',
+          (title.match(/\p{L}/u)?.[0] || 'H').toUpperCase(),
+          'hero-initial');
+        initial.setAttribute('aria-hidden', 'true');
+        mass.append(initial);
+      }
+      const back = btn(backLabel, () => goBack(), 'gp-back');
+      const kicker = el('p', 'Game page', 'gp-kicker');
+      const h = el('h2', title, 'gp-title');
+      h.setAttribute('data-i18n-skip', '');
+      const meta = el('div', '', 'gp-meta');
+      const bits = [];
+      if (game?.year) bits.push(String(game.year));
+      if (platforms.length) bits.push(platforms.join(' · '));
+      if (game?.developer) bits.push(String(game.developer));
+      bits.forEach((bit) => {
+        const s = el('span', bit);
+        s.setAttribute('data-i18n-skip', '');
+        meta.append(s);
+      });
+      const actions = el('div', '', 'gp-actions');
+      const want = btn('', () => setMark(), 'gp-secondary');
+      paintWant = () => {
+        const active = shelfStatus ? shelfStatus !== null
+          : myMark !== null;
+        const label = shelfStatus || myMark;
+        want.textContent = label
+          ? 'On your shelf · ' +
+            label[0].toUpperCase() + label.slice(1)
+          : '+ Want';
+        want.setAttribute('aria-pressed', String(Boolean(active)));
+      };
+      paintWant();
+      const share = btn('Share', async (b) => {
+        try { await navigator.clipboard.writeText(title + ' — Hundy'); }
+        catch { return; }
+        b.textContent = 'Copied';
+        setTimeout(() => { b.textContent = 'Share'; }, 2000);
+      }, 'gp-ghost-btn');
+      actions.append(btn('Log game', logGame, 'gp-primary'), want, share);
+      sec.append(mass, back, kicker, h, meta, actions);
+      const ratings = Number(stats?.ratings_count) || 0;
+      if (stats && ratings >= 3 && stats.average !== null &&
+          stats.average !== undefined) {
+        const avg = el('div', '', 'gp-avg');
+        const n = el('div', Number(stats.average).toFixed(1), 'gp-avg-n');
+        avg.append(n, el('div',
+          'Community average · ' + ratings + ' ratings', 'gp-avg-l'));
+        sec.append(avg);
+      }
+      return sec;
+    };
+
+    const record = () => {
+      if (!own) return null;
+      const box = el('div', '', 'gp-record');
+      const rating = Number(own.rating);
+      const score = el('div',
+        Number.isFinite(rating) ? String(rating) : '–',
+        'gp-record-score' + (rating >= 11 ? ' is-eleven' : ''));
+      const copy = el('div');
+      copy.append(el('p', 'Your ending', 'gp-record-kicker'));
+      const line = el('p', '', 'gp-record-line');
+      const finished = finishedDate(own.finished_at);
+      const when = finished
+        ? 'Finished ' + finished.toLocaleDateString(
+            window.SPI18n ? window.SPI18n.locale() : undefined,
+            { day: 'numeric', month: 'short', year: 'numeric' })
+        : 'Finished';
+      const bits = [when];
+      if (hoursText(own.hours_played)) bits.push(hoursText(own.hours_played));
+      if (own.platform) bits.push(own.platform);
+      line.append(el('b', bits.join(' · ')));
+      if (own.review) {
+        line.append(document.createElement('br'),
+          document.createTextNode('“' + own.review + '”'));
+      }
+      copy.append(line);
+      box.append(score, copy, btn('Edit log', editLog, 'gp-ghost-btn'));
+      return box;
+    };
+
+    const rule = (label, right) => {
+      const r = el('div', '', 'gp-rule');
+      r.append(el('h3', label));
+      if (right) r.append(el('span', right, 'gp-rule-right'));
+      return r;
+    };
+    const empty = (head, lines, actions) => {
+      const box = el('div', '', 'gp-empty');
+      const plus = (pos) => {
+        const p = el('span', '+', 'gp-plus');
+        p.style.cssText = pos;
+        return p;
+      };
+      box.append(plus('top:12px;left:16px'),
+        plus('bottom:12px;right:16px'));
+      const h = el('h3', '', 'gp-empty-head');
+      head.split('\n').forEach((part, i) => {
+        if (i) h.append(document.createElement('br'));
+        h.append(document.createTextNode(part));
+      });
+      box.append(h);
+      lines.forEach((line) => box.append(el('p', line)));
+      if (actions?.length) {
+        const row = el('div', '', 'gp-actions');
+        row.append(...actions);
+        box.append(row);
+      }
+      return box;
+    };
+
+    const clipSection = (myShared) => {
+      const localPath = own?.clip_path || null;
+      const sharedPath = myShared?.clip_path || null;
+      /* No clip, no section (Dan, 2026-12-29): an empty accent
+         slab with "no clip attached" was noise in the side
+         column. Finished-by simply moves up. */
+      if (!localPath && !sharedPath) return null;
+      const wrap = el('div');
+      wrap.append(rule('Ending clip', 'Yours'));
+      const clip = el('div', '', 'gp-clip');
+      {
+        const video = el('video', '', 'gp-clip-video');
+        video.preload = 'metadata';
+        video.playsInline = true;
+        video.setAttribute('aria-label', 'Play ending clip');
+        const play = btn('▶', async () => {
+          if (!video.src) {
+            video.src = localPath
+              ? api.core.convertFileSrc(localPath)
+              : await signedMedia('clips', sharedPath);
+          }
+          play.hidden = true;
+          video.controls = true;
+          video.play().catch(() => {});
+        }, 'gp-play');
+        play.setAttribute('aria-label', 'Play ending clip');
+        const dur = el('span', '', 'gp-clip-dur');
+        video.addEventListener('loadedmetadata', () => {
+          if (Number.isFinite(video.duration)) {
+            dur.textContent = Math.floor(video.duration / 60) + ':' +
+              String(Math.floor(video.duration % 60)).padStart(2, '0');
+          }
+        });
+        clip.append(video, play,
+          el('span', '● Rec · clip saved', 'gp-clip-tag'), dur);
+      }
+      wrap.append(clip, el('p',
+        "Only your clip here. Other players' clips live in their " +
+        'reviews, behind the spoiler veil.', 'gp-note'));
+      return wrap;
+    };
+
+    const page = (left, right, stats) => {
+      const body = el('div', '', 'gp-body');
+      const rec = record();
+      if (rec) body.append(rec);
+      const cols = el('div', '', 'gp-cols');
+      cols.append(left, right);
+      body.append(cols);
+      view.replaceChildren(hero(stats), body);
+      main.scrollTo(0, 0);
+    };
+    const side = (finishedRows, stats, myShared, dim) => {
+      const col = el('div');
+      const clip = clipSection(myShared);
+      if (clip) col.append(clip);
+      const count = Number(stats?.finished_people) || 0;
+      col.append(rule('Finished by',
+        stats ? count + (count === 1 ? ' player' : ' players') : '—'));
+      const list = el('div', '', 'gp-fin');
+      if (dim) list.style.opacity = '.25';
+      let shown = 8;
+      const paint = () => {
+        list.replaceChildren(...finishedRows.slice(0, shown).map((e) => {
+          const author = e.profiles || {};
+          const row = el('div', '', 'gp-fin-row');
+          const who = el('div');
+          const name = el('span',
+            author.display_name || author.username || 'player');
+          name.setAttribute('data-i18n-skip', '');
+          const finished = finishedDate(e.finished_at);
+          const sub = [e.platform,
+            finished ? finished.toLocaleDateString(
+              window.SPI18n ? window.SPI18n.locale() : undefined,
+              { day: 'numeric', month: 'short' }) : null,
+            hoursText(e.hours_played) || null,
+            e.owner === stats?.me ? 'you' : null]
+            .filter(Boolean).join(' · ');
+          who.append(name, el('small', sub));
+          const s = el('span', String(Number(e.rating) || '–'), 'gp-fin-s');
+          row.append(avatarEl(author, 'gp-avatar-sm'), who, s);
+          return row;
+        }));
+      };
+      paint();
+      col.append(list);
+      if (finishedRows.length > shown) {
+        const more = btn('Load more', (b) => {
+          shown += 8; paint();
+          if (shown >= finishedRows.length) b.remove();
+        }, 'gp-ghost-btn');
+        col.append(more);
+      }
+      return col;
+    };
+
+    if (!id && !steam) {
+      const left = el('div');
+      left.append(rule('Scores', '—'),
+        empty('No catalog\nmatch yet', [
+          'This entry is not on Steam and has no catalog match, so ' +
+          'there is no community average or reviews to aggregate. ' +
+          'Your log stays exactly as it is.',
+          'Give it an identity: Discover → search the catalog → ' +
+          'open this game there. From then on this page fills itself.',
+        ], [
+          btn('Find in Discover', () => {
+            document.dispatchEvent(new CustomEvent(
+              'hundy:find-in-discover', { detail: { query: title } }));
+          }, 'gp-primary'),
+          btn('Keep it local', () => goBack(), 'gp-ghost-btn'),
+        ]));
+      page(left, side([], null, null, true), null);
       return;
     }
-    view.replaceChildren(el('p', 'Game page', 'eyebrow'), back,
-      el('p', 'Loading…', 'community-loading'));
+    page(el('div', '', 'gp-loading'), el('div'), null);
+    view.querySelector('.gp-loading').textContent = 'Loading…';
+    /* Complement before aggregates: a filled IGDB id joins the
+       same game_stats_v2 call, and the final hero/meta render
+       already carries banner + PlayStation/Xbox platforms. */
+    await enrichFromCatalog();
     if (!configured() || !load()) {
-      view.replaceChildren(el('p', 'Game page', 'eyebrow'), back,
-        note('You are not signed in.',
-          'Sign in with Discord in Settings to see community ratings. Your diary keeps working offline.'));
+      const left = el('div');
+      left.append(rule('Scores', '—'),
+        empty('Community\nlives in the account', [
+          'Average, reviews and who finished need sign-in. Your ' +
+          'own log above is local and stays yours either way.',
+        ], [
+          btn('Sign in with Discord', () => {
+            document.dispatchEvent(new CustomEvent(
+              'hundy:return-to-view', { detail: { view: 'settings' } }));
+          }, 'gp-primary'),
+        ]));
+      page(left, side([], null, null, true), null);
       return;
     }
     try {
       const me = (await session()).id;
       const embed = 'profiles!entries_owner_fkey(username,display_name,avatar_url)';
-      const entriesFor = (filter) => call('/rest/v1/entries?select=*,' + embed +
-          '&igdb_id=eq.' + id + '&deleted_at=is.null' + filter +
-          '&order=updated_at.desc&limit=50').then(rows)
-        .catch((e) => {
-          /* Pre-007 profiles have no display_name/avatar_url. */
-          if (!/display_name|avatar_url/.test(String(e?.serverMessage || ''))) throw e;
-          return call('/rest/v1/entries?select=*,profiles!entries_owner_fkey(username)' +
-            '&igdb_id=eq.' + id + '&deleted_at=is.null' + filter +
+      const identityFilter = (steamColumn) => {
+        const parts = [];
+        if (steam) parts.push(steamColumn + '.eq.' + steam);
+        if (id) parts.push('igdb_id.eq.' + id);
+        return parts.length > 1
+          ? '&or=(' + parts.join(',') + ')'
+          : '&' + parts[0];
+      };
+      const entriesFor = (filter) => {
+        const query = (steamColumn, profileCols) =>
+          call('/rest/v1/entries?select=*,' + profileCols +
+            identityFilter(steamColumn) +
+            '&deleted_at=is.null' + filter +
             '&order=updated_at.desc&limit=50').then(rows);
+        return query('steam_appid', embed).catch(async (e) => {
+          if (missingColumn(e, 'steam_appid') ||
+              /steam_appid/.test(String(e?.serverMessage || ''))) {
+            return query('appid', embed);
+          }
+          if (!/display_name|avatar_url/.test(String(e?.serverMessage || ''))) throw e;
+          return query('steam_appid',
+            'profiles!entries_owner_fkey(username)').catch((e2) => {
+            if (missingColumn(e2, 'steam_appid')) {
+              return query('appid', 'profiles!entries_owner_fkey(username)');
+            }
+            throw e2;
+          });
         });
-      const [stats, reviews, links] = await Promise.all([
-        call('/rest/v1/rpc/game_stats', { method: 'POST', body: { p_igdb_id: id } }),
+      };
+      let needs017 = false;
+      const fetchStats = async () => {
+        try {
+          return await call('/rest/v1/rpc/game_stats_v2', {
+            method: 'POST',
+            body: { p_steam_appid: steam, p_igdb_id: id },
+          });
+        } catch (e) {
+          const missingFn = e?.code === 'PGRST202' ||
+            /game_stats_v2/.test(String(e?.serverMessage || ''));
+          if (!missingFn) throw e;
+          needs017 = true;
+          if (id) {
+            return call('/rest/v1/rpc/game_stats', {
+              method: 'POST', body: { p_igdb_id: id },
+            }).catch(() => null);
+          }
+          return null;
+        }
+      };
+      const [statsRaw, publicRows] = await Promise.all([
+        fetchStats(),
         entriesFor('&visibility=eq.public'),
-        call('/rest/v1/friendships?select=requester,addressee,status').then(rows),
       ]);
-      const friendIds = [...new Set(links
-        .filter((l) => l.status === 'accepted')
-        .map((l) => (l.requester === me ? l.addressee : l.requester)))];
-      let friendRows = [];
-      if (friendIds.length) {
-        friendRows = await entriesFor(
-          '&owner=in.(' + friendIds.map(encodeURIComponent).join(',') + ')')
-          .catch(() => []);
-        const seen = new Set();
-        friendRows = friendRows.filter((e) =>
-          !seen.has(e.owner) && seen.add(e.owner));
+      const stats = statsRaw || {
+        finished_people: 0, ratings_count: 0, average: null,
+        distribution: {}, reviews_count: 0, want_count: 0,
+        playing_count: 0, my_mark: null,
+      };
+      stats.me = me;
+      myMark = stats.my_mark || null;
+      /* Identity guard on every row the OR filter returned: a
+         row carrying BOTH ids where one conflicts with this
+         page is another game (the Breath of the Wild 8.2 leak:
+         steam spelling matched this page, igdb spelling was
+         Zelda). A steam-only match whose catalog identity and
+         title both say a different game is dropped too. */
+      const wantedTitle = canonicalGameTitle(title);
+      const rowBelongs = (e) => {
+        const es = steamId(e), ei = igdbId(e?.igdb_id);
+        if (steam && es && es !== steam) return false;
+        if (id && ei && ei !== id) return false;
+        if (steam && es === steam && id && ei === id) return true;
+        if (id && ei === id) return true;
+        if (steam && es === steam) {
+          return !ei || canonicalGameTitle(e?.game_name) === wantedTitle;
+        }
+        return false;
+      };
+      const validRows = publicRows.filter(rowBelongs);
+      /* Latest public entry per person, both identities merged. */
+      const seen = new Set();
+      const finishedRows = validRows.filter((e) =>
+        !seen.has(e.owner) && seen.add(e.owner));
+      /* One source of truth for counts: the header, distribution,
+         finished-by and reviews must never disagree (print:
+         0 public ratings over a distribution of 1). When the
+         aggregate is missing/stale (017 not applied, old RPC by
+         igdb only) it can undercount the rows actually shown;
+         rows win then. A larger aggregate (rows capped at 50)
+         still wins. */
+      if (finishedRows.length > (Number(stats.ratings_count) || 0)) {
+        stats.ratings_count = finishedRows.length;
+        stats.finished_people = finishedRows.length;
+        stats.reviews_count = finishedRows.filter((e) =>
+          String(e.review || '').trim()).length;
+        if (finishedRows.length >= 3 && stats.average == null) {
+          const vals = finishedRows.map((e) =>
+            Math.min(10, Number(e.rating))).filter(Number.isFinite);
+          if (vals.length >= 3) {
+            stats.average = Math.round(
+              vals.reduce((a, b) => a + b, 0) / vals.length * 10) / 10;
+          }
+        }
       }
+      const reviewRows = finishedRows.filter((e) =>
+        String(e.review || '').trim());
+      const myShared = finishedRows.find((e) => e.owner === me) || null;
       let kudosCtx = { available: false, me, given: new Set(), counts: new Map() };
       try {
         const kudos = rows(await call('/rest/v1/kudos?select=entry_owner,entry_id,giver&limit=1000'));
@@ -1310,154 +2256,229 @@
         });
       } catch (e) { console.warn('[community] kudos unavailable (004 migration?)', e); }
 
-      const title = stats?.game_name || game.game_name || game.name || 'Untitled game';
-      const nodes = [el('p', 'Game page', 'eyebrow'), back];
-      const head = el('div', '', 'game-page-head');
-      const cover = okImage(game.cover_url, COVER_HOSTS) ||
-        okImage(stats?.cover_url, COVER_HOSTS);
-      if (cover) {
-        const img = el('img', '', 'game-page-cover');
-        img.src = cover; img.alt = ''; img.loading = 'lazy';
-        img.referrerPolicy = 'no-referrer';
-        img.onerror = () => img.remove();
-        head.append(img);
-      }
-      const headCopy = el('div', '', 'game-page-head-copy');
-      headCopy.append(el('h3', title, 'community-owner'));
-      const ratings = Number(stats?.ratings_count) || 0;
-      const counts = el('p', '', 'community-lede');
-      const paintCounts = () => {
-        counts.textContent =
-          (Number(stats?.finished_people) || 0) + ' finished · ' +
-          (Number(stats?.want_count) || 0) + ' want to play · ' +
-          (Number(stats?.playing_count) || 0) + ' playing · ' +
-          (Number(stats?.reviews_count) || 0) + ' reviews';
-      };
-      paintCounts();
-      headCopy.append(counts);
-      head.append(headCopy);
-      nodes.push(head);
-
-      /* Average + distribution, or the honest not-enough state. */
-      const agg = el('section', '', 'game-page-agg');
-      if (ratings >= 3 && stats?.average !== null && stats?.average !== undefined) {
-        const avg = el('div', '', 'game-page-average');
-        avg.append(el('span', Number(stats.average).toFixed(1), 'post-rating'),
-          el('span', 'community average · ' + ratings + ' ratings', 'post-meta'));
-        agg.append(avg);
-        const dist = stats.distribution || {};
-        const max = Math.max(1, ...Object.values(dist).map(Number));
-        const hist = el('div', '', 'game-page-hist');
-        hist.setAttribute('aria-label', 'Rating distribution');
-        for (let bucket = 0; bucket <= 10; bucket += 1) {
-          const n = Number(dist[String(bucket)]) || 0;
-          const row = el('div', '', 'game-page-hist-row');
-          const barWrap = el('span', '', 'game-page-hist-bar-wrap');
-          const bar = el('span', '', 'game-page-hist-bar');
-          bar.style.width = Math.round((n / max) * 100) + '%';
-          barWrap.append(bar);
-          row.append(el('span', String(bucket), 'game-page-hist-label'),
-            barWrap, el('span', n ? String(n) : '', 'post-meta'));
-          hist.append(row);
-        }
-        agg.append(hist);
-      } else {
-        agg.append(el('p',
-          'Not enough ratings yet — ' + ratings + ' of 3 needed for a ' +
-          'community average. Individual public reviews are below.',
-          'community-lede'));
-      }
-      nodes.push(agg);
-
-      /* Explicit public want/playing mark. This button is the
-         consent: nothing about the private shelf is published. */
-      const markRow = el('div', '', 'game-page-marks');
-      markRow.append(el('span',
-        'Count me publicly as:', 'post-meta'));
-      const markButtons = {};
-      const paintMarks = () => {
-        Object.entries(markButtons).forEach(([mark, b]) => {
-          const active = stats?.my_mark === mark;
-          b.classList.toggle('is-given', active);
-          b.setAttribute('aria-pressed', String(active));
-        });
-      };
-      ['want', 'playing'].forEach((mark) => {
-        const b = btn(mark === 'want' ? 'Want to play' : 'Playing', async () => {
-          const prev = stats.my_mark || null;
-          if (prev === mark) {
-            await call('/rest/v1/game_wants?owner=eq.' + encodeURIComponent(me) +
-              '&igdb_id=eq.' + id, { method: 'DELETE' });
-            stats.my_mark = null;
-            stats[mark + '_count'] = Math.max(0, (Number(stats[mark + '_count']) || 1) - 1);
-          } else {
-            await call('/rest/v1/game_wants?on_conflict=owner,igdb_id', {
+      setMark = async () => {
+        const prev = stats.my_mark || null;
+        const next = prev === 'want' || shelfStatus === 'want'
+          ? null : 'want';
+        if (next === null && prev) {
+          const parts = [];
+          if (steam) parts.push('steam_appid.eq.' + steam);
+          if (id) parts.push('igdb_id.eq.' + id);
+          const q = parts.length > 1
+            ? '&or=(' + parts.join(',') + ')'
+            : '&' + parts[0].replace('.eq.', '=eq.');
+          await call('/rest/v1/game_wants?owner=eq.' +
+            encodeURIComponent(me) + q, { method: 'DELETE' })
+            .catch(async (e) => {
+              if (!id || !/steam_appid/.test(
+                  String(e?.serverMessage || ''))) throw e;
+              await call('/rest/v1/game_wants?owner=eq.' +
+                encodeURIComponent(me) + '&igdb_id=eq.' + id,
+                { method: 'DELETE' });
+            });
+        } else if (next) {
+          const postMark = (body, onConflict) =>
+            call('/rest/v1/game_wants?on_conflict=' + onConflict, {
               method: 'POST',
               headers: { Prefer: 'resolution=merge-duplicates' },
-              body: { owner: me, igdb_id: id, mark,
-                game_name: String(title).slice(0, 200),
-                updated_at: new Date().toISOString() },
+              body,
             });
-            if (prev) stats[prev + '_count'] =
-              Math.max(0, (Number(stats[prev + '_count']) || 1) - 1);
-            stats[mark + '_count'] = (Number(stats[mark + '_count']) || 0) + 1;
-            stats.my_mark = mark;
+          try {
+            await postMark({ owner: me, steam_appid: steam,
+              igdb_id: id, mark: 'want',
+              game_name: String(title).slice(0, 200),
+              updated_at: new Date().toISOString() },
+              steam ? 'owner,steam_appid' : 'owner,igdb_id');
+          } catch (e) {
+            if (!id || !/steam_appid/.test(
+                String(e?.serverMessage || ''))) throw e;
+            await postMark({ owner: me, igdb_id: id, mark: 'want',
+              game_name: String(title).slice(0, 200),
+              updated_at: new Date().toISOString() },
+              'owner,igdb_id');
           }
-          window.SPAnalytics?.track('game_want_marked',
-            { mark: stats.my_mark || 'none' });
-          paintMarks(); paintCounts();
-        }, 'post-action');
-        markButtons[mark] = b;
-        markRow.append(b);
-      });
-      paintMarks();
-      nodes.push(markRow);
+        }
+        if (prev && prev !== next) {
+          stats[prev + '_count'] =
+            Math.max(0, (Number(stats[prev + '_count']) || 1) - 1);
+        }
+        if (next && prev !== next) {
+          stats[next + '_count'] =
+            (Number(stats[next + '_count']) || 0) + 1;
+        }
+        stats.my_mark = next;
+        myMark = next;
+        shelfStatus = next;
+        window.SPAnalytics?.track('game_want_marked',
+          { mark: next || 'none' });
+        document.dispatchEvent(new CustomEvent('hundy:shelf-set', {
+          detail: { game: { name: title, appid: steam,
+            steam_appid: steam, igdb_id: id, cover_url: cover },
+            status: next },
+        }));
+        paintWant();
+      };
+      paintWant();
 
-      if (friendRows.length) {
-        const sec = el('section', '', 'game-page-friends');
-        sec.append(el('h3', 'From your friends', 'game-page-section'));
-        friendRows.forEach((e) => {
-          const author = e.profiles || {};
-          const row = el('div', '', 'friend-invite');
-          const who = btn('', () => show(e.owner), 'post-author friend-link');
-          who.append(avatarEl(author),
-            el('span', author.display_name || author.username || 'player'));
-          row.append(who, el('span',
-            Number(e.rating) + '/10 · ' + relativeTime(e.updated_at) +
-            (e.visibility === 'public' ? ' · public' : ' · friends only'),
-            'post-meta'));
-          sec.append(row);
+      const left = el('div');
+      const ratings = Number(stats.ratings_count) || 0;
+      left.append(rule('Scores',
+        ratings + (ratings === 1 ? ' public rating' : ' public ratings')));
+      if (needs017 && !statsRaw) {
+        left.append(el('p',
+          'The game page needs a database update first: run ' +
+          'supabase/017_unified_game_identity.sql in the Supabase ' +
+          'SQL editor, then try again.', 'gp-note'));
+      } else if (finishedRows.length) {
+        const counts = {};
+        finishedRows.forEach((e) => {
+          const r = Number(e.rating);
+          if (!Number.isFinite(r)) return;
+          const bucket = r >= 10.5 ? 11 : Math.floor(r);
+          counts[bucket] = (counts[bucket] || 0) + 1;
         });
-        nodes.push(sec);
+        const max = Math.max(1, ...Object.values(counts));
+        const dist = el('div', '', 'gp-dist');
+        dist.setAttribute('aria-label', 'Rating distribution');
+        for (let bucket = 11; bucket >= 1; bucket -= 1) {
+          const n = counts[bucket] || 0;
+          const row = el('div', '',
+            'gp-dist-row' + (n === max && n > 0 ? ' is-top' : ''));
+          const bar = el('div', '', 'gp-dist-bar');
+          const fill = el('div', '', 'gp-dist-fill');
+          fill.style.width = (n / max) * 100 + '%';
+          bar.append(fill);
+          row.append(el('span', String(bucket)), bar,
+            el('span', String(n), 'gp-dist-v'));
+          dist.append(row);
+        }
+        if (counts[0]) {
+          const row = el('div', '', 'gp-dist-row');
+          const bar = el('div', '', 'gp-dist-bar');
+          const fill = el('div', '', 'gp-dist-fill');
+          fill.style.width = (counts[0] / max) * 100 + '%';
+          bar.append(fill);
+          row.append(el('span', '0'), bar,
+            el('span', String(counts[0]), 'gp-dist-v'));
+          dist.append(row);
+        }
+        left.append(dist, el('p',
+          'Average shows from 3 public ratings up. Below that the ' +
+          'page says so instead of inventing a number.', 'gp-note'));
+      } else {
+        left.append(el('p',
+          'Not enough ratings yet — ' + ratings +
+          ' of 3 needed for a community average.', 'gp-note'));
       }
 
-      const reviewsSec = el('section', '', 'game-page-reviews');
-      reviewsSec.append(el('h3', 'Community reviews', 'game-page-section'));
-      if (reviews.length) {
-        reviews.forEach((e) => reviewsSec.append(post(e, kudosCtx)));
+      left.append(rule('Reviews',
+        reviewRows.length + ' public'));
+      if (!reviewRows.length) {
+        left.append(empty('No public\nreviews yet', [
+          'Nobody has shared an ending for this game. Log yours ' +
+          'and share it to the Community, and this page starts here.',
+        ], [btn('Log game', logGame, 'gp-primary')]));
       } else {
-        reviewsSec.append(el('p',
-          'No public reviews yet. Share an ending as Community (public) ' +
-          'and it lands here.', 'community-lede'));
+        reviewRows.forEach((entry) => {
+          const author = entry.profiles || {};
+          const art = el('article', '', 'gp-review');
+          const who = el('div', '', 'gp-review-who');
+          const nameBox = el('div');
+          const name = el('span',
+            author.display_name || author.username || 'player');
+          name.setAttribute('data-i18n-skip', '');
+          const sub = el('small',
+            (author.username ? '@' + author.username + ' · ' : '') +
+            'finished' + (entry.platform ? ' · ' + entry.platform : '') +
+            (hoursText(entry.hours_played)
+              ? ' · ' + hoursText(entry.hours_played) : ''));
+          nameBox.append(name, sub);
+          const rating = Number(entry.rating);
+          const rs = el('div',
+            Number.isFinite(rating) ? String(rating) : '–',
+            'gp-review-score' + (rating >= 11 ? ' is-eleven' : ''));
+          who.append(avatarEl(author, 'gp-avatar'), nameBox, rs);
+          art.append(who);
+          const text = el('p', '', 'gp-review-text');
+          const cut = entry.review.search(/\.\s/);
+          if (cut > 0) {
+            text.append(el('b', entry.review.slice(0, cut + 1)),
+              document.createTextNode(entry.review.slice(cut + 1)));
+          } else text.textContent = entry.review;
+          if (entry.spoiler) {
+            text.hidden = true;
+            const veil = el('div', '', 'gp-veil');
+            veil.append(document.createTextNode(
+              'Spoiler review hidden. '),
+              btn('Reveal', (b) => {
+                veil.remove(); text.hidden = false; b.remove();
+              }, 'gp-ghost-btn'));
+            art.append(veil, text);
+          } else art.append(text);
+          const acts = el('div', '', 'gp-review-acts');
+          if (kudosCtx.available && entry.owner !== me) {
+            const key = entry.owner + '/' + entry.id;
+            const kb = btn('', async () => {
+              if (kudosCtx.given.has(key)) {
+                await call('/rest/v1/kudos?entry_owner=eq.' +
+                  encodeURIComponent(entry.owner) + '&entry_id=eq.' +
+                  encodeURIComponent(entry.id) + '&giver=eq.' +
+                  encodeURIComponent(me), { method: 'DELETE' });
+                kudosCtx.given.delete(key);
+                kudosCtx.counts.set(key,
+                  Math.max(0, (kudosCtx.counts.get(key) || 1) - 1));
+              } else {
+                await call('/rest/v1/kudos', { method: 'POST',
+                  body: { entry_owner: entry.owner,
+                    entry_id: entry.id, giver: me } });
+                kudosCtx.given.add(key);
+                kudosCtx.counts.set(key,
+                  (kudosCtx.counts.get(key) || 0) + 1);
+                window.SPAnalytics?.track('kudos_given');
+              }
+              paintKudos();
+            }, 'gp-ghost-btn');
+            const paintKudos = () => {
+              const given = kudosCtx.given.has(key);
+              kb.textContent = 'Give kudos · ' +
+                (kudosCtx.counts.get(key) || 0);
+              kb.setAttribute('aria-pressed', String(given));
+              kb.classList.toggle('is-given', given);
+            };
+            paintKudos();
+            acts.append(kb);
+          } else if (kudosCtx.available) {
+            acts.append(el('span', 'Kudos · ' +
+              (kudosCtx.counts.get(entry.owner + '/' + entry.id) || 0),
+              'gp-ghost-btn'));
+          }
+          acts.append(btn('View profile', () => show(entry.owner),
+            'gp-ghost-btn'));
+          art.append(acts);
+          left.append(art);
+        });
       }
-      nodes.push(reviewsSec);
-      view.replaceChildren(...nodes);
+      page(left, side(finishedRows, stats, myShared, false), stats);
+      paintWant();
       window.SPAnalytics?.track('game_page_viewed', {
         ratings_bucket: ratings === 0 ? '0' : ratings < 3 ? '1-2'
           : ratings < 10 ? '3-9' : '10+',
-        has_friends: friendRows.length > 0,
+        has_friends: finishedRows.some((e) => e.owner !== me),
       });
     } catch (e) {
       console.warn('[community] game page', e);
       const missing = e?.code === 'PGRST202' || e?.code === 'PGRST204' ||
-        /game_stats|igdb_id|game_wants/.test(String(e?.serverMessage || ''));
-      view.replaceChildren(el('p', 'Game page', 'eyebrow'), back,
-        note(missing
+        /game_stats|igdb_id|steam_appid|game_wants/.test(String(e?.serverMessage || ''));
+      const left = el('div');
+      left.append(empty('Something\nwent wrong', [
+        missing
           ? 'The game page needs a database update first: run ' +
-            'supabase/013_game_page.sql in the Supabase SQL editor, then try again.'
+            'supabase/017_unified_game_identity.sql in the Supabase ' +
+            'SQL editor, then try again.'
           : friendly(e),
-          'Nothing was changed in your diary.'),
-        btn('Try again', () => openGamePage(game)));
+        'Nothing was changed in your diary.',
+      ], [btn('Try again', () => openGamePage(game), 'gp-primary')]));
+      page(left, side([], null, null, true), null);
     }
   }
   document.addEventListener('hundy:open-game-page', (e) => {
@@ -1688,6 +2709,10 @@
 
   async function show(owner, limit) {
     limit = limit || 30;
+    communityScreen = owner
+      ? { kind: 'profile', owner } : { kind: 'feed' };
+    onGamePage = false;
+    gamePageState = null;
     const title = mode === 'friends' ? 'Friends' : 'Community';
     const skeleton = el('div', '', 'feed-skeleton');
     skeleton.setAttribute('aria-busy', 'true');
@@ -1714,6 +2739,7 @@
     const nodes = [];
     let emptyState = null;
     let ownerCounters = null;
+    let ownerDiaryPanel = null;
 
     if (!configured()) {
       view.replaceChildren(
@@ -1728,6 +2754,10 @@
 
     try {
       await purgeExpiredMine();
+      /* Once per session (018): fill hours/finished_at on rows
+         shared before the columns existed, before this view
+         reads them. Silent on failure by design. */
+      await backfillSharedHours();
       const me = (await session()).id;
       const feedFilter = owner
         ? '&owner=eq.' + encodeURIComponent(owner)
@@ -1774,6 +2804,17 @@
         ? fetched.filter((e) => e.owner === me || friendIds.has(e.owner))
         : fetched;
 
+      /* Prefetch before the scroll (Dan, 2026-12-29): post covers
+         and hero banners for the first screenful, avatars behind
+         them -- same bounded queue as Diary/Discover. */
+      window.SPPrefetchArt?.(entries,
+        { limit: 18, priority: 2, banners: true, bannerLimit: 6 });
+      window.SPCoverCache?.prefetch?.(
+        profiles.slice(0, 24)
+          .map((pr) => pr.avatar_url)
+          .filter((u) => typeof u === 'string' && u.startsWith('https://'))
+          .map((url) => ({ url, kind: 'banner', priority: 1 })));
+
       if (owner) {
         const who = profileOf(owner);
         const ownerName = name(owner);
@@ -1787,29 +2828,138 @@
         const clips = entries.filter((e) => e.clip_path).length;
         const topEntry = [...entries]
           .sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0))[0];
+        const isSelf = owner === me;
+        const link = links.find((l) =>
+          (l.requester === me && l.addressee === owner) ||
+          (l.requester === owner && l.addressee === me)) || null;
 
-        /* Same identity poster as the own Profile, faithful to
-           the approved prototype: dark left column, flat accent
-           mass right with the avatar inside it and the average
-           anchored bottom-right, counters above the white rule,
-           hang meta below it. No game art, no competing header;
-           Back to feed rides quietly in the hang row. Their
-           shelf and friend count are not public data, so those
-           counters name what is actually visible instead. */
-        const poster = el('div', '', 'profile-hero community-profile-hero');
-        const mainCol = el('div', '', 'ph-main');
-        const ghost = el('span', initial, 'ph-ghost');
-        ghost.setAttribute('aria-hidden', 'true');
-        const outlined = el('p', 'Every ending, kept', 'ph-outlined');
+        /* Their Top 10 first: the #1 favorite is also the hero
+           banner, exactly like the own Profile (Dan,
+           2026-12-29: public profile 1:1 with the profile you
+           get clicking your own user -- same bleed hero, stats,
+           Top 10 and shared endings; only owner permissions go
+           away and visitor actions take the Shelf box's place).
+           005; capacity 10 via 015, order via
+           profile_favorites.position. Five slots show until a
+           sixth is pinned, then ten. */
+        let favs = [];
+        let favsError = null;
+        try {
+          favs = rows(await call('/rest/v1/profile_favorites?select=*&owner=eq.' +
+            encodeURIComponent(owner) + '&order=position.asc')).slice(0, 10);
+        } catch (e) {
+          console.warn('[community] profile favorites unavailable (005 migration?)', e);
+          favsError = e;
+        }
+
+        const poster = el('div', '',
+          'profile-hero profile-bleed-hero community-profile-hero');
+        const heroEntry = favs[0] || entries[0] || null;
+        const mass = window.SPPoster
+          ? window.SPPoster.buildHeroMass(ownerName,
+              heroEntry ? window.SPPoster.heroArtChain(heroEntry) : [],
+              heroEntry ? window.SPPoster.heroPortraitChain(heroEntry) : [])
+          : el('div', '', 'hero-mass');
+
+        const head = el('div', '', 'hero-head profile-hero-head');
+        const headCopy = el('div', '', 'profile-head-copy');
+        headCopy.append(
+          el('p', 'Profile · public identity', 'hero-eyebrow'),
+          el('p', 'Every ending, kept.', 'hero-subtitle'));
+
+        /* Visitor actions ride where the Shelf summary sits on
+           your own profile: same box geometry, honest friendship
+           state, no owner permissions (no edit, no drag, no
+           private data). */
+        const identity = el('div', '', 'profile-identity-cluster');
+        const visitor = el('div', '', 'profile-visitor-hero');
+        const visitorWord = el('span',
+          isSelf ? 'Your profile'
+            : link?.status === 'accepted' ? 'Friends'
+            : link?.status === 'pending' && link.addressee === me
+              ? 'Friend request'
+              : link?.status === 'pending' ? 'Invite sent'
+              : 'Not friends yet',
+          'profile-shelf-word');
+        visitor.append(visitorWord);
+        const visitorActs = el('span', '', 'profile-visitor-acts');
+        const rerender = async () => { await show(owner); };
+        if (isSelf) {
+          visitorActs.append(el('span',
+            'This is how others see you.', 'profile-visitor-note'));
+        } else if (link?.status === 'accepted') {
+          visitorActs.append(confirmBtn('Remove friend', async () => {
+            const id = encodeURIComponent(owner);
+            await call('/rest/v1/friendships?or=(requester.eq.' + id +
+              ',addressee.eq.' + id + ')', { method: 'DELETE' });
+            await rerender();
+          }, 'btn btn-ghost btn-small'));
+        } else if (link?.status === 'pending' && link.addressee === me) {
+          visitorActs.append(
+            btn('Accept', async () => {
+              await call('/rest/v1/friendships?requester=eq.' +
+                encodeURIComponent(owner) + '&addressee=eq.' + me,
+                { method: 'PATCH', body: { status: 'accepted' } });
+              window.SPAnalytics?.track('friend_accepted');
+              await rerender();
+            }, 'btn btn-primary btn-small'),
+            btn('Decline', async () => {
+              await call('/rest/v1/friendships?requester=eq.' +
+                encodeURIComponent(owner) + '&addressee=eq.' + me,
+                { method: 'DELETE' });
+              await rerender();
+            }, 'btn btn-ghost btn-small'));
+        } else if (link?.status === 'pending') {
+          visitorActs.append(
+            el('span', 'Waiting for their answer.', 'profile-visitor-note'),
+            btn('Cancel invite', async () => {
+              await call('/rest/v1/friendships?requester=eq.' + me +
+                '&addressee=eq.' + encodeURIComponent(owner),
+                { method: 'DELETE' });
+              await rerender();
+            }, 'btn btn-ghost btn-small'));
+        } else {
+          visitorActs.append(btn('Add friend', async () => {
+            await call('/rest/v1/rpc/request_friend_by_id',
+              { method: 'POST', body: { target: owner } });
+            window.SPAnalytics?.track('friend_invite_sent');
+            await rerender();
+          }, 'btn btn-primary btn-small'));
+        }
+        visitor.append(visitorActs);
+        if (!isSelf) visitor.append(safety(owner, null, false));
+
+        const avatarWrap = el('span', initial, 'ph-avatar profile-hero-avatar');
+        const avatarUrl = okImage(who.avatar_url,
+          ['cdn.discordapp.com', 'media.discordapp.net']);
+        if (avatarUrl) {
+          const img = el('img');
+          img.src = avatarUrl; img.alt = ''; img.referrerPolicy = 'no-referrer';
+          img.draggable = false;
+          img.onerror = () => { img.remove(); avatarWrap.textContent = initial; };
+          avatarWrap.textContent = '';
+          avatarWrap.append(img);
+        }
+        identity.append(visitor, avatarWrap);
+        head.append(headCopy, identity);
+
+        const body = el('div', '', 'hero-body profile-hero-body');
+        const meta = el('p',
+          (who.username ? '@' + who.username + ' · ' : '') +
+            (isSelf ? 'signed in with Discord' : 'public profile'),
+          'hero-meta');
+        const outlined = el('p', 'Profile', 'hero-finished profile-hero-outlined');
         outlined.setAttribute('aria-hidden', 'true');
-        const bio = el('p', '', 'ph-bio');
+        const title = el('h3', ownerName, 'hero-title profile-hero-name');
+        title.setAttribute('data-i18n-skip', '');
+        const bio = el('p', '', 'hero-review profile-hero-bio');
         const bioLead = el('strong',
           entries.length + (entries.length === 1 ? ' shared ending' : ' shared endings'));
         bio.append(bioLead, document.createTextNode(
           ' — ' + clips + (clips === 1 ? ' ending clip' : ' ending clips') + ' shared.' +
           (topEntry && Number(topEntry.rating) >= 11
             ? ' ' + (topEntry.game_name || 'One game') + ' is the 11.' : '')));
-        const counters = el('div', '', 'ph-counters');
+        const counters = el('div', '', 'ph-counters profile-hero-counters');
         const counter = (value, label) => {
           const box = el('div', '', 'ph-counter');
           const b = el('b', value);
@@ -1823,53 +2973,65 @@
           counter(String(clips), 'Ending clips'),
           kudosCounter,
           counter(String(elevens), elevens === 1 ? 'Eleven' : 'Elevens'));
-        const dissolve = el('div', '', 'ph-dissolve');
-        dissolve.setAttribute('aria-hidden', 'true');
-        for (let i = 0; i < 56; i += 1) {
-          const sq = el('span');
-          sq.style.opacity = String(Math.max(0, 1 - (i % 28) / 28 - (i >= 28 ? .35 : 0)));
-          dissolve.append(sq);
-        }
-        mainCol.append(ghost,
-          el('p', 'Profile · public identity', 'ph-kicker'),
-          outlined, el('h3', ownerName, 'ph-name'), bio, counters, dissolve);
+        body.append(meta, outlined, title, bio, counters);
 
-        const mass = el('div', '', 'ph-mass');
-        const massGhost = el('span', initial, 'ph-mass-ghost');
-        massGhost.setAttribute('aria-hidden', 'true');
-        const avatarWrap = el('span', initial, 'ph-avatar');
-        const avatarUrl = okImage(who.avatar_url,
-          ['cdn.discordapp.com', 'media.discordapp.net']);
-        if (avatarUrl) {
-          const img = el('img');
-          img.src = avatarUrl; img.alt = ''; img.referrerPolicy = 'no-referrer';
-          img.onerror = () => { img.remove(); avatarWrap.textContent = initial; };
-          avatarWrap.textContent = '';
-          avatarWrap.append(img);
-        }
-        const avgLabel = el('div', '', 'ph-average-label');
-        avgLabel.append(el('p', 'Average score'),
-          el('p', rated.length + (rated.length === 1 ? ' score' : ' scores') +
-            (elevens ? ' · ' + elevens + (elevens === 1 ? ' eleven' : ' elevens') : '')));
-        const avgEl = el('p', avg, 'ph-average');
+        const scoreBox = el('div', '', 'hero-scorebox profile-average-box');
+        const avgSub = el('p',
+          rated.length + (rated.length === 1 ? ' score' : ' scores') +
+            (elevens ? ' · ' + elevens + (elevens === 1 ? ' eleven' : ' elevens') : ''),
+          'hero-rec');
+        const avgEl = el('p', avg, 'hero-score profile-average');
         avgEl.setAttribute('aria-label', 'Average score ' + avg + ' of 10');
-        mass.append(massGhost, avatarWrap, avgLabel, avgEl);
+        scoreBox.append(el('p', 'Average score', 'hero-yourscore'), avgSub, avgEl);
 
+        /* Tabs hang below the white rule like the own profile:
+           Overview / Diary, never Deleted (that one is private).
+           Back to feed rides at the end of the same row. */
+        const overviewPanel = el('div', '', 'profile-panel community-profile-panel');
+        const diaryPanel = el('div', '', 'profile-panel community-profile-panel');
+        diaryPanel.hidden = true;
+        ownerDiaryPanel = diaryPanel;
         const hang = el('div', '', 'ph-hang');
+        const tabs = el('div', '', 'ph-tabs');
+        tabs.setAttribute('role', 'tablist');
+        tabs.setAttribute('aria-label', 'Profile sections');
+        [['overview', 'Overview', overviewPanel],
+         ['diary', 'Diary', diaryPanel]].forEach(([key, label, panel], i) => {
+          const tab = el('button', label, 'ph-tab' + (i === 0 ? ' is-active' : ''));
+          tab.type = 'button';
+          tab.setAttribute('role', 'tab');
+          tab.setAttribute('aria-selected', String(i === 0));
+          tab.onclick = () => {
+            const scroller = document.querySelector('.app-shell > main');
+            const scrollTop = scroller ? scroller.scrollTop : 0;
+            tabs.querySelectorAll('.ph-tab').forEach((t) => {
+              const active = t === tab;
+              t.classList.toggle('is-active', active);
+              t.setAttribute('aria-selected', String(active));
+            });
+            overviewPanel.hidden = key !== 'overview';
+            diaryPanel.hidden = key !== 'diary';
+            if (scroller && scroller.scrollTop !== scrollTop) {
+              scroller.scrollTop = scrollTop;
+            }
+          };
+          tabs.append(tab);
+        });
         hang.append(
           el('p', (who.username ? '@' + who.username + ' · ' : '') +
-            'Top 10 · shared endings', 'ph-hang-meta'),
+            'Top 10 · ' + favs.length + ' pinned', 'ph-hang-meta'),
+          tabs,
           btn('Back to feed', () => show(), 'btn btn-ghost community-back'));
-        poster.append(mainCol, mass, hang);
-        nodes.push(poster);
+        poster.append(mass, head, body, scoreBox, hang);
+        nodes.push(poster, overviewPanel, diaryPanel);
 
-        // Their Top 10 in their saved order (005; capacity 10 via
-        // 015, order via profile_favorites.position). Five slots
-        // show until a sixth is pinned, then ten. Every card
-        // shows its position, never a generic badge.
-        try {
-          const favs = rows(await call('/rest/v1/profile_favorites?select=*&owner=eq.' +
-            encodeURIComponent(owner) + '&order=position.asc')).slice(0, 10);
+        /* Overview: Top 10, stats faixa, recent endings -- the
+           own profile's order, read-only. Cover click opens the
+           game page; nothing drags, nothing edits. */
+        if (favsError) {
+          overviewPanel.append(note('Favorites are not available yet.',
+            'They need supabase/005_profile_favorites.sql run in the Supabase SQL editor. Shared endings below still work.'));
+        } else {
           const top = el('div', '', 'top-four community-top10');
           const topHead = el('div', '', 'profile-sec-head');
           topHead.append(el('h3', 'Top 10'),
@@ -1878,41 +3040,111 @@
           const grid = el('div', '', 'top-four-grid' + (favs.length > 5 ? ' is-expanded' : ''));
           favs.forEach((f, rank) => {
             const cell = el('article', '', 'top10-cell');
+            const coverBtn = el('button', '', 'top10-cover-btn');
+            coverBtn.type = 'button';
+            coverBtn.setAttribute('aria-label',
+              'Position ' + (rank + 1) + ': ' + (f.game_name || 'Untitled game'));
             const wrap = el('span', '', 'cover-wrap top10-wrap');
-            const favCover = okImage(f.cover_url, COVER_HOSTS);
-            if (favCover) {
-              const img = el('img'); img.src = favCover; img.alt = ''; img.loading = 'lazy';
-              img.referrerPolicy = 'no-referrer';
-              img.onerror = () => img.remove();
-              wrap.append(img);
-            } else {
-              wrap.append(el('span', ((f.game_name || '').match(/\p{L}/u)?.[0] || 'S').toUpperCase(),
-                'post-media-monogram'));
-            }
+            wrap.append(profileCover(f, 'cover'));
             const overlay = el('span', '', 'card-overlay');
             overlay.setAttribute('aria-hidden', 'true');
             wrap.append(el('span', '#' + (rank + 1), 'top10-rank'),
-              el('span', String(f.rating),
+              el('span', ratingText(f.rating),
                 'rating-badge' + (Number(f.rating) >= 11 ? ' is-eleven' : '')),
               overlay);
-            cell.append(wrap, el('span', f.game_name, 'top10-name'));
-            if (igdbId(f.igdb_id)) {
-              cell.append(btn('Game page', () => openGamePage(f), 'post-action'));
-            }
+            coverBtn.append(wrap);
+            coverBtn.onclick = () => openGamePage(f);
+            const label = el('span', f.game_name, 'top10-name');
+            label.setAttribute('data-i18n-skip', '');
+            /* Favorites rows carry no platform/date; the shared
+               entry for the same game does. Match by entry id,
+               else by identity with no conflicting id. */
+            const twin = entries.find((e) => e.id && f.entry_id &&
+              e.id === f.entry_id) || entries.find((e) => {
+              const steam = e.steam_appid ?? e.appid;
+              const favSteam = f.steam_appid ?? f.appid;
+              if (steam && favSteam) return Number(steam) === Number(favSteam);
+              if (e.igdb_id && f.igdb_id) {
+                return Number(e.igdb_id) === Number(f.igdb_id);
+              }
+              return false;
+            });
+            cell.append(coverBtn, label,
+              platformDateMeta(twin || f, 'top10-meta'));
             grid.append(cell);
           });
           const slots = favs.length > 5 ? 10 : 5;
           for (let i = favs.length; i < slots; i += 1) {
-            const slot = el('div', '', 'top-four-slot');
-            slot.textContent = favs.length ? '—' : 'No favorites pinned yet';
-            grid.append(slot);
+            /* Empty slot = same cell geometry as a filled one. */
+            const cell = el('article', '', 'top10-cell top10-cell-empty');
+            cell.setAttribute('aria-hidden', 'true');
+            const slot = el('div', favs.length ? '—' : 'No favorites pinned yet',
+              'top-four-slot');
+            const name = el('span', ' ', 'top10-name');
+            const meta = el('span', ' ', 'top10-meta');
+            cell.append(slot, name, meta);
+            grid.append(cell);
           }
           top.append(grid);
-          nodes.push(top);
-        } catch (e) {
-          console.warn('[community] profile favorites unavailable (005 migration?)', e);
-          nodes.push(note('Favorites are not available yet.',
-            'They need supabase/005_profile_favorites.sql run in the Supabase SQL editor. Shared endings below still work.'));
+          overviewPanel.append(top);
+        }
+
+        const hoursKnown = entries
+          .filter((e) => sharedHours(e.hours_played) !== null);
+        const hours = hoursKnown
+          .reduce((sum, e) => sum + sharedHours(e.hours_played), 0);
+        const byYear = new Map();
+        entries.forEach((e) => {
+          const d = finishedDate(e.finished_at);
+          if (d) {
+            byYear.set(d.getFullYear(), (byYear.get(d.getFullYear()) || 0) + 1);
+          }
+        });
+        const bestYear = [...byYear.entries()].sort((a, b) => b[1] - a[1])[0];
+        const stats = el('div', '', 'profile-stats');
+        [[hoursKnown.length ? localizedDecimal(hours) : '—',
+            'hours in finished games'],
+         [String(clips), clips === 1 ? 'ending clip' : 'ending clips'],
+         [String(elevens), elevens === 1 ? 'eleven given' : 'elevens given'],
+         [bestYear ? String(bestYear[0]) : '—', 'year with the most endings'],
+        ].forEach(([value, label]) => {
+          const box = el('div', '', 'profile-stat');
+          box.append(el('b', value), el('span', label));
+          stats.append(box);
+        });
+        stats.hidden = entries.length === 0;
+        overviewPanel.append(stats);
+
+        const recentHead = el('div', '', 'profile-sec-head');
+        recentHead.append(el('h3', 'Recent endings'),
+          el('p', 'Shared endings'));
+        overviewPanel.append(recentHead);
+        const recent = el('div', '', 'profile-recent');
+        entries.slice(0, 4).forEach((entry) => {
+          const row = el('button', '', 'profile-recent-row');
+          row.type = 'button';
+          const thumb = profileCover(entry, 'cover profile-recent-thumb');
+          const copy = el('span', '', 'profile-recent-copy');
+          const rowName = el('span', entry.game_name || 'Untitled game',
+            'profile-recent-name');
+          rowName.setAttribute('data-i18n-skip', '');
+          copy.append(rowName,
+            platformDateMeta(entry, 'profile-recent-meta', true));
+          const value = Number(entry.rating);
+          const score = el('span', ratingText(value),
+            'profile-recent-score' + (value >= 11 ? ' is-eleven' : ''));
+          row.append(thumb, copy, score);
+          row.onclick = () => openGamePage(entry);
+          recent.append(row);
+        });
+        recent.hidden = entries.length === 0;
+        overviewPanel.append(recent);
+        if (!entries.length) {
+          const empty = el('div', '', 'empty-state');
+          empty.append(el('div', '', 'empty-mark'),
+            el('h3', 'Nothing shared yet'),
+            el('p', 'Shared endings will land here.'));
+          overviewPanel.append(empty);
         }
       } else if (mode === 'friends') {
         const pending = links.filter((l) => l.status === 'pending' && l.addressee === me);
@@ -2122,7 +3354,10 @@
           card.style.animationDelay = Math.min(i, 8) * 40 + 'ms';
           feed.append(card);
         });
-        if (owner) {
+        if (owner && ownerDiaryPanel) {
+          ownerDiaryPanel.append(
+            el('h3', 'Shared endings', 'feed-heading'), feed);
+        } else if (owner) {
           nodes.push(el('h3', 'Shared endings', 'feed-heading'), feed);
         } else {
           const hang = hangRow(mode, feed);
@@ -2142,7 +3377,8 @@
           }
         }
         if (!entries.length && owner) {
-          nodes.push(note('Nothing shared yet.', 'Shared endings will land here.'));
+          (ownerDiaryPanel || { append: (...n) => nodes.push(...n) })
+            .append(note('Nothing shared yet.', 'Shared endings will land here.'));
         }
       }
     } catch (e) {

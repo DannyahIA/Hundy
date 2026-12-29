@@ -18,7 +18,21 @@
     { id: 'bone', name: 'Bone', hex: '#f4f2ec' },
   ];
   const DEFAULT_ID = 'ultraviolet';
-  let current = ACCENTS[0];
+  /* First-frame truth (Dan, 2026-12-29): the splash used to paint
+     Ultraviolet, then swap to the chosen accent when get_settings
+     landed. The chosen id is mirrored to localStorage on every
+     apply and read back synchronously here -- this script runs in
+     <head>, before first paint -- so the first frame already
+     carries the user's accent. Settings remain the source of
+     truth; the mirror only covers the boot gap. `known` tells the
+     splash whether the colour on screen is already the user's
+     (mirror hit) or still the default awaiting settings. */
+  const MIRROR_KEY = 'hundy.accent';
+  const mirrored = (() => {
+    try { return localStorage.getItem(MIRROR_KEY); } catch { return null; }
+  })();
+  let current = ACCENTS.find((a) => a.id === mirrored) || ACCENTS[0];
+  let known = Boolean(ACCENTS.some((a) => a.id === mirrored));
 
   const byId = (id) => ACCENTS.find((a) => a.id === id) || ACCENTS[0];
 
@@ -40,6 +54,8 @@
      so swapping the variables swaps the whole app at once. */
   function apply(id) {
     current = byId(id);
+    known = true;
+    try { localStorage.setItem(MIRROR_KEY, current.id); } catch { /* mirror is best-effort */ }
     const root = document.documentElement;
     const style = root.style;
     style.setProperty('--accent', current.hex);
@@ -49,8 +65,19 @@
     style.setProperty('--accent-dim', rgba(current.hex, 0.16));
     style.setProperty('--accent-ink', '#0a0510');
     root.dataset.accent = current.id;
+    /* Surfaces that paint with the accent outside CSS (the logo
+       entrance crystal) listen for this instead of polling. */
+    window.dispatchEvent(new CustomEvent('hundy:accent-changed', {
+      detail: { id: current.id, hex: current.hex },
+    }));
     return current;
   }
+
+  /* Paint the mirrored accent into the tokens before anything
+     renders; without a mirror this still stamps the default so
+     dataset.accent is never absent. */
+  apply(current.id);
+  known = ACCENTS.some((a) => a.id === mirrored);
 
   window.SPAccent = {
     list: ACCENTS.slice(),
@@ -59,5 +86,9 @@
     byId,
     apply,
     current: () => current,
+    /* True once the colour on screen is the user's own: a mirror
+       hit at boot, or settings applied. The splash waits for
+       this (briefly) instead of flashing the default. */
+    known: () => known,
   };
 })();

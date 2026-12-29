@@ -68,13 +68,15 @@ Contato / Contact: danieltavares.mata@gmail.com.\par
    desligar o an\'fancio ou desvincular a qualquer momento. Voc\'ea \'e9\par
    respons\'e1vel por ter permiss\'e3o para vincular o canal e por\par
    configurar webhooks apenas em canais seus ou autorizados.\par
-6. **Cat\'e1logo IGDB.** A busca no cat\'e1logo \'e9 opcional e usa suas\par
-   pr\'f3prias credenciais gratuitas da Twitch/IGDB, guardadas s\'f3\par
-   neste PC e enviadas apenas \'e0 Twitch/IGDB junto com os termos\par
-   que voc\'ea buscar. Voc\'ea \'e9 respons\'e1vel pelas suas credenciais e\par
-   por respeitar os termos da Twitch/IGDB; n\'e3o compartilhe seu\par
-   Client Secret. Adicionar jogos manualmente n\'e3o exige conta\par
-   nem credenciais.\par
+6. **Cat\'e1logo IGDB.** A busca no cat\'e1logo \'e9 opcional. Logado, ela\par
+   roda pelo servidor do Hundy (proxy) e s\'f3 o termo buscado \'e9\par
+   enviado; nenhuma chave sua \'e9 necess\'e1ria. Deslogado, voc\'ea pode\par
+   usar suas pr\'f3prias credenciais gratuitas da Twitch/IGDB,\par
+   guardadas s\'f3 neste PC e enviadas apenas \'e0 Twitch/IGDB junto\par
+   com os termos que voc\'ea buscar \'97 nesse caso voc\'ea \'e9 respons\'e1vel\par
+   pelas suas credenciais e por respeitar os termos da\par
+   Twitch/IGDB; n\'e3o compartilhe seu Client Secret. Adicionar\par
+   jogos manualmente n\'e3o exige conta nem credenciais.\par
 7. **Exclus\'e3o.** Apagar uma entrada do di\'e1rio/shelf a remove dos\par
    seus dispositivos via marcador de exclus\'e3o com o conte\'fado\par
    limpo (resta s\'f3 o m\'ednimo para a exclus\'e3o se propagar, at\'e9 voc\'ea\par
@@ -141,12 +143,14 @@ Contato / Contact: danieltavares.mata@gmail.com.\par
    off or unlink at any time. You are responsible for having\par
    permission to link the channel and for configuring webhooks\par
    only in channels that are yours or authorized.\par
-6. **IGDB catalog.** Catalog search is optional and uses your own\par
-   free Twitch/IGDB credentials, stored only on this PC and sent\par
-   only to Twitch/IGDB together with the terms you search. You are\par
-   responsible for your credentials and for following Twitch/IGDB\par
-   terms; do not share your Client Secret. Adding games manually\par
-   needs no account or credentials.\par
+6. **IGDB catalog.** Catalog search is optional. Signed in, it\par
+   runs through the Hundy server (proxy) and only the search term\par
+   is sent; no key of yours is needed. Signed out, you may use\par
+   your own free Twitch/IGDB credentials, stored only on this PC\par
+   and sent only to Twitch/IGDB together with the terms you\par
+   search \'97 then you are responsible for your credentials and for\par
+   following Twitch/IGDB terms; do not share your Client Secret.\par
+   Adding games manually needs no account or credentials.\par
 7. **Deletion.** Deleting a diary/shelf entry removes it from your\par
    devices via a content-cleared deletion marker (only the minimum\par
    needed for the deletion to propagate remains, until you delete\par
@@ -184,7 +188,7 @@ PRIVACY POLICY / POL\'cdTICA DE PRIVACIDADE (docs/PRIVACY.md)\par
 > **not had legal review yet**. Before public launch the controller\par
 > should have it reviewed, ideally by a lawyer.\par
 >\par
-> Vers\'e3o: 2026-12-27.2 (rascunho). P\'fablico inicial brasileiro: o\par
+> Vers\'e3o: 2026-12-29.1 (rascunho). P\'fablico inicial brasileiro: o\par
 > texto em portugu\'eas \'e9 o principal; o ingl\'eas \'e9 espelho.\par
 \par
 ## PT-BR\par
@@ -223,7 +227,8 @@ abertura, ao focar a janela e a cada 5 minutos:\par
 Compartilhar \'e9 uma a\'e7\'e3o separada: compartilhar uma entrada (ou o\par
 compartilhamento autom\'e1tico na audi\'eancia padr\'e3o que voc\'ea escolheu)\par
 envia uma c\'f3pia da entrada \'97 jogo, nota, review resumida, spoiler,\par
-visibilidade, plataforma, capa e link externo \'97 e, se houver, um\par
+visibilidade, plataforma, capa, link externo, data em que zerou e\par
+horas jogadas (quando registradas) \'97 e, se houver, um\par
 clipe preparado (primeiros 30s, 720p, s\'f3 \'e1udio do jogo; exce\'e7\'e3o:\par
 um mp4 anexado de at\'e9 5 MiB sobe inteiro se o ffmpeg estiver\par
 ausente, e a interface avisa) e/ou um print. Ligar as estat\'edsticas\par
@@ -247,12 +252,13 @@ pessoa, se voc\'ea n\'e3o quer essa mescla.\par
 |---|---|---|---|\par
 | Conta e comunidade | ID, nome de usu\'e1rio e avatar do Discord (escopo `identify`, sem e-mail), c\'f3digo de amigo | Login, perfil, amizades | Execu\'e7\'e3o de contrato (art. 7\'ba, V) |\par
 | Sincroniza\'e7\'e3o privada da conta | Metadados do di\'e1rio e da shelf descritos acima (sem arquivos nem caminhos de clipe/print) | Seu di\'e1rio/shelf acompanharem sua conta entre dispositivos | Execu\'e7\'e3o de contrato (art. 7\'ba, V): \'e9 o servi\'e7o que o login ativa |\par
-| Entradas compartilhadas | Jogo, nota, review, spoiler, visibilidade, plataforma, capa, link externo, clipe preparado (30s) e/ou print que voc\'ea compartilhou | Feed de amigos/comunidade que voc\'ea escolheu | Consentimento (art. 7\'ba, I), revog\'e1vel apagando a entrada/conta |\par
+| Entradas compartilhadas | Jogo, nota, review, spoiler, visibilidade, plataforma, capa, link externo, data em que zerou, horas jogadas (quando registradas), clipe preparado (30s) e/ou print que voc\'ea compartilhou | Feed de amigos/comunidade que voc\'ea escolheu | Consentimento (art. 7\'ba, I), revog\'e1vel apagando a entrada/conta |\par
 | Favoritos (Top 10), kudos, amizades, bloqueios e den\'fancias | Jogo/nota dos favoritos, quem deu kudo, rela\'e7\'f5es de amizade, bloqueios, den\'fancias enviadas | Perfil inspecion\'e1vel, intera\'e7\'e3o social e seguran\'e7a | Execu\'e7\'e3o de contrato / consentimento ao usar o recurso; leg\'edtimo interesse (art. 7\'ba, IX) para bloqueios/den\'fancias |\par
 | Bot do Discord (opcional) | Servidor/canal vinculados (IDs e nomes), c\'f3digo de v\'ednculo de uso \'fanico (15 min), e o conte\'fado da entrada compartilhada que o bot posta | Anunciar seus compartilhamentos no canal que voc\'ea vinculou | Consentimento (art. 7\'ba, I), revog\'e1vel desvinculando o canal ou desligando o an\'fancio |\par
 | P\'e1gina do jogo (agregados) | Notas/reviews de posts **p\'fablicos** e marca\'e7\'f5es p\'fablicas want/playing que voc\'ea fez pelo bot\'e3o da p\'e1gina | M\'e9dia, distribui\'e7\'e3o e contagens da comunidade por jogo | Consentimento (art. 7\'ba, I) ao postar publicamente / ao marcar |\par
-| Cat\'e1logo IGDB (opcional) | Termos de busca que voc\'ea digita; suas credenciais Twitch/IGDB ficam s\'f3 neste PC | Encontrar qualquer jogo, de qualquer plataforma | Execu\'e7\'e3o do que voc\'ea pediu ao buscar, com suas pr\'f3prias credenciais |\par
+| Cat\'e1logo IGDB (opcional) | Termos de busca que voc\'ea digita; logado, a busca passa pelo servidor do Hundy (Supabase) at\'e9 a IGDB; credenciais pr\'f3prias opcionais ficam s\'f3 neste PC | Encontrar qualquer jogo, de qualquer plataforma | Execu\'e7\'e3o do que voc\'ea pediu ao buscar |\par
 | Estat\'edsticas de uso | Eventos nomeados an\'f4nimos (lista completa no fim), UUID aleat\'f3rio por instala\'e7\'e3o | Entender quais telas/a\'e7\'f5es s\'e3o usadas | Consentimento (art. 7\'ba, I), desligado por padr\'e3o, revog\'e1vel nas Configura\'e7\'f5es |\par
+| Site oficial (s\'f3 com aceite no banner de cookies) | Visualiza\'e7\'f5es de p\'e1gina, cliques e rolagem (mapa de calor), replay de sess\'e3o mascarado, eventos de download/CTA, IP e dados t\'e9cnicos do navegador | Entender como o site \'e9 usado e onde as pessoas travam antes de baixar | Consentimento (art. 7\'ba, I), nada carrega antes do aceite, revog\'e1vel em "Configura\'e7\'f5es de cookies" no rodap\'e9 do site |\par
 | Seguran\'e7a e preven\'e7\'e3o de abuso | Registros t\'e9cnicos dos provedores (ex.: IP nas requisi\'e7\'f5es) | Operar e proteger o servi\'e7o | Leg\'edtimo interesse (art. 7\'ba, IX), limitado ao necess\'e1rio |\par
 \par
 N\'e3o vendemos dados, n\'e3o fazemos publicidade direcionada, n\'e3o\par
@@ -292,16 +298,21 @@ separadas, para amigos, pela visibilidade normal do post.\par
 \par
 ### Cat\'e1logo IGDB/Twitch\par
 \par
-Buscar no cat\'e1logo \'e9 opcional e usa **suas pr\'f3prias credenciais**\par
-gratuitas de desenvolvedor Twitch (Client ID e Client Secret),\par
-que voc\'ea cola no app. Elas ficam guardadas **s\'f3 no armazenamento\par
-local deste PC**, s\'e3o enviadas apenas \'e0 Twitch (para obter o\par
-token de acesso) e nunca v\'e3o para o Supabase nem para n\'f3s;\par
-remover as chaves nas Configura\'e7\'f5es as apaga deste PC. Quando\par
-voc\'ea busca, o termo digitado \'e9 enviado \'e0 IGDB (servi\'e7o da\par
-Twitch) para retornar resultados, e as capas s\'e3o carregadas do\par
-CDN da IGDB. Nada do seu di\'e1rio/shelf \'e9 enviado na busca. Buscas\par
-e resultados recentes ficam em cache local por 7 dias. Se voc\'ea\par
+Buscar no cat\'e1logo \'e9 opcional. **Logado**, a busca passa pelo\par
+servidor do Hundy (uma fun\'e7\'e3o no Supabase que guarda a credencial\par
+da Twitch s\'f3 no servidor): o termo digitado e sua sess\'e3o v\'e3o para\par
+essa fun\'e7\'e3o, que repassa o termo \'e0 IGDB (servi\'e7o da Twitch) e\par
+devolve os resultados; buscas repetidas podem vir de um cache\par
+curto no servidor (10 minutos, s\'f3 resultados p\'fablicos do\par
+cat\'e1logo). **Deslogado**, voc\'ea pode colar **suas pr\'f3prias\par
+credenciais** gratuitas de desenvolvedor Twitch (Client ID e\par
+Client Secret): elas ficam **s\'f3 no armazenamento local deste\par
+PC**, s\'e3o enviadas apenas \'e0 Twitch (para obter o token de\par
+acesso) e nunca v\'e3o para o Supabase nem para n\'f3s; remover as\par
+chaves nas Configura\'e7\'f5es as apaga deste PC. Nos dois caminhos,\par
+as capas s\'e3o carregadas do CDN da IGDB e nada do seu\par
+di\'e1rio/shelf \'e9 enviado na busca. Buscas e resultados recentes\par
+ficam em cache local por 7 dias. Se voc\'ea\par
 escolher um jogo do cat\'e1logo, o ID IGDB, a capa e a plataforma\par
 que voc\'ea marcar passam a fazer parte da entrada/shelf \'97 e a\'ed\par
 seguem as regras de sincroniza\'e7\'e3o/compartilhamento acima.\par
@@ -318,6 +329,21 @@ an\'f4nimas. Sair da conta apaga a sess\'e3o local (n\'e3o\par
 o di\'e1rio); desligar as estat\'edsticas apaga a fila e o identificador\par
 an\'f4nimo; remover as chaves IGDB as apaga deste PC.\par
 \par
+O **site oficial** guarda s\'f3 a sua escolha do banner de cookies e\par
+o idioma escolhido, no armazenamento local do navegador. **Nada\par
+do PostHog carrega antes do aceite**: sem aceite, nenhuma\par
+requisi\'e7\'e3o vai para o PostHog. Se voc\'ea aceitar, o PostHog passa a\par
+usar cookies e armazenamento local pr\'f3prios para medir\par
+visualiza\'e7\'f5es de p\'e1gina, cliques e rolagem (mapa de calor),\par
+eventos de download e de bot\'f5es principais, e replay de sess\'e3o\par
+com **todo o texto e todos os campos mascarados** por padr\'e3o.\par
+Voc\'ea pode mudar de ideia a qualquer momento em "Configura\'e7\'f5es de\par
+cookies", no rodap\'e9 do site: revogar para a coleta na hora, apaga\par
+os cookies e o armazenamento do PostHog neste navegador e\par
+recarrega a p\'e1gina sem o script. Sinal de Global Privacy Control\par
+ou Do Not Track sem escolha guardada \'e9 tratado como recusa, sem\par
+banner; um aceite expl\'edcito no rodap\'e9 pode mudar isso.\par
+\par
 ### Com quem compartilhamos (operadores)\par
 \par
 - **Supabase** \'97 banco, autentica\'e7\'e3o, sincroniza\'e7\'e3o privada e\par
@@ -325,12 +351,14 @@ an\'f4nimo; remover as chaves IGDB as apaga deste PC.\par
   projeto: Am\'e9ricas (transfer\'eancia internacional, fora do Brasil).\par
 - **Discord** \'97 login (OAuth), bot nos canais que voc\'ea vincular\par
   e, se voc\'ea configurar, envio de clipe via webhook pro seu canal.\par
-- **PostHog** \'97 estat\'edsticas an\'f4nimas, s\'f3 com seu consentimento.\par
-  Regi\'e3o: Estados Unidos (AWS us-east-1): transfer\'eancia\par
-  internacional.\par
-- **IGDB/Twitch** \'97 s\'f3 se voc\'ea configurar suas chaves e buscar no\par
-  cat\'e1logo: recebe os termos de busca e suas credenciais (para o\par
-  token). Sem isso, nada vai para l\'e1.\par
+- **PostHog** \'97 estat\'edsticas do app e, com aceite no banner,\par
+  medi\'e7\'e3o do site oficial (visualiza\'e7\'f5es, cliques/mapa de calor,\par
+  replay mascarado), s\'f3 com seu consentimento. Regi\'e3o: Estados\par
+  Unidos (AWS us-east-1): transfer\'eancia internacional.\par
+- **IGDB/Twitch** \'97 s\'f3 quando voc\'ea busca no cat\'e1logo: recebe os\par
+  termos de busca (logado, via servidor do Hundy; deslogado com\par
+  chaves pr\'f3prias, direto, com suas credenciais para o token).\par
+  Sem buscar, nada vai para l\'e1.\par
 - **Steam (Valve)** \'97 capas e busca de jogos; recebe os termos que\par
   voc\'ea digita na busca e IDs de jogos para arte. Sem login Steam.\par
 \par
@@ -362,6 +390,7 @@ via webhook no Discord n\'e3o s\'e3o apagadas por n\'f3s (ver acima).\par
 Backups dos provedores podem reter c\'f3pias por per\'edodo limitado\par
 conforme a pol\'edtica do Supabase para o plano em uso.\par
 Estat\'edsticas an\'f4nimas: 1 ano (plano gratuito do PostHog).\par
+Replays de sess\'e3o do site: at\'e9 30 dias.\par
 \par
 ### Seus direitos (art. 18 da LGPD)\par
 \par
@@ -427,7 +456,8 @@ the window regains focus, and every 5 minutes:\par
 Sharing is a separate action: sharing an entry (or auto-share\par
 under the default audience you chose) sends a copy of the entry \'97\par
 game, rating, shortened review, spoiler flag, visibility,\par
-platform, cover, external link \'97 plus, if present, a prepared\par
+platform, cover, external link, finished date and hours played\par
+(when recorded) \'97 plus, if present, a prepared\par
 clip (first 30 s, 720p, game audio only; exception: an attached\par
 mp4 up to 5 MiB uploads whole if ffmpeg is missing, and the UI\par
 says so) and/or a screenshot. Turning on anonymous stats is\par
@@ -454,7 +484,8 @@ and shelf metadata above, no clip/screenshot files or paths) so\par
 your diary/shelf follow your account across devices: contract\par
 performance \'97 it is the service signing in activates. Entries you\par
 share (game, rating, review, spoiler flag, visibility, platform,\par
-cover, external link, prepared 30 s clip and/or screenshot):\par
+cover, external link, finished date, hours played when recorded,\par
+prepared 30 s clip and/or screenshot):\par
 consent, revocable by deleting the entry or account. Top 10\par
 favorites, kudos, friendships, blocks and reports: contract/\par
 consent when using the feature, legitimate interest for blocks/\par
@@ -464,11 +495,16 @@ posts): consent, revocable by unlinking or turning announcements\par
 off. Game-page aggregates (ratings/reviews from **public** posts\par
 and public want/playing marks you set with the page button):\par
 consent, given by posting publicly / marking. Optional IGDB\par
-catalog (search terms you type; your Twitch/IGDB credentials stay\par
-on this PC): performing what you asked when you search, with your\par
-own credentials. Anonymous usage stats (named events, full list\par
+catalog (search terms you type; signed in, search passes\par
+through the Hundy server on Supabase to IGDB; optional own\par
+credentials stay on this PC): performing what you asked when you\par
+search. Anonymous usage stats (named events, full list\par
 below, random per-install UUID): consent, off by default,\par
-revocable in Settings. Provider technical logs (e.g. request\par
+revocable in Settings. Official website measurement (page\par
+views, clicks/heatmap, masked session replay, download/CTA\par
+events, IP and browser technical data): consent via the cookie\par
+banner, nothing loads before acceptance, revocable under\par
+"Cookie settings" in the site footer. Provider technical logs (e.g. request\par
 IPs): legitimate interest, limited to operating and protecting\par
 the service. We do not sell data, run targeted ads, collect\par
 sensitive data, or ask for email.\par
@@ -507,40 +543,60 @@ visibility.\par
 \par
 ### IGDB/Twitch catalog\par
 \par
-Catalog search is optional and uses **your own** free Twitch\par
-developer credentials (Client ID and Client Secret), which you\par
-paste into the app. They are stored **only in this PC's local\par
-storage**, sent only to Twitch (to obtain the access token), and\par
-never go to Supabase or to us; removing the keys in Settings\par
-deletes them from this PC. When you search, the term you typed is\par
-sent to IGDB (a Twitch service) to return results, and covers\par
-load from IGDB's CDN. Nothing from your diary/shelf is sent with\par
-a search. Recent searches and results are cached locally for 7\par
-days. If you pick a catalog game, its IGDB id, cover and the\par
+Catalog search is optional. **Signed in**, search runs through\par
+the Hundy server (a Supabase function holding the Twitch\par
+credential server-side only): the term you typed and your session\par
+go to that function, which forwards the term to IGDB (a Twitch\par
+service) and returns the results; repeat searches may come from\par
+a short server cache (10 minutes, public catalog results only).\par
+**Signed out**, you can paste **your own** free Twitch developer\par
+credentials (Client ID and Client Secret): they are stored\par
+**only in this PC's local storage**, sent only to Twitch (to\par
+obtain the access token), and never go to Supabase or to us;\par
+removing the keys in Settings deletes them from this PC. Either\par
+way, covers load from IGDB's CDN and nothing from your\par
+diary/shelf is sent with a search. Recent searches and results\par
+are cached locally for 7 days. If you pick a catalog game, its IGDB id, cover and the\par
 platform you mark become part of the entry/shelf \'97 and then\par
 follow the sync/share rules above. Adding a game manually sends\par
 nothing.\par
 \par
 ### Cookies and local storage\par
 \par
-No browser cookies. The WebView keeps local storage (the desktop\par
-equivalent): sign-in session, your Discord webhook URL, your IGDB\par
-credentials and catalog search cache, the bot announcement\par
-preference, terms acceptance, and the analytics choice/queue.\par
-Sign-out deletes the\par
-local session (not the diary); turning stats off deletes the\par
-queue and anonymous id; removing the IGDB keys deletes them from\par
-this PC.\par
+The desktop app uses no browser cookies. The WebView keeps local\par
+storage (the desktop equivalent): sign-in session, your Discord\par
+webhook URL, your IGDB credentials and catalog search cache, the\par
+bot announcement preference, terms acceptance, and the analytics\par
+choice/queue. Sign-out deletes the local session (not the diary);\par
+turning stats off deletes the queue and anonymous id; removing\par
+the IGDB keys deletes them from this PC.\par
+\par
+The **official website** stores only your cookie-banner choice\par
+and chosen language, in the browser's local storage. **Nothing\par
+from PostHog loads before acceptance**: without it, zero\par
+requests go to PostHog. If you accept, PostHog uses its own\par
+cookies and local storage to measure page views, clicks and\par
+scrolling (heatmap), download and main-button events, and session\par
+replay with **all text and all inputs masked** by default. You\par
+can change your mind any time under "Cookie settings" in the\par
+site footer: revoking stops collection immediately, deletes\par
+PostHog cookies and storage in this browser, and reloads the\par
+page without the script. A Global Privacy Control or Do Not\par
+Track signal with no stored choice is treated as a decline,\par
+with no banner; an explicit accept in the footer can override\par
+it.\par
 \par
 ### Processors\par
 \par
 Supabase (database, auth, private sync, community clip/screenshot\par
 storage; project region: the Americas \'97 international transfer,\par
 outside Brazil), Discord (OAuth sign-in; the bot in channels you\par
-link; webhook only if you configure it), PostHog (anonymous\par
-stats, consent only; region United States (AWS us-east-1):\par
-international transfer), IGDB/Twitch (only if you configure your\par
-keys and search the catalog: receives your search terms and your\par
+link; webhook only if you configure it), PostHog (app stats and, with banner acceptance,\par
+official-site measurement \'97 page views, clicks/heatmap, masked\par
+replay \'97 consent only; region United States (AWS us-east-1):\par
+international transfer), IGDB/Twitch (only when you search the\par
+catalog: receives your search terms \'97 signed in, via the Hundy\par
+server; signed out with your own keys, directly, with your\par
 credentials for the token; otherwise nothing goes there),\par
 Steam/Valve (cover art and search; receives your Discover search\par
 terms and game ids, no Steam login). Every network request\par
@@ -570,7 +626,7 @@ the same screen. Messages already posted by the bot or via\par
 webhook to Discord are not deleted by us (see above). Provider\par
 backups may retain copies for a limited period, per Supabase's\par
 policy for the plan in use. Anonymous stats retention: 1 year\par
-(PostHog free plan).\par
+(PostHog free plan). Website session replays: up to 30 days.\par
 \par
 ### Your rights (LGPD art. 18)\par
 \par
@@ -628,5 +684,24 @@ Complete list of events (50) / Lista completa de eventos (50):\par
   `friend_accepted`, `kudos_given`, `user_blocked`,\par
   `user_reported`, `discord_bot_linked`, `discord_bot_unlinked`,\par
   `game_page_viewed`, `game_want_marked`.\par
+\par
+Website measurement is separate from the app events above. Only\par
+after cookie-banner acceptance, the official site sends PostHog:\par
+page views and page-leave, autocaptured clicks on public page\par
+elements, heatmap click/scroll coordinates, named\par
+`download_clicked` and `cta_clicked` events (button placement\par
+and language only), `site_consent_granted`, and masked session\par
+replay (all text and inputs hidden; public images and layout\par
+remain visible). Every site event carries `surface=website` so\par
+it never mixes with app events. / A medi\'e7\'e3o do site \'e9 separada\par
+dos eventos do app acima. S\'f3 depois do aceite no banner de\par
+cookies, o site oficial envia ao PostHog: visualiza\'e7\'f5es de\par
+p\'e1gina e sa\'edda, cliques autocapturados em elementos p\'fablicos da\par
+p\'e1gina, coordenadas de clique/rolagem do mapa de calor, eventos\par
+nomeados `download_clicked` e `cta_clicked` (s\'f3 posi\'e7\'e3o do bot\'e3o\par
+e idioma), `site_consent_granted` e replay de sess\'e3o mascarado\par
+(todo texto e campos ocultos; imagens p\'fablicas e layout\par
+continuam vis\'edveis). Todo evento do site carrega\par
+`surface=website` para nunca se misturar com eventos do app.\par
 \par
 }

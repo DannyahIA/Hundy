@@ -1,9 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
-  <!-- Hundy Trophy A, OFFICIAL geometry: the refined-finalists version Dan approved.
-       Grid 96. Rim trapezoid band 80 wide y10-26 with under-notches, pointed
-       shoulders (18/78,38), convex cup walls into a thick short stem (40-56),
-       base 42x8 y78-86, negative diamond r14 center (48,38).
-       NOT the trophy-a-system revision (pill rim, concave walls, thin stem). -->
-  <rect width="96" height="96" fill="#050807"/>
-  <path fill-rule="evenodd" fill="#B84BF0" d="M11 10 H85 Q88 10 87.6 13 L84 26 H73 L78 38 Q74 56 56 66 V78 H67 Q72 78 72 82 Q72 86 67 86 H29 Q24 86 24 82 Q24 78 29 78 H40 V66 Q22 56 18 38 L23 26 H12 L8.4 13 Q8 10 11 10 Z M48 24 L62 38 L48 52 L34 38 Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <!-- Hundy final mark, neutral app-icon variant: cream ground,
+       night trophy, negative diamond. Same geometry and 0.72
+       inset as the kit app icon (hundy-app-icon.svg), without
+       the fixed Imperial Red ground: in the app the colour is
+       the user's accent, and a raster icon cannot recolour at
+       runtime, so the shipped icon stays cream/night. -->
+  <rect width="100%" height="100%" rx="21.6" fill="#F4F1EA"/>
+  <path fill="#000F08" fill-rule="evenodd" transform="translate(13.4 13.4) scale(0.72)" d="M11 10H85Q88 10 87.6 13L84 26H69L78 38Q74 56 56 66V78H65L69 86H27L31 78H40V66Q22 56 18 38L27 26H12L8.4 13Q8 10 11 10ZM48 24L62 38L48 52L34 38Z"/>
 </svg>
