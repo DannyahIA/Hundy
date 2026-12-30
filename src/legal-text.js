@@ -5,7 +5,7 @@ window.SPLegal = {
  "terms": [
   [
    "p",
-   "Rascunho de 2026-12-29.1, sem revisão jurídica. Revisar com advogado antes de lançamento público, junto com a Política de Privacidade. Draft, no legal review yet; review before public launch."
+   "Rascunho de 2026-12-30.1, sem revisão jurídica. Revisar com advogado antes de lançamento público, junto com a Política de Privacidade. Draft, no legal review yet; review before public launch."
   ],
   [
    "p",
@@ -64,6 +64,10 @@ window.SPLegal = {
    "12. **Mudanças.** Mudanças relevantes serão avisadas no app ou no repositório antes de valerem; uma nova versão dos termos pode exigir novo aceite antes de usar recursos de servidor."
   ],
   [
+   "li",
+   "13. **Marcas, logos e conteúdo de terceiros.** Hundy é um projeto independente, sem afiliação, patrocínio ou endosso de Valve (Steam), Sony Interactive Entertainment (PlayStation), Microsoft (Xbox, Windows), Nintendo, Discord, Twitch/IGDB, Epic Games, GOG, Electronic Arts, Ubisoft, Sega ou de qualquer outra empresa citada. Todos os nomes, marcas, logos e símbolos de plataformas, lojas e serviços exibidos no app e no site pertencem aos seus respectivos donos e aparecem apenas para identificar a plataforma ou a origem de um jogo que você registrou. Capas, artes, títulos e metadados de jogos pertencem aos seus respectivos detentores e são exibidos a partir das fontes de catálogo (Steam e IGDB) para identificar os jogos; dados de catálogo do IGDB são fornecidos via IGDB.com. Nada nestes termos transfere qualquer direito sobre esse material, e o uso dele pelo Hundy não implica licença ou parceria. Se você é detentor de direitos e acredita que algo aqui infringe seus direitos, escreva para o contato acima e o material será removido ou corrigido."
+  ],
+  [
    "h2",
    "EN"
   ],
@@ -114,12 +118,16 @@ window.SPLegal = {
   [
    "li",
    "12. **Changes.** Material changes will be announced in the app or repository before taking effect; a new terms version may require re-acceptance before using server features."
+  ],
+  [
+   "li",
+   "13. **Trademarks, logos and third-party content.** Hundy is an independent project, not affiliated with, sponsored or endorsed by Valve (Steam), Sony Interactive Entertainment (PlayStation), Microsoft (Xbox, Windows), Nintendo, Discord, Twitch/IGDB, Epic Games, GOG, Electronic Arts, Ubisoft, Sega or any other company mentioned. All platform, store and service names, trademarks, logos and symbols shown in the app and on the site belong to their respective owners and appear only to identify the platform or source of a game you logged. Game covers, art, titles and metadata belong to their respective rights holders and are shown from catalog sources (Steam and IGDB) to identify games; IGDB catalog data is provided via IGDB.com. Nothing in these terms transfers any right in that material, and Hundy's use of it implies no license or partnership. If you are a rights holder and believe something here infringes your rights, write to the contact above and the material will be removed or corrected."
   ]
  ],
  "privacy": [
   [
    "p",
-   "**Aviso honesto / Honest notice:** este texto foi redigido a partir do inventário real de dados do app e ainda **não passou por revisão jurídica**. Antes de lançamento público, o controlador deve revisá-lo, idealmente com advogado. This text was drafted from the app's real data inventory and has **not had legal review yet**. Before public launch the controller should have it reviewed, ideally by a lawyer.  Versão: 2026-12-29.1 (rascunho). Público inicial brasileiro: o texto em português é o principal; o inglês é espelho."
+   "**Aviso honesto / Honest notice:** este texto foi redigido a partir do inventário real de dados do app e ainda **não passou por revisão jurídica**. Antes de lançamento público, o controlador deve revisá-lo, idealmente com advogado. This text was drafted from the app's real data inventory and has **not had legal review yet**. Before public launch the controller should have it reviewed, ideally by a lawyer.  Versão: 2026-12-30.1 (rascunho). Público inicial brasileiro: o texto em português é o principal; o inglês é espelho."
   ],
   [
    "h2",
@@ -381,6 +389,14 @@ window.SPLegal = {
    "Row Level Security em todas as tabelas (a sincronização é só do dono); buckets privados com URLs assinadas; a chave pública do app é pública por desenho e não dá acesso a dados alheios; a chave administrativa (`service_role`) e o token do bot nunca vão no app. Clipe compartilhado vai sem metadados e só com áudio do jogo. Nenhum sistema é perfeito: se algo vazar, você pode apagar sua conta e dados pelo app a qualquer momento."
   ],
   [
+   "h3",
+   "Marcas e atribuição"
+  ],
+  [
+   "p",
+   "Logos e nomes de plataformas e serviços exibidos no app (Steam, PlayStation, Xbox, Nintendo, Discord, IGDB e outros) pertencem aos seus respectivos donos; o Hundy não é afiliado nem endossado por eles, e as marcas aparecem só para identificar a plataforma de um registro. Capas e metadados de jogos vêm das fontes de catálogo (Steam e IGDB.com) e pertencem aos seus detentores. Detalhes na cláusula de marcas dos Termos de Uso."
+  ],
+  [
    "h2",
    "EN (mirror)"
   ],
@@ -511,6 +527,14 @@ window.SPLegal = {
   [
    "p",
    "Not directed at children under 13; under-18s need a guardian's consent (LGPD art. 14). Row Level Security on every table (sync is owner-only), private buckets with signed URLs, the app's public key is public by design and grants no access to others' data, the admin `service_role` key and the bot token never ship in the app, shared clips are metadata-stripped and game-audio-only. No system is perfect; you can delete your account and data in the app at any time."
+  ],
+  [
+   "h3",
+   "Trademarks and attribution"
+  ],
+  [
+   "p",
+   "Platform and service logos and names shown in the app (Steam, PlayStation, Xbox, Nintendo, Discord, IGDB and others) belong to their respective owners; Hundy is not affiliated with or endorsed by them, and the marks appear only to identify the platform of a log entry. Game covers and metadata come from catalog sources (Steam and IGDB.com) and belong to their rights holders. See the trademarks clause in the Terms of Use."
   ],
   [
    "h2",

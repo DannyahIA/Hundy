@@ -1,6 +1,6 @@
 # Termos de Uso / Terms of Use — Hundy
 
-> Rascunho de 2026-12-29.1, sem revisão jurídica. Revisar com
+> Rascunho de 2026-12-30.1, sem revisão jurídica. Revisar com
 > advogado antes de lançamento público, junto com a Política de Privacidade.
 > Draft, no legal review yet; review before public launch.
 
@@ -83,6 +83,24 @@ Contato / Contact: danieltavares.mata@gmail.com.
 12. **Mudanças.** Mudanças relevantes serão avisadas no app ou no
     repositório antes de valerem; uma nova versão dos termos pode
     exigir novo aceite antes de usar recursos de servidor.
+13. **Marcas, logos e conteúdo de terceiros.** Hundy é um projeto
+    independente, sem afiliação, patrocínio ou endosso de Valve
+    (Steam), Sony Interactive Entertainment (PlayStation),
+    Microsoft (Xbox, Windows), Nintendo, Discord, Twitch/IGDB,
+    Epic Games, GOG, Electronic Arts, Ubisoft, Sega ou de qualquer
+    outra empresa citada. Todos os nomes, marcas, logos e símbolos
+    de plataformas, lojas e serviços exibidos no app e no site
+    pertencem aos seus respectivos donos e aparecem apenas para
+    identificar a plataforma ou a origem de um jogo que você
+    registrou. Capas, artes, títulos e metadados de jogos pertencem
+    aos seus respectivos detentores e são exibidos a partir das
+    fontes de catálogo (Steam e IGDB) para identificar os jogos;
+    dados de catálogo do IGDB são fornecidos via IGDB.com. Nada
+    nestes termos transfere qualquer direito sobre esse material, e
+    o uso dele pelo Hundy não implica licença ou parceria. Se você
+    é detentor de direitos e acredita que algo aqui infringe seus
+    direitos, escreva para o contato acima e o material será
+    removido ou corrigido.
 
 ## EN
 
@@ -154,3 +172,20 @@ Contato / Contact: danieltavares.mata@gmail.com.
 12. **Changes.** Material changes will be announced in the app or
     repository before taking effect; a new terms version may
     require re-acceptance before using server features.
+13. **Trademarks, logos and third-party content.** Hundy is an
+    independent project, not affiliated with, sponsored or endorsed
+    by Valve (Steam), Sony Interactive Entertainment (PlayStation),
+    Microsoft (Xbox, Windows), Nintendo, Discord, Twitch/IGDB,
+    Epic Games, GOG, Electronic Arts, Ubisoft, Sega or any other
+    company mentioned. All platform, store and service names,
+    trademarks, logos and symbols shown in the app and on the site
+    belong to their respective owners and appear only to identify
+    the platform or source of a game you logged. Game covers, art,
+    titles and metadata belong to their respective rights holders
+    and are shown from catalog sources (Steam and IGDB) to identify
+    games; IGDB catalog data is provided via IGDB.com. Nothing in
+    these terms transfers any right in that material, and Hundy's
+    use of it implies no license or partnership. If you are a
+    rights holder and believe something here infringes your rights,
+    write to the contact above and the material will be removed or
+    corrected.

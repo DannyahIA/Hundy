@@ -1,6 +1,6 @@
 /* Terms must be accepted before any server feature. The local diary never asks. */
 (() => {
-  const KEY = 'hundy.terms', VERSION = '2026-12-29.1';
+  const KEY = 'hundy.terms', VERSION = '2026-12-30.1';
   const accepted = () => { try { return localStorage.getItem(KEY) === VERSION; } catch { return false; } };
   /* Complete text, generated from docs/TERMS.md into
      src/legal-text.js -- never a summary. */

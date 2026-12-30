@@ -67,7 +67,7 @@ footer a{color:var(--muted)}
 shown inside the app. Texto completo, em português (Brasil) e inglês,
 exatamente como exibido no app.</p>
 <article>
-<p><strong>Aviso honesto / Honest notice:</strong> este texto foi redigido a partir do inventário real de dados do app e ainda <strong>não passou por revisão jurídica</strong>. Antes de lançamento público, o controlador deve revisá-lo, idealmente com advogado. This text was drafted from the app&#x27;s real data inventory and has <strong>not had legal review yet</strong>. Before public launch the controller should have it reviewed, ideally by a lawyer.  Versão: 2026-12-29.1 (rascunho). Público inicial brasileiro: o texto em português é o principal; o inglês é espelho.</p>
+<p><strong>Aviso honesto / Honest notice:</strong> este texto foi redigido a partir do inventário real de dados do app e ainda <strong>não passou por revisão jurídica</strong>. Antes de lançamento público, o controlador deve revisá-lo, idealmente com advogado. This text was drafted from the app&#x27;s real data inventory and has <strong>not had legal review yet</strong>. Before public launch the controller should have it reviewed, ideally by a lawyer.  Versão: 2026-12-30.1 (rascunho). Público inicial brasileiro: o texto em português é o principal; o inglês é espelho.</p>
 <h2 id="pt-br">PT-BR</h2>
 <h3 id="quem-o-controlador">Quem é o controlador</h3>
 <p>Hundy é mantido por Daniel Tavares (pessoa física). Contato do encarregado de dados (DPO): danieltavares.mata@gmail.com.</p>
@@ -125,6 +125,8 @@ exatamente como exibido no app.</p>
 <p>O Hundy não é direcionado a menores de 13 anos. Menores de 18 devem usar com consentimento de um responsável, conforme o art. 14 da LGPD.</p>
 <h3 id="seguran-a">Segurança</h3>
 <p>Row Level Security em todas as tabelas (a sincronização é só do dono); buckets privados com URLs assinadas; a chave pública do app é pública por desenho e não dá acesso a dados alheios; a chave administrativa (<code>service_role</code>) e o token do bot nunca vão no app. Clipe compartilhado vai sem metadados e só com áudio do jogo. Nenhum sistema é perfeito: se algo vazar, você pode apagar sua conta e dados pelo app a qualquer momento.</p>
+<h3 id="marcas-e-atribui-o">Marcas e atribuição</h3>
+<p>Logos e nomes de plataformas e serviços exibidos no app (Steam, PlayStation, Xbox, Nintendo, Discord, IGDB e outros) pertencem aos seus respectivos donos; o Hundy não é afiliado nem endossado por eles, e as marcas aparecem só para identificar a plataforma de um registro. Capas e metadados de jogos vêm das fontes de catálogo (Steam e IGDB.com) e pertencem aos seus detentores. Detalhes na cláusula de marcas dos Termos de Uso.</p>
 <h2 id="en-mirror">EN (mirror)</h2>
 <h3 id="controller">Controller</h3>
 <p>Hundy is maintained by Daniel Tavares (an individual). Data protection contact: danieltavares.mata@gmail.com.</p>
@@ -160,6 +162,8 @@ exatamente como exibido no app.</p>
 <p>Access, correction, deletion, portability, information about sharing, and consent revocation. In the app: Settings → Privacy has <strong>Export my data</strong> (local diary + server data, including the synced copy, as JSON), <strong>Delete account and server data</strong>, sign-out, and the stats toggle. For anything else, contact the DPO above.</p>
 <h3 id="minors-and-security">Minors and security</h3>
 <p>Not directed at children under 13; under-18s need a guardian&#x27;s consent (LGPD art. 14). Row Level Security on every table (sync is owner-only), private buckets with signed URLs, the app&#x27;s public key is public by design and grants no access to others&#x27; data, the admin <code>service_role</code> key and the bot token never ship in the app, shared clips are metadata-stripped and game-audio-only. No system is perfect; you can delete your account and data in the app at any time.</p>
+<h3 id="trademarks-and-attribution">Trademarks and attribution</h3>
+<p>Platform and service logos and names shown in the app (Steam, PlayStation, Xbox, Nintendo, Discord, IGDB and others) belong to their respective owners; Hundy is not affiliated with or endorsed by them, and the marks appear only to identify the platform of a log entry. Game covers and metadata come from catalog sources (Steam and IGDB.com) and belong to their rights holders. See the trademarks clause in the Terms of Use.</p>
 <h2 id="analytics-exact-contents-conte-do-exato-das-estat-sticas">Analytics: exact contents / Conteúdo exato das estatísticas</h2>
 <p>Sent only after opt-in: event name, a random installation ID, timestamp, and the listed yes/no or category values (booleans and short enum/bucket strings only — never game names, reviews, queries, paths, usernames, exact ratings or counts). Purpose: decide what to improve. Legal basis: consent (LGPD art. 7, I). Turning it off deletes the local ID and queue; events already sent expire after 1 year, or ask by email for deletion (the ID is needed). As with any request, PostHog (United States) receives your IP address; location lookup is disabled by the app.</p>
 <p>Complete list of events (50) / Lista completa de eventos (50):</p>

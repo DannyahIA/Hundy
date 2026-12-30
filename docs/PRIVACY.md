@@ -8,7 +8,7 @@
 > **not had legal review yet**. Before public launch the controller
 > should have it reviewed, ideally by a lawyer.
 >
-> Versão: 2026-12-29.1 (rascunho). Público inicial brasileiro: o
+> Versão: 2026-12-30.1 (rascunho). Público inicial brasileiro: o
 > texto em português é o principal; o inglês é espelho.
 
 ## PT-BR
@@ -240,6 +240,16 @@ sua conta e dados pelo app a qualquer momento.
 
 ---
 
+### Marcas e atribuição
+
+Logos e nomes de plataformas e serviços exibidos no app (Steam,
+PlayStation, Xbox, Nintendo, Discord, IGDB e outros) pertencem aos
+seus respectivos donos; o Hundy não é afiliado nem endossado por
+eles, e as marcas aparecem só para identificar a plataforma de um
+registro. Capas e metadados de jogos vêm das fontes de catálogo
+(Steam e IGDB.com) e pertencem aos seus detentores. Detalhes na
+cláusula de marcas dos Termos de Uso.
+
 ## EN (mirror)
 
 ### Controller
@@ -467,6 +477,16 @@ data, the admin `service_role` key and the bot token never ship
 in the app, shared clips are metadata-stripped and
 game-audio-only. No system is perfect; you can delete your
 account and data in the app at any time.
+
+### Trademarks and attribution
+
+Platform and service logos and names shown in the app (Steam,
+PlayStation, Xbox, Nintendo, Discord, IGDB and others) belong to
+their respective owners; Hundy is not affiliated with or endorsed
+by them, and the marks appear only to identify the platform of a
+log entry. Game covers and metadata come from catalog sources
+(Steam and IGDB.com) and belong to their rights holders. See the
+trademarks clause in the Terms of Use.
 
 ## Analytics: exact contents / Conteúdo exato das estatísticas
 
