@@ -4712,6 +4712,13 @@ pub fn run() {
             let _ = app
                 .asset_protocol_scope()
                 .allow_directory(&setup_legacy_clips_dir, false);
+            // Local Steam cover art lives outside $HOME (Program Files);
+            // recursive because newer clients use hash subfolders.
+            for root in default_steam_roots() {
+                let _ = app
+                    .asset_protocol_scope()
+                    .allow_directory(root.join("appcache").join("librarycache"), true);
+            }
             // Diary clips saved under a previously picked clips folder
             // (outside $HOME, no longer the current folder) must keep
             // playing after a restart: the runtime allow_directory in

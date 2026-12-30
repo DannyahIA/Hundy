@@ -352,15 +352,9 @@ pub enum CaptureSource {
     LavfiTest,
 }
 
+#[cfg(not(windows))]
 pub fn default_source() -> CaptureSource {
-    #[cfg(windows)]
-    {
-        CaptureSource::WindowsDda
-    }
-    #[cfg(not(windows))]
-    {
-        CaptureSource::LavfiTest
-    }
+    CaptureSource::LavfiTest
 }
 
 /// Build the ffmpeg argument list for continuous segment capture.

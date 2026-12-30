@@ -1409,6 +1409,7 @@
   }
 
   function announceFavorites() {
+    warmHero(favoriteEntries()[0]);
     document.dispatchEvent(new CustomEvent('hundy:favorites-changed', {
       detail: favoriteEntries(),
     }));
@@ -1484,9 +1485,7 @@
     host.textContent = '';
     host.className = 'profile-hero profile-bleed-hero';
     const heroEntry = favoriteEntries()[0] || state.entries[0] || null;
-    const mass = heroEntry
-      ? buildHeroMass(name, heroArtChain(heroEntry), heroPortraitChain(heroEntry))
-      : buildHeroMass(name, [], []);
+    const mass = keptHeroMass('profile', name, heroEntry);
 
     const head = document.createElement('div');
     head.className = 'hero-head profile-hero-head';
@@ -2043,7 +2042,43 @@
      the card sits CONTAINED on the solid mass -- degraded,
      never stretched (Dan, 2026-12-28). With neither, solid
      accent + cut initial. One recipe, both heroes. */
-  function buildHeroMass(name, heroChain, portraitChain) {
+  /* Hero art loaded ahead of the click. Holding the Image keeps it
+     warm; the URL that worked goes first next time. */
+  const warmArt = new Map(); // src -> Image
+  const loadArt = (src) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { warmArt.set(src, img); resolve(true); };
+    img.onerror = () => resolve(false);
+    img.src = src;
+  });
+  async function warmHero(entry) {
+    if (!entry) return;
+    for (const src of heroArtChain(entry)) {
+      if (warmArt.has(src) || await loadArt(src)) return;
+    }
+    const url = await window.SPCatalog?.findBanner?.(entry);
+    const src = url ? coverSrc(url) : null;
+    if (src && !warmArt.has(src)) await loadArt(src);
+  }
+
+  /* Screens repaint many times (sync, counts, favorites). Hand back
+     the same painted node while the art inputs are unchanged, so a
+     repaint never reloads the banner. */
+  const keptMasses = new Map(); // slot -> { key, mass }
+  function keptHeroMass(slot, name, entry) {
+    const heroChain = entry ? heroArtChain(entry) : [];
+    const portraitChain = entry ? heroPortraitChain(entry) : [];
+    const key = JSON.stringify([name, heroChain, portraitChain,
+      entry?.game_name, entry?.igdb_id, !!window.SPCatalog?.canSearch?.()]);
+    let kept = keptMasses.get(slot);
+    if (kept?.key !== key) {
+      kept = { key, mass: buildHeroMass(name, heroChain, portraitChain, entry) };
+      keptMasses.set(slot, kept);
+    }
+    return kept.mass;
+  }
+
+  function buildHeroMass(name, heroChain, portraitChain, game) {
     const mass = document.createElement('div');
     mass.className = 'hero-mass';
     mass.setAttribute('aria-hidden', 'true');
@@ -2051,8 +2086,16 @@
     initial.className = 'hero-initial';
     initial.textContent = (name.match(/\p{L}/u)?.[0] || 'S').toUpperCase();
 
+    /* The initial is appended last, so it may not be there yet. */
+    const placeArt = (art) =>
+      mass.insertBefore(art, initial.parentNode === mass ? initial : null);
+
+    /* is-loading keeps the accent slab off until we know the outcome. */
+    const loading = (on) => mass.classList.toggle('is-loading', on);
+
     const showContained = () => {
-      if (!portraitChain || !portraitChain.length) return;
+      if (!portraitChain || !portraitChain.length) { loading(false); return; }
+      loading(true);
       const art = document.createElement('figure');
       art.className = 'hero-contained-art';
       art.setAttribute('aria-hidden', 'true');
@@ -2060,27 +2103,30 @@
         'cover hero-contained-cover', null, undefined,
         { fullRes: true, chain: portraitChain });
       art.appendChild(cover);
-      mass.insertBefore(art, initial);
+      placeArt(art);
       mass.classList.add('has-contained-art');
       new MutationObserver((_, observer) => {
         if (cover.classList.contains('no-art')) {
           art.remove();
           mass.classList.remove('has-contained-art');
+          loading(false);
           observer.disconnect();
         } else if (cover.classList.contains('has-art')) {
+          loading(false);
           observer.disconnect();
         }
       }).observe(cover, { attributes: true, attributeFilter: ['class'] });
     };
 
-    if (heroChain.length) {
+    const showArt = (chain, onFail) => {
+      loading(true);
       const art = document.createElement('figure');
       art.className = 'hero-art';
       art.setAttribute('aria-hidden', 'true');
       const solid = document.createElement('div');
       solid.className = 'hero-art-layer hero-art-solid';
-      const cover = createCover(heroChain[0], name, 'cover hero-art-cover',
-        null, undefined, { fullRes: true, chain: heroChain });
+      const cover = createCover(chain[0], name, 'cover hero-art-cover',
+        null, undefined, { fullRes: true, chain: chain });
       solid.appendChild(cover);
       art.appendChild(solid);
       heroDissolveMasks().forEach((mask, i) => {
@@ -2088,11 +2134,11 @@
         layer.className = `hero-art-layer hero-art-dissolve hero-breathe-${i}`;
         layer.style.webkitMaskImage = mask;
         layer.style.maskImage = mask;
-        layer.appendChild(createCover(heroChain[0], name, 'cover hero-art-cover',
-          null, undefined, { fullRes: true, chain: heroChain }));
+        layer.appendChild(createCover(chain[0], name, 'cover hero-art-cover',
+          null, undefined, { fullRes: true, chain: chain }));
         art.appendChild(layer);
       });
-      mass.appendChild(art);
+      placeArt(art);
       mass.classList.add('has-art');
       new MutationObserver((_, observer) => {
         if (cover.classList.contains('no-art')) {
@@ -2101,14 +2147,45 @@
           art.remove();
           mass.classList.remove('has-art');
           observer.disconnect();
-          showContained();
+          onFail();
         } else if (cover.classList.contains('has-art')) {
+          loading(false);
           observer.disconnect();
         }
       }).observe(cover, { attributes: true, attributeFilter: ['class'] });
-    } else {
-      showContained();
-    }
+    };
+
+    /* No stored banner (or all of them 404): ask IGDB. The mass stays
+       dark meanwhile; a slow answer falls back to the contained card. */
+    const degrade = () => {
+      const lookup = game && window.SPCatalog?.findBanner?.(game);
+      if (!lookup) { showContained(); return; }
+      loading(true);
+      let settled = false;
+      const fallback = () => {
+        if (settled) return;
+        settled = true;
+        showContained();
+      };
+      const timer = setTimeout(fallback, 2500);
+      lookup.then(async (url) => {
+        const src = url ? coverSrc(url) : null;
+        const ok = !!src && (warmArt.has(src) || await loadArt(src));
+        clearTimeout(timer);
+        if (!ok) { fallback(); return; }
+        settled = true;
+        mass.querySelector('.hero-contained-art')?.remove();
+        mass.classList.remove('has-contained-art');
+        showArt([src], showContained);
+      });
+    };
+
+    const stored = game && window.SPCatalog?.cachedBanner?.(game);
+    const chain = [...heroChain, stored ? coverSrc(stored) : null].filter(Boolean);
+    const warm = chain.findIndex((src) => warmArt.has(src));
+    if (warm > 0) chain.unshift(...chain.splice(warm, 1));
+    if (chain.length) showArt(chain, degrade);
+    else degrade();
     /* Initial last: graphic layer over the art background,
        under the score/rank box (sibling, higher z). */
     mass.appendChild(initial);
@@ -2142,7 +2219,7 @@
     const review = typeof entry.review === 'string' ? entry.review.trim() : '';
 
     host.textContent = '';
-    const mass = buildHeroMass(name, heroArtChain(entry), heroPortraitChain(entry));
+    const mass = keptHeroMass('diary', name, entry);
 
     const head = document.createElement('div');
     head.className = 'hero-head';
@@ -3192,7 +3269,7 @@
        squares toward the title, cut initial inverting over the
        art, rank where the Diary score sits. No flat accent slab
        with a smooth fade. */
-    const mass = buildHeroMass(name, heroArtChain(game), heroPortraitChain(game));
+    const mass = buildHeroMass(name, heroArtChain(game), heroPortraitChain(game), game);
     const copy = document.createElement('div');
     copy.className = 'discover-featured-copy';
     const eyebrow = document.createElement('p');
@@ -4482,6 +4559,11 @@
     prefetchArt(state.wishlist, { limit: 24, priority: 1, banners: true, bannerLimit: 4 });
     prefetchArt(state.games, { limit: 36, priority: 0 });
     prefetchArt(state.entries.slice(30), { limit: 60, priority: 0 });
+    /* Profile and Diary heroes, plus the Top 10, before any click. */
+    prefetchArt(favoriteEntries(), { limit: 10, priority: 2 });
+    warmHero(favoriteEntries()[0] || state.entries[0]);
+    warmHero(state.entries[0]);
+    loadDiscoverPopular().then(() => { painted.discover = paintKey(); });
   }
 
   /* ---------------- Views & side panels ---------------- */
@@ -4568,6 +4650,19 @@
     };
   }
 
+  /* A tab click only repaints when its data changed since the last
+     paint. The 5 min bucket lets profile counts refresh. */
+  const painted = {};
+  const paintKey = () => JSON.stringify([Math.floor(Date.now() / 300000),
+    state.entries, state.wishlist, state.games, state.discover,
+    state.profileTab, state.loadingEntries, state.loadingGames,
+    localStorage.getItem('hundy.session')]);
+  function renderIfChanged(view, render) {
+    if (painted[view] === paintKey()) return;
+    render();
+    painted[view] = paintKey();
+  }
+
   function switchView(view) {
     state.view = view;
     /* No popover survives a screen switch. */
@@ -4610,12 +4705,12 @@
       renderSettingsSession();
       if (state.settingsKnown) loadClipsStorage();
     }
-    if (view === 'wishlist') renderWishlist();
-    if (view === 'profile') renderProfile();
+    if (view === 'wishlist') renderIfChanged(view, renderWishlist);
+    if (view === 'profile') renderIfChanged(view, renderProfile);
     if (view === 'discover') {
       // Re-render so badges reflect anything logged since last time,
       // and lazy-load popular on the first opening (no-op after).
-      renderDiscover();
+      renderIfChanged(view, renderDiscover);
       loadDiscoverPopular();
       els.discoverSearch.focus({ preventScroll: true });
     }
@@ -4662,7 +4757,7 @@
     if (els.detailHeroMass) {
       els.detailHeroMass.textContent = '';
       els.detailHeroMass.appendChild(
-        buildHeroMass(name, heroArtChain(entry), heroPortraitChain(entry)));
+        buildHeroMass(name, heroArtChain(entry), heroPortraitChain(entry), entry));
     }
     els.detailCover.textContent = '';
     els.detailCover.appendChild(createCover(entry.cover_url, name,
@@ -5264,7 +5359,7 @@
         : { name, game_name: name };
       els.logHeroMass.textContent = '';
       els.logHeroMass.appendChild(
-        buildHeroMass(name, heroArtChain(like), heroPortraitChain(like)));
+        buildHeroMass(name, heroArtChain(like), heroPortraitChain(like), like));
     }
   }
 

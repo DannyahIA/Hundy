@@ -67,13 +67,13 @@ body { font-size: var(--text-corpo); line-height: var(--leading-body); }
      label/status, and a play/stop symbol beside them -- no big
      button underneath, nothing squeezed at 232px. */
   .capture-panel {
-    order: 3; flex-wrap: nowrap;
+    order: 2; flex-wrap: nowrap;
     gap: var(--space-xs) var(--space-sm);
     padding: 0; min-width: 0;
   }
   .capture-copy { flex: 1 1 auto; min-width: 0; }
   .capture-copy strong, .capture-copy span { overflow-wrap: anywhere; }
-  #logButton { order: 2; width: 100%; }
+  #logButton { order: 3; width: 100%; }
   .tabs {
     grid-column: 1; grid-row: 2 / span 4;
     flex-direction: column;
@@ -4279,11 +4279,11 @@ body:has(.app-shell) .modal {
   padding-inline: var(--space-lg);
 }
 .titlebar-title {
-  font-family: var(--font-mono);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-meta);
-  line-height: var(--leading-meta);
-  letter-spacing: .14em;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: .05em;
   text-transform: uppercase;
   color: var(--muted-foreground);
   white-space: nowrap;
@@ -4606,6 +4606,7 @@ body:has(.app-shell) .app-shell {
   transition: opacity 300ms ease;
 }
 .logo-opening.is-leaving { opacity: 0; pointer-events: none; }
+.logo-flyer { position: fixed; z-index: 66; transform-origin: 0 0; pointer-events: none; }
 .logo-opening canvas { display: block; width: 100%; height: 100%; }
 .logo-loading {
   display: block; width: 72px; height: 72px;
@@ -5652,3 +5653,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .log-foot {
   padding-bottom: max(20px, env(safe-area-inset-bottom));
 }
+
+/* No accent flash while hero art is still loading. */
+.hero-mass.hero-mass.is-loading { background: transparent; }

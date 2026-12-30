@@ -189,6 +189,14 @@
     try { return await window.HundySession.fresh(); }
     catch (e) { throw new Error(SESSION_ERRORS[e.reason] || SESSION_ERRORS.expired); }
   }
+  /* Last painted screen per feed: shown at once, then replaced only
+     if the server answers differ. */
+  const feedCache = new Map(); // key -> { nodes, sig, at }
+  let showSeq = 0;
+  let recording = null;
+  document.addEventListener('hundy:session-changed', () => feedCache.clear());
+  const still = (nodes) => nodes.forEach((n) => [n, ...n.querySelectorAll('.post')]
+    .forEach((x) => { x.style.animation = 'none'; }));
   async function call(path, { method = 'GET', body, headers = {}, raw, signal } = {}) {
     const s = await session();
     const res = await fetch(cfg.url + path, {
@@ -207,6 +215,7 @@
       console.warn('[community] server error', res.status, err.code, err.serverMessage);
       throw err;
     }
+    if (method === 'GET' && recording) recording.push(path + text);
     if (!text) return null;
     try { return JSON.parse(text); } catch { return null; }
   }
@@ -1726,6 +1735,7 @@
      game_stats_v2() (017), PUBLIC entries only, latest rating
      per person, average null until 3 people rated. */
   async function openGamePage(game) {
+    showSeq += 1; // a late feed must not paint over the game page
     /* Mutable: the catalog complement below can fill the IGDB id,
        Steam appid, banner and platforms a Steam-only or shelf row
        did not carry (Dan, 2026-12-29: meta showed Steam alone). */
@@ -1884,7 +1894,8 @@
       if (window.SPPoster) {
         mass = window.SPPoster.buildHeroMass(title,
           window.SPPoster.heroArtChain(posterEntry),
-          window.SPPoster.heroPortraitChain(posterEntry));
+          window.SPPoster.heroPortraitChain(posterEntry),
+          { ...posterEntry, game_name: title, igdb_id: game?.igdb_id });
       } else {
         mass = el('div', '', 'hero-mass');
         mass.setAttribute('aria-hidden', 'true');
@@ -2736,7 +2747,16 @@
     }
     skeleton.append(el('p', mode === 'friends' ? 'Loading circle…' : 'Loading feed…',
       'skeleton-caption'));
-    view.replaceChildren(skeleton);
+    const seq = ++showSeq;
+    const key = mode + '|' + (owner || '');
+    const cached = load() ? feedCache.get(key) : null;
+    if (!cached) view.replaceChildren(skeleton);
+    else if (view.firstChild !== cached.nodes[0]) {
+      still(cached.nodes);
+      view.replaceChildren(...cached.nodes);
+    }
+    const seen = (recording = []);
+    let failed = false;
     const nodes = [];
     let emptyState = null;
     let ownerCounters = null;
@@ -2859,7 +2879,8 @@
         const mass = window.SPPoster
           ? window.SPPoster.buildHeroMass(ownerName,
               heroEntry ? window.SPPoster.heroArtChain(heroEntry) : [],
-              heroEntry ? window.SPPoster.heroPortraitChain(heroEntry) : [])
+              heroEntry ? window.SPPoster.heroPortraitChain(heroEntry) : [],
+              heroEntry)
           : el('div', '', 'hero-mass');
 
         const head = el('div', '', 'hero-head profile-hero-head');
@@ -3383,6 +3404,7 @@
       }
     } catch (e) {
       console.warn('[community]', e);
+      failed = true;
       nodes.push(note(friendly(e), 'Nothing was changed in your diary.'),
         btn('Try again', () => show(owner)));
     }
@@ -3399,6 +3421,23 @@
       field.append(hookLabel);
       nodes.push(field);
     }
+    if (seq !== showSeq) return; // the person moved on
+    const sig = JSON.stringify(seen.sort());
+    /* 30 min cap: signed media links expire. */
+    if (cached && (failed ||
+        (cached.sig === sig && Date.now() - cached.at < 1800000))) return;
+    if (cached) still(nodes);
     view.replaceChildren(...nodes);
+    if (!failed) feedCache.set(key, { nodes, sig, at: Date.now() });
   }
+
+  /* Build Community and Friends before the first click. Never
+     prompts: only with a session and Terms already accepted. */
+  setTimeout(async () => {
+    for (const which of ['community', 'friends']) {
+      if (!view.hidden || !load() || !window.SPTerms?.accepted()) return;
+      mode = which;
+      await show().catch((e) => console.warn('[community]', e));
+    }
+  }, 4000);
 })();

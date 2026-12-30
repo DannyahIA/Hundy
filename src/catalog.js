@@ -6,7 +6,8 @@
    free Twitch keys remain as a signed-out fallback, stored only in
    this device's localStorage; there is deliberately no embedded
    key (see docs/CATALOG.md). Search text goes out only when the
-   user searches; nothing from the diary/shelf is ever sent.
+   user searches, plus the title of a game shown in a hero with no
+   banner (findBanner); ratings, notes and dates are never sent.
    Manual entry always works, account or no account. */
 (() => {
   'use strict';
@@ -291,7 +292,7 @@
 
   /* IGDB search. Resolves to normalized results; rejects with an Error
      carrying .code: 'no_creds' | 'auth' | 'network' | 'rate_limit' | 'http' | 'cors'. */
-  async function search(query) {
+  async function search(query, options) {
     const q = normQuery(query).slice(0, 100);
     if (q.length < 2) return [];
     const cached = cachedResults(q);
@@ -321,8 +322,43 @@
     /* Empty answers are not cached: a proxy hiccup or a
        not-yet-deployed function must not hide a game for
        seven days (Dan, 2026-12-29). */
-    if (results.length) rememberResults(q, results);
+    if (results.length && options?.remember !== false) rememberResults(q, results);
     return results;
+  }
+
+  /* Banner for a game that has none stored (PS exclusives, synced
+     or manual entries). Sends only the game title to the search
+     above. Hits persist on this device; misses and errors are
+     remembered for this run only. */
+  const BANNER_KEY = 'hundy.catalog.banners.v1';
+  const bannerLookups = new Map(); // game key -> Promise<url|null>
+  function cachedBanner(game) {
+    const id = Number(game && game.igdb_id) || null;
+    const key = id ? 'i' + id : canonicalTitle(game && (game.game_name || game.name));
+    try { return JSON.parse(store.get(BANNER_KEY))?.[key] || null; } catch { return null; }
+  }
+  function findBanner(game) {
+    const name = String((game && (game.game_name || game.name)) || '').trim();
+    const title = canonicalTitle(name);
+    if (!title || !canSearch()) return Promise.resolve(null);
+    const id = Number(game.igdb_id) || null;
+    const key = id ? 'i' + id : title;
+    let saved = {};
+    try { saved = JSON.parse(store.get(BANNER_KEY)) || {}; } catch { /* corrupt: refetch */ }
+    if (saved[key]) return Promise.resolve(saved[key]);
+    if (!bannerLookups.has(key)) {
+      bannerLookups.set(key, search(name, { remember: false }).then((results) => {
+        const hit = (id && results.find((g) => g.igdb_id === id && g.banner_url)) ||
+          results.find((g) => canonicalTitle(g.name) === title && g.banner_url);
+        if (!hit) return null;
+        let latest = {};
+        try { latest = JSON.parse(store.get(BANNER_KEY)) || {}; } catch { /* reset */ }
+        latest[key] = hit.banner_url;
+        store.set(BANNER_KEY, JSON.stringify(latest));
+        return hit.banner_url;
+      }).catch(() => null));
+    }
+    return bannerLookups.get(key);
   }
 
   /* Trailing debounce for type-ahead. Superseded calls resolve null so the
@@ -472,7 +508,7 @@
 
   window.SPCatalog = {
     setCreds, clearCreds, hasCreds, canSearch, // getCreds stays private
-    search, searchDebounced,
+    search, searchDebounced, findBanner, cachedBanner,
     indexLocal, searchLocal,
   };
 })();

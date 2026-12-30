@@ -35,11 +35,13 @@
     const FINAL_T = 2; /* entrance is settled well before this */
     let raf = 0;
     let interacted = false;
+    let busy = false; /* a sidebar animation is running */
     const drawFinal = () => window.HundyMotion.draw(
       ctx, logoCanvas.width, logoCanvas.height, FINAL_T, 'entrance', accentHex());
     const playLogo = (mode, seconds) => {
       cancelAnimationFrame(raf);
       if (still()) { drawFinal(); return; }
+      busy = true;
       let start = 0;
       const frame = (now) => {
         if (!start) start = now;
@@ -47,11 +49,57 @@
         window.HundyMotion.draw(
           ctx, logoCanvas.width, logoCanvas.height, t, mode, accentHex());
         if (t < seconds) raf = requestAnimationFrame(frame);
-        else drawFinal();
+        else { busy = false; drawFinal(); }
       };
       raf = requestAnimationFrame(frame);
     };
     const playEntrance = () => playLogo('entrance', 1.3);
+    logoCanvas.closest('.brand')?.addEventListener('pointerenter', () => {
+      if (!busy) playLogo('hover', 0.9);
+    });
+
+    /* End of the opening: the trophy flies from the middle of the
+       splash to its place in the sidebar and celebrates there. */
+    const OPENING_END = 5; /* seconds: the opening has settled */
+    const handOff = (splash, sctx, accent) => {
+      const w = innerWidth, h = innerHeight;
+      const u = Math.min(w * 0.6, h * 0.44) / 96;
+      window.HundyMotion.draw(sctx, w, h, OPENING_END, 'open', accent);
+      const target = logoCanvas.getBoundingClientRect();
+      const land = () => {
+        logoCanvas.style.visibility = '';
+        splash.remove();
+        playLogo('unlock', 1.8);
+      };
+      splash.classList.add('is-leaving');
+      if (!target.width) { setTimeout(land, 320); return; }
+      /* Same framing as the sidebar canvas (150 units wide), so
+         the flying copy lands pixel on pixel. */
+      const size = 150 * u;
+      const left = w / 2 - size / 2;
+      const top = h * 0.39 - size / 2;
+      const d = Math.min(window.devicePixelRatio || 1, 2);
+      const flyer = document.createElement('canvas');
+      flyer.className = 'logo-flyer';
+      flyer.width = flyer.height = Math.round(size * d);
+      Object.assign(flyer.style, {
+        left: left + 'px', top: top + 'px', width: size + 'px', height: size + 'px',
+      });
+      window.HundyMotion.draw(
+        flyer.getContext('2d'), flyer.width, flyer.height, FINAL_T, 'entrance', accent);
+      document.body.appendChild(flyer);
+      sctx.fillStyle = '#000F08'; /* no ghost under the flying copy */
+      sctx.fillRect(w / 2 - 48 * u, h * 0.39 - 48 * u, 96 * u, 87 * u);
+      const done = () => { flyer.remove(); land(); };
+      flyer.animate(
+        [
+          { transform: 'translate(0, 0) scale(1)' },
+          { transform: 'translate(' + (target.left - left) + 'px, ' +
+              (target.top - top) + 'px) scale(' + target.width / size + ')' },
+        ],
+        { duration: 750, easing: 'cubic-bezier(.65,-0.15,.25,1.1)', fill: 'forwards' },
+      ).finished.then(done, done);
+    };
 
     /* Opening: only a cold start the user can see. The main
        window starts hidden and Rust shows it on a normal launch,
@@ -95,6 +143,7 @@
       const canvas = document.createElement('canvas');
       splash.appendChild(canvas);
       document.body.appendChild(splash);
+      logoCanvas.style.visibility = 'hidden';
       const sctx = canvas.getContext('2d');
       const size = () => {
         const d = Math.min(window.devicePixelRatio || 1, 2);
@@ -112,16 +161,14 @@
         dismissed = true;
         cancelAnimationFrame(sraf);
         removeEventListener('resize', size);
-        splash.classList.add('is-leaving');
-        setTimeout(() => splash.remove(), 320);
-        playEntrance();
+        handOff(splash, sctx, openingAccent);
       };
       const frame = (now) => {
         if (!start) start = now;
         const t = (now - start) / 1000;
         window.HundyMotion.draw(
           sctx, innerWidth, innerHeight, t, 'open', openingAccent);
-        if (t < 5.1) sraf = requestAnimationFrame(frame);
+        if (t < OPENING_END) sraf = requestAnimationFrame(frame);
         else dismiss();
       };
       sraf = requestAnimationFrame(frame);

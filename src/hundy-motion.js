@@ -30,10 +30,10 @@ function dia(g,x,y,sx,sy,r,color,line){g.save();g.translate(x,y);g.rotate(r);g.s
 function draw(g,W,H,T,mode,accent){
  if(/^#[0-9a-f]{6}$/i.test(accent||''))ACCENT=accent;
  rim??=new Path2D('M11 10H85Q88 10 87.6 13L84 26H12L8.4 13Q8 10 11 10Z');gem??=new Path2D('M0 -14L14 0L0 14L-14 0Z');word??=LETTERS.map(([x,d])=>[x,new Path2D(d)]);
- const open=mode=='open',burn=mode=='burn',loop=mode=='loading'||mode=='tray',unlock=mode=='unlock';
+ const open=mode=='open',burn=mode=='burn',loop=mode=='loading'||mode=='tray',unlock=mode=='unlock',hov=mode=='hover';
  if(open){g.fillStyle=NIGHT;g.fillRect(0,0,W,H)}else g.clearRect(0,0,W,H);
  // every mode samples the opening timeline
- let t=T;if(mode=='entrance')t=.75+T*2.3;if(burn)t=.9+T*1.9;if(unlock||loop)t=9;
+ let t=T;if(mode=='entrance')t=.75+T*2.3;if(burn)t=.9+T*1.9;if(unlock||loop||hov)t=9;
  const hit=unlock?.55:2.55,now=unlock?T:t,up=open?io(seg(t,3.15,3.95)):0;
  let u,cx,cy;
  if(open){u=Math.min(W*.6,H*.44)/96;cx=W/2;cy=lerp(H*.5,H*.39,up)}else if(burn){u=H/120;cx=H/2;cy=H/2}else if(mode=='tray'){u=W/96;cx=W/2;cy=H/2}else{u=Math.min(W,H)/150;cx=W/2;cy=H/2}
@@ -52,14 +52,15 @@ function draw(g,W,H,T,mode,accent){
   g.beginPath();A.forEach((p,i)=>g.lineTo(lerp(p[0],B[i][0],m),lerp(p[1],B[i][1],m)));g.fill()}
  let e=1,str=1,lift=0;
  if(unlock){const f=seg(T,.12,hit);lift=Math.sin(Math.PI*Math.pow(f,.7))*34;str=1+.25*seg(T,.4,hit)*(T<hit)}
+ else if(hov){lift=Math.sin(Math.PI*seg(T,0,.45))*9}
  else if(!loop){const f=seg(t,2.2,2.55);e=f*f*f;str=f<1?1+.35*e:1;lift=110*(1-e)}
  if(unlock||loop||t>2.2){g.save();g.translate(48,18-lift);g.rotate((1-e)*-.25);g.scale(1/str,str);g.translate(-48,-18);g.fillStyle=CREAM;g.fill(rim);g.restore()}
  g.restore();g.restore();
  // crystal and negative
  const v=unlock||loop?1:seg(t,0,1.25),big=Math.exp(lerp(Math.log(full),Math.log(1.6),io(v)));
- const ant=Math.sin(Math.PI*seg(t,1.2,1.5)),flip=unlock?Math.cos(io(seg(T,.55,1.15))*Math.PI*2):loop?Math.cos(io(seg(T%2,.2,1.2))*Math.PI*2):Math.cos(io(seg(t,1.45,1.95))*Math.PI*2);
+ const ant=Math.sin(Math.PI*seg(t,1.2,1.5)),flip=unlock?Math.cos(io(seg(T,.55,1.15))*Math.PI*2):loop?Math.cos(io(seg(T%2,.2,1.2))*Math.PI*2):hov?Math.cos(io(seg(T,.05,.8))*Math.PI*2):Math.cos(io(seg(t,1.45,1.95))*Math.PI*2);
  const land=unlock||loop?1:spring(seg(t,2.6,3.3)),k=lerp(big,1,land),spin=(1-io(v))*-1.57;
-  let red=loop?0:1-hole;if(unlock)red=seg(T,.5,.58)*(1-io(seg(T,1.1,1.5)));
+  let red=mode=='loading'?1:loop?0:hov?Math.sin(Math.PI*seg(T,0,.9)):1-hole;if(unlock)red=seg(T,.5,.58)*(1-io(seg(T,1.1,1.5)));
  if(red>0){const blink=Math.sin(Math.PI*seg(t,2.95,3.25));g.globalAlpha=red*(burn?1-seg(T,4,4.4):1);
   for(let i=3;open&&i;i--){const w=seg(t-i*.09,0,1.25);if(w>0&&w<1){const b=Math.exp(lerp(Math.log(full),Math.log(1.6),io(w)));g.globalAlpha=.35/i;dia(g,gx,gy,u*b,u*b,(1-io(w))*-1.57,ACCENT,3);g.globalAlpha=red}}
   dia(g,gx,gy,u*k*flip*(1+ant*.22),u*k*(1-ant*.2),spin,mix(ACCENT,CREAM,blink*.7));g.globalAlpha=1}
