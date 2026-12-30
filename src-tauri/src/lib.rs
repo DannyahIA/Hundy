@@ -1144,15 +1144,15 @@ fn login_return_page(state: LoginReturn, accent: AccentColor, lang: AppLanguage)
         let (title, main) = match state {
             LoginReturn::Success => (
                 "Você entrou &middot; Hundy",
-                r##"<div class="lp-main"><span class="lp-kicker">Conectado &middot; Discord</span><h1 class="lp-title"><span class="o">Você</span> <span class="a">entrou.</span></h1><p class="lp-body"><strong>Volte ao Hundy</strong> &mdash; seus finais já estão sincronizando com esta conta. Nada mais pra fazer aqui.</p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">O Hundy já te reconheceu</span></div><div class="lp-count" aria-hidden="true"><div class="bar"><i id="lpCountBar"></i></div><div class="cap"><span id="lpCountCap">Tentando fechar esta aba</span><span id="lpCountNum">5</span></div></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. O Hundy já te reconheceu.">Se o navegador mantiver esta aba aberta, feche na mão &mdash; navegadores só fecham sozinhos abas abertas pelo login.</p></div>"##,
+                r##"<div class="lp-main"><span class="lp-kicker">Conectado &middot; Discord</span><h1 class="lp-title"><span class="o">Você</span> <span class="a">entrou.</span></h1><p class="lp-body"><strong>Volte ao Hundy</strong> &mdash; seus finais já estão sincronizando com esta conta. Nada mais pra fazer aqui.</p><div class="lp-actions"><span class="mono faint">O Hundy já te reconheceu</span></div><p class="lp-note" id="lpNote" role="status">Pode fechar esta aba (Ctrl+W). O navegador não deixa o Hundy fechar por você.</p></div>"##,
             ),
             LoginReturn::Cancelled => (
                 "Login cancelado &middot; Hundy",
-                r##"<div class="lp-main"><span class="lp-kicker">Login cancelado</span><h1 class="lp-title"><span class="o">Sem</span> ressentimentos.</h1><p class="lp-body">Você fechou a janela do Discord antes de terminar. <strong>Nada mudou neste PC</strong> &mdash; diário, clipes e configurações estão onde você deixou.</p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">Tente de novo pelo Hundy, quando quiser</span></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. Entrar serve só pra sincronizar, publicar e seu círculo. O Hundy funciona inteiro sem conta.">Entrar serve só pra sincronizar, publicar e seu círculo. O Hundy funciona inteiro sem conta.</p></div>"##,
+                r##"<div class="lp-main"><span class="lp-kicker">Login cancelado</span><h1 class="lp-title"><span class="o">Sem</span> ressentimentos.</h1><p class="lp-body">Você fechou a janela do Discord antes de terminar. <strong>Nada mudou neste PC</strong> &mdash; diário, clipes e configurações estão onde você deixou.</p><div class="lp-actions"><span class="mono faint">Tente de novo pelo Hundy, quando quiser</span></div><p class="lp-note" id="lpNote" role="status">Entrar serve só pra sincronizar, publicar e seu círculo. O Hundy funciona inteiro sem conta.</p></div>"##,
             ),
             LoginReturn::Failed => (
                 "Login falhou &middot; Hundy",
-                r##"<div class="lp-main"><span class="lp-kicker bad">Login falhou</span><h1 class="lp-title"><span class="o">Não</span> rolou.</h1><p class="lp-body">O Discord respondeu, mas o Hundy não conseguiu terminar a conexão &mdash; geralmente link expirado ou relógio fora de hora. <strong>Seus finais neste PC estão seguros.</strong></p><div class="lp-actions"><button class="scr-cta" type="button" data-close>Fechar esta aba</button><span class="mono faint">Depois entre de novo nas Configurações</span></div><p class="lp-note" id="lpNote" role="status" data-stuck="Seu navegador manteve esta aba aberta &mdash; feche na mão, ou aperte Ctrl+W. Se continuar falhando, confira data e hora deste PC e tente de novo. Ainda travado? O código do erro está no Hundy, em Configurações &rarr; Conta.">Se continuar falhando, confira data e hora deste PC e tente de novo. Ainda travado? O código do erro está no Hundy, em Configurações &rarr; Conta.</p></div>"##,
+                r##"<div class="lp-main"><span class="lp-kicker bad">Login falhou</span><h1 class="lp-title"><span class="o">Não</span> rolou.</h1><p class="lp-body">O Discord respondeu, mas o Hundy não conseguiu terminar a conexão &mdash; geralmente link expirado ou relógio fora de hora. <strong>Seus finais neste PC estão seguros.</strong></p><div class="lp-actions"><span class="mono faint">Depois entre de novo nas Configurações</span></div><p class="lp-note" id="lpNote" role="status">Se continuar falhando, confira data e hora deste PC e tente de novo. Ainda travado? O código do erro está no Hundy, em Configurações &rarr; Conta.</p></div>"##,
             ),
         };
         return login_return_document(title, main, accent, "pt-BR");
@@ -1164,12 +1164,8 @@ fn login_return_page(state: LoginReturn, accent: AccentColor, lang: AppLanguage)
             <span class="lp-kicker">Signed in &middot; Discord</span>
             <h1 class="lp-title"><span class="o">You're</span> <span class="a">in.</span></h1>
             <p class="lp-body"><strong>Return to Hundy</strong> &mdash; your endings are syncing to this account now. Nothing else to do here.</p>
-            <div class="lp-actions"><button class="scr-cta" type="button" data-close>Close this tab</button><span class="mono faint">Hundy already has you</span></div>
-            <div class="lp-count" aria-hidden="true">
-              <div class="bar"><i id="lpCountBar"></i></div>
-              <div class="cap"><span id="lpCountCap">Trying to close this tab</span><span id="lpCountNum">5</span></div>
-            </div>
-            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. Hundy already has you.">If your browser keeps this tab open, close it by hand &mdash; browsers only auto-close tabs the sign-in flow opened.</p>
+            <div class="lp-actions"><span class="mono faint">Hundy already has you</span></div>
+            <p class="lp-note" id="lpNote" role="status">You can close this tab (Ctrl+W). The browser won't let Hundy close it for you.</p>
           </div>"##,
         ),
         LoginReturn::Cancelled => (
@@ -1178,8 +1174,8 @@ fn login_return_page(state: LoginReturn, accent: AccentColor, lang: AppLanguage)
             <span class="lp-kicker">Sign-in cancelled</span>
             <h1 class="lp-title"><span class="o">No hard</span> feelings.</h1>
             <p class="lp-body">You closed the Discord window before finishing. <strong>Nothing changed on this PC</strong> &mdash; your diary, clips and settings are exactly where you left them.</p>
-            <div class="lp-actions"><button class="scr-cta" type="button" data-close>Close this tab</button><span class="mono faint">Try again from Hundy, any time</span></div>
-            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. Signing in is only for sync, publishing and your circle. Hundy works fully without an account.">Signing in is only for sync, publishing and your circle. Hundy works fully without an account.</p>
+            <div class="lp-actions"><span class="mono faint">Try again from Hundy, any time</span></div>
+            <p class="lp-note" id="lpNote" role="status">Signing in is only for sync, publishing and your circle. Hundy works fully without an account.</p>
           </div>"##,
         ),
         LoginReturn::Failed => (
@@ -1188,8 +1184,8 @@ fn login_return_page(state: LoginReturn, accent: AccentColor, lang: AppLanguage)
             <span class="lp-kicker bad">Sign-in failed</span>
             <h1 class="lp-title"><span class="o">That didn't</span> land.</h1>
             <p class="lp-body">Discord answered, but Hundy couldn't finish the handshake &mdash; usually an expired link or a clock out of sync. <strong>Your endings on this PC are safe.</strong></p>
-            <div class="lp-actions"><button class="scr-cta" type="button" data-close>Close this tab</button><span class="mono faint">Then sign in again from Settings</span></div>
-            <p class="lp-note" id="lpNote" role="status" data-stuck="Your browser kept this tab open &mdash; close it by hand, or press Ctrl+W. If it keeps failing, check this PC's date and time, then retry. Still stuck? The error code is in Hundy, under Settings &rarr; Account.">If it keeps failing, check this PC's date and time, then retry. Still stuck? The error code is in Hundy, under Settings &rarr; Account.</p>
+            <div class="lp-actions"><span class="mono faint">Then sign in again from Settings</span></div>
+            <p class="lp-note" id="lpNote" role="status">If it keeps failing, check this PC's date and time, then retry. Still stuck? The error code is in Hundy, under Settings &rarr; Account.</p>
           </div>"##,
         ),
     };
@@ -1406,7 +1402,11 @@ fn query_param(query: &str, name: &str) -> Option<String> {
 /// the page. Requests with neither code nor error (a stray hit on
 /// the port) get a bare 404 and the wait continues.
 #[tauri::command]
-async fn oauth_loopback(state: State<'_, AppState>, url: String) -> Result<String, String> {
+async fn oauth_loopback(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    url: String,
+) -> Result<String, String> {
     // The return page mirrors the accent chosen in Settings. Read
     // it here, in-process: only the validated enum crosses into
     // the page, never a user-supplied string.
@@ -1472,14 +1472,17 @@ async fn oauth_loopback(state: State<'_, AppState>, url: String) -> Result<Strin
                 .or_else(|| query_param(query, "error_code").filter(|e| !e.is_empty()));
             if let Some(code) = code.filter(|_| error.is_none()) {
                 write_login_return(&mut stream, LoginReturn::Success, accent, lang);
+                show_main(&app);
                 return Ok(code);
             }
             if let Some(error) = error {
                 if error == "access_denied" {
                     write_login_return(&mut stream, LoginReturn::Cancelled, accent, lang);
+                    show_main(&app);
                     return Err("Sign-in cancelled".into());
                 }
                 write_login_return(&mut stream, LoginReturn::Failed, accent, lang);
+                show_main(&app);
                 // The code, sanitized to a bounded token, is for
                 // Settings -> Account only (the page points there);
                 // the raw error_description never leaves this fn.
