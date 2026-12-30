@@ -2053,7 +2053,17 @@
      halfway, and no floor paints over the dissolve (CSS).
      Mask geometry: viewBox 360x216, seam at y=108; CSS
      sizes the mask to twice the band and pins it to the
-     bottom, so the band is the mask's lower half. */
+     bottom, so the band is the mask's lower half.
+     Dan, same day, on the corrected print: "ficou legal,
+     mas manter mais escuros do que transparentes" and the
+     dissolve starts at HALF the big score number. So the
+     squares stay near-opaque (opacity floor .8, holes only
+     at the very end of a column, precursors solid) and a
+     near-black veil darkens them toward Review (CSS) --
+     the art goes dark, it does not go see-through. The
+     band height is measured from the score's midpoint to
+     Review in paintDetailHeroBleed/paintLogHeroBleed;
+     192px in CSS is only the pre-measure fallback. */
   function heroDissolveMasksVertical(groups = 3) {
     let seed = 20261230;
     const rand = () => {
@@ -2079,22 +2089,24 @@
           : 162 + rand() * 45) / cell) * cell;
       /* The column itself: squares from above the seam
          (overlap with the solid layer's identical art, so
-         no seam line) down to its end, opacity falling
-         1 -> .55, holes opening near the end so the edge
-         disintegrates, not staircases. */
+         no seam line) down to its end. Darker, not more
+         transparent (Dan, 2026-12-30): opacity only falls
+         1 -> .8 and holes open just at the column's tail,
+         so squares read as darkening art; the CSS veil
+         does the darkening toward Review. */
       for (let y = seam - cell * 3; y < end; y += cell) {
         const t = Math.min(1, Math.max(0,
           (y - seam) / Math.max(cell, end - seam)));
-        if (t > 0.7 && rand() < (t - 0.7) * 1.2) continue;
-        rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(1 - t * 0.45).toFixed(2)}"/>`);
+        if (t > 0.85 && rand() < (t - 0.85) * 1.6) continue;
+        rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(1 - t * 0.2).toFixed(2)}"/>`);
       }
-      /* Precursor squares below the column end, sparser and
-         fainter the further they sit from it, reaching up
-         to a quarter of the band past the end. */
+      /* Precursor squares below the column end, sparser the
+         further they sit from it but still solid-dark,
+         reaching up to a quarter of the band past the end. */
       for (let y = end; y < Math.min(height, end + 27); y += cell) {
         const near = 1 - (y - end) / 36;
-        if (rand() < near * 0.85) {
-          rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(0.12 + near * 0.38).toFixed(2)}"/>`);
+        if (rand() < near * 0.9) {
+          rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(0.3 + near * 0.35).toFixed(2)}"/>`);
         }
       }
     }
@@ -4887,10 +4899,23 @@
     }
     if (els.detailOverlay?.hidden) return;
     requestAnimationFrame(() => {
+      const headingTop = heading.getBoundingClientRect().top;
       const bleed = Math.max(0, Math.round(
-        heading.getBoundingClientRect().top -
-        hero.getBoundingClientRect().bottom));
+        headingTop - hero.getBoundingClientRect().bottom));
       hero.style.setProperty('--detail-hero-bleed', bleed + 'px');
+      /* Band anchored at half the big score number (Dan,
+         2026-12-30): dissolve starts at the rating's
+         midpoint, ends at Review. Measured, so scale and
+         title length keep it honest; CSS 192px is only
+         the fallback before this lands. */
+      const score = els.detailRating?.getBoundingClientRect();
+      if (score && score.height > 0) {
+        const band = Math.round(
+          headingTop - (score.top + score.height / 2));
+        if (band > 48) {
+          hero.style.setProperty('--hero-dissolve-h', band + 'px');
+        }
+      }
     });
   }
 
@@ -5503,10 +5528,24 @@
     }
     if (els.logOverlay?.hidden) return;
     requestAnimationFrame(() => {
+      const reviewTop = review.getBoundingClientRect().top;
       const bleed = Math.max(0, Math.round(
-        review.getBoundingClientRect().top -
-        hero.getBoundingClientRect().bottom));
+        reviewTop - hero.getBoundingClientRect().bottom));
       hero.style.setProperty('--log-hero-bleed', bleed + 'px');
+      /* Same anchor as the detail panel (Dan, 2026-12-30):
+         dissolve starts at half the big score number and
+         ends where Review starts. The form ResizeObserver
+         above re-measures on status/scale/window changes. */
+      const score = els.logScoreSec
+        ?.querySelector('.log-score-box input, .log-score input')
+        ?.getBoundingClientRect();
+      if (score && score.height > 0) {
+        const band = Math.round(
+          reviewTop - (score.top + score.height / 2));
+        if (band > 48) {
+          hero.style.setProperty('--hero-dissolve-h', band + 'px');
+        }
+      }
     });
   }
 

@@ -5829,6 +5829,26 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   -webkit-mask-position: bottom;
   mask-position: bottom;
 }
+/* Darker, not more transparent (Dan, 2026-12-30, on the
+   corrected print): the squares stay near-opaque in the
+   mask (app.js) and this near-black veil darkens the
+   whole band toward Review -- art going dark, never
+   see-through holes over the ground. It is the panel's
+   own night colour at rising alpha, not a grey floor:
+   no wash, no hard edge (alpha starts at 0 at the band
+   top, which app.js anchors at half the big score
+   number). Above the art layers, below the initial and
+   every copy block. */
+.hero-mass.is-vertical-dissolve.has-art::before {
+  content: ""; position: absolute; z-index: 2;
+  left: 0; right: 0; bottom: 0;
+  height: var(--hero-dissolve-h);
+  pointer-events: none;
+  background: linear-gradient(to bottom,
+    rgb(5 8 7 / 0) 0%,
+    rgb(5 8 7 / .38) 55%,
+    rgb(5 8 7 / .78) 100%);
+}
 /* No accent slab behind the dissolve. The scrim keeps its
    horizontal feather and gains a vertical one: full above
    the band, gone a quarter into it -- never a hard edge
