@@ -482,7 +482,8 @@
     const label = platform ||
       (entry && (entry.steam_appid ?? entry.appid) ? 'Steam' : '');
     const span = document.createElement('span');
-    span.className = 'platform-mark';
+    span.className = 'platform-mark' +
+      (options?.logoOnly ? ' is-logo-only' : '');
     span.title = label;
     span.setAttribute('role', 'img');
     span.setAttribute('aria-label', label);

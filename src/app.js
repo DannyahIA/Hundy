@@ -2036,51 +2036,64 @@
     });
   }
 
-  /* Vertical twin of the Diary dissolve (Dan, 2026-12-30):
-     same breathing squares, rotated to fall downward -- the
-     detail/log banner stays solid through the hero, then
-     breaks into columns of squares of varying lengths with
-     precursor squares below, dissolving into the panel ground
-     where Review starts. Not a gradient fade. Mask geometry:
-     viewBox 168x96, seam at y=48; CSS sizes the mask to twice
-     the dissolve band and pins it to the bottom, so the band
-     is the mask's lower half and the squares stay square-ish
-     at panel width. */
+  /* Vertical dissolve for the detail/log panels (Dan,
+     2026-12-30, corrected same day): ONLY the vertical fade
+     here -- the banner stays solid through the hero, then
+     breaks into breathing squares falling to where Review
+     starts. The first cut read as a grey strip in Dan's
+     print for three reasons, all fixed in the geometry:
+     the band was only the short bleed under the hero
+     (~64px), the cells were 28 wide rectangles stretched
+     across the panel, and a legibility floor painted over
+     the squares washing them grey. Now the band is a full
+     192px ending at Review (CSS --hero-dissolve-h, starting
+     inside the hero when the bleed is short), the grid is
+     40 columns of near-square cells at panel width, column
+     ends spread over the whole band instead of stopping
+     halfway, and no floor paints over the dissolve (CSS).
+     Mask geometry: viewBox 360x216, seam at y=108; CSS
+     sizes the mask to twice the band and pins it to the
+     bottom, so the band is the mask's lower half. */
   function heroDissolveMasksVertical(groups = 3) {
     let seed = 20261230;
     const rand = () => {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
       return seed / 0x7fffffff;
     };
-    const cell = 6, seam = 48, width = 168, height = 96;
+    const cell = 9, seam = 108, width = 360, height = 216;
     const grouped = Array.from({ length: groups }, () => []);
     let col = 0;
     for (let x = 0; x < width; x += cell, col += 1) {
       const rects = grouped[col % groups];
-      /* Column end depth: most columns end mid-dissolve, a few
-         reach far down (long columns), a few barely leave the
-         seam (short columns) -- the row-reach recipe, rotated. */
+      /* Column end depth spread over the WHOLE band: a few
+         columns barely leave the seam, most end through the
+         middle, a few reach almost to Review -- the Diary
+         row-reach recipe rotated, stretched so the art
+         disintegrates gradually instead of stopping at a
+         visible shelf halfway down. */
       const reach = rand();
-      const end = Math.round((reach < 0.18
-        ? 78 + rand() * 18
-        : reach > 0.82
-          ? 54 + rand() * 12
-          : 63 + rand() * 21) / cell) * cell;
-      /* The column itself: squares from above the seam (overlap
-         with the solid layer's identical art, so no seam line)
-         down to its end, opacity falling, occasional holes near
-         the end so the edge disintegrates, not staircases. */
+      const end = Math.round((reach < 0.12
+        ? 207 + rand() * 9
+        : reach > 0.88
+          ? 144 + rand() * 27
+          : 162 + rand() * 45) / cell) * cell;
+      /* The column itself: squares from above the seam
+         (overlap with the solid layer's identical art, so
+         no seam line) down to its end, opacity falling
+         1 -> .55, holes opening near the end so the edge
+         disintegrates, not staircases. */
       for (let y = seam - cell * 3; y < end; y += cell) {
         const t = Math.min(1, Math.max(0,
           (y - seam) / Math.max(cell, end - seam)));
-        if (t > 0.75 && rand() < 0.3) continue;
-        rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(1 - t * 0.6).toFixed(2)}"/>`);
+        if (t > 0.7 && rand() < (t - 0.7) * 1.2) continue;
+        rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(1 - t * 0.45).toFixed(2)}"/>`);
       }
       /* Precursor squares below the column end, sparser and
-         fainter the further they sit from it. */
-      for (let y = end; y < Math.min(height, end + 18); y += cell) {
-        const near = 1 - (y - end) / 24;
-        if (rand() < near * 0.75) {
+         fainter the further they sit from it, reaching up
+         to a quarter of the band past the end. */
+      for (let y = end; y < Math.min(height, end + 27); y += cell) {
+        const near = 1 - (y - end) / 36;
+        if (rand() < near * 0.85) {
           rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(0.12 + near * 0.38).toFixed(2)}"/>`);
         }
       }
