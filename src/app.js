@@ -2036,87 +2036,6 @@
     });
   }
 
-  /* Vertical dissolve for the detail/log panels (Dan,
-     2026-12-30): the Diary hero recipe rotated ninety
-     degrees, nothing else. Dan, on the darker-veil cut:
-     "se inspira mais no do diary hero" -- a bleed that
-     transitions gradually with squares of varying
-     translucency INTO the panel ground colour, starting
-     at the middle of the hero, stronger the closer it
-     gets to Review, with a margin of clean ground before
-     Review instead of gluing onto it. So no veil and no
-     near-black tint (that black was --night, visibly a
-     different black from the panel's --surface-1): the
-     squares themselves thin out over the exact panel
-     ground painted behind them (CSS), exactly as the
-     Diary squares thin out over the night ground.
-     Column reach, holes and precursors are the Diary
-     numbers rotated: most columns end mid-band, a few
-     reach almost to the end, a few barely leave the
-     seam; opacity falls 1 -> .4 down the column (Diary
-     climbs .4 -> 1 toward its seam) with a per-square
-     jitter, holes open near the column tail, and faint
-     precursors scatter past the end, sparser and fainter
-     the further they sit. Band geometry is measured in
-     paintDetailHeroBleed/paintLogHeroBleed: top at the
-     hero's midpoint, bottom a margin above Review.
-     Mask geometry: viewBox 360x216, seam at y=108; CSS
-     sizes the mask to twice the band and pins it to the
-     bottom, so the band is the mask's lower half. */
-  function heroDissolveMasksVertical(groups = 3) {
-    let seed = 20261230;
-    const rand = () => {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      return seed / 0x7fffffff;
-    };
-    const cell = 9, seam = 108, width = 360, height = 216;
-    const grouped = Array.from({ length: groups }, () => []);
-    let col = 0;
-    for (let x = 0; x < width; x += cell, col += 1) {
-      const rects = grouped[col % groups];
-      /* Column reach, Diary proportions rotated: a few
-         columns reach almost to the band's end (long),
-         a few barely leave the seam (short), most end
-         through the middle -- the art thins gradually
-         over the whole band, strongest near Review. */
-      const reach = rand();
-      const end = Math.round((seam + (reach < 0.18
-        ? 81 + rand() * 27
-        : reach > 0.82
-          ? 27 + rand() * 27
-          : 54 + rand() * 36)) / cell) * cell;
-      /* The column itself: squares from above the seam
-         (overlap with the solid layer's identical art, so
-         no seam line) down to its end, translucency
-         varying square to square as opacity falls
-         1 -> .5, holes opening near the tail so the edge
-         disintegrates into the panel ground, not
-         staircases -- the Diary row, rotated. */
-      for (let y = seam - cell * 3; y < end; y += cell) {
-        const t = Math.min(1, Math.max(0,
-          (y - seam) / Math.max(cell, end - seam)));
-        if (t > 0.8 && rand() < 0.25) continue;
-        const opacity = Math.min(1, Math.max(0.08,
-          1 - t * 0.5 + (rand() - 0.5) * 0.12));
-        rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${opacity.toFixed(2)}"/>`);
-      }
-      /* Precursor squares past the column end, sparser and
-         fainter the further they sit from it, reaching
-         up to a third of the band past the end -- Diary
-         precursors, rotated. */
-      for (let y = end; y < Math.min(height, end + 36); y += cell) {
-        const near = 1 - (y - end) / 42;
-        if (rand() < near * 0.85) {
-          rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(0.16 + near * 0.4).toFixed(2)}"/>`);
-        }
-      }
-    }
-    return grouped.map((rects) => {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">${rects.join('')}</svg>`;
-      return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-    });
-  }
-
   /* Shared poster-hero mass (Diary + Discover featured): with
      banner art it fills the widened mass, solid right of the
      seam, dissolving into breathing squares left of it,
@@ -2160,14 +2079,9 @@
     return kept.mass;
   }
 
-  function buildHeroMass(name, heroChain, portraitChain, game, options) {
+  function buildHeroMass(name, heroChain, portraitChain, game) {
     const mass = document.createElement('div');
     mass.className = 'hero-mass';
-    /* Vertical dissolve (detail/log panels): solid through the
-       hero, breathing squares falling to Review. Diary/game
-       page keep the horizontal recipe untouched. */
-    const vertical = Boolean(options?.verticalDissolve);
-    if (vertical) mass.classList.add('is-vertical-dissolve');
     mass.setAttribute('aria-hidden', 'true');
     const initial = document.createElement('span');
     initial.className = 'hero-initial';
@@ -2211,17 +2125,14 @@
       art.className = 'hero-art';
       art.setAttribute('aria-hidden', 'true');
       const solid = document.createElement('div');
-      solid.className = 'hero-art-layer hero-art-solid' +
-        (vertical ? ' hero-art-solid-vertical' : '');
+      solid.className = 'hero-art-layer hero-art-solid';
       const cover = createCover(chain[0], name, 'cover hero-art-cover',
         null, undefined, { fullRes: true, chain: chain });
       solid.appendChild(cover);
       art.appendChild(solid);
-      (vertical ? heroDissolveMasksVertical() : heroDissolveMasks())
-        .forEach((mask, i) => {
+      heroDissolveMasks().forEach((mask, i) => {
         const layer = document.createElement('div');
-        layer.className = `hero-art-layer hero-art-dissolve hero-breathe-${i}` +
-          (vertical ? ' hero-art-dissolve-vertical' : '');
+        layer.className = `hero-art-layer hero-art-dissolve hero-breathe-${i}`;
         layer.style.webkitMaskImage = mask;
         layer.style.maskImage = mask;
         layer.appendChild(createCover(chain[0], name, 'cover hero-art-cover',
@@ -4882,45 +4793,6 @@
   // from openDetail so a background job finishing while the
   // detail is open can swap processing → player in place,
   // without stealing focus or making the user reopen it.
-  /* Detail banner dissolve (Dan, 2026-12-30): the hero art
-     bleeds past the hero bottom and breaks into the vertical
-     breathing squares, gone where the Review heading starts.
-     Measured like the log bleed -- facts/hours change the
-     distance, so a ResizeObserver keeps it honest. */
-  function paintDetailHeroBleed() {
-    const hero = document.querySelector('.detail-hero');
-    const heading = els.detailReview?.previousElementSibling;
-    if (!hero || !heading) return;
-    if (!hero.dataset.bleedObserved && window.ResizeObserver) {
-      hero.dataset.bleedObserved = '1';
-      const observer = new ResizeObserver(() => paintDetailHeroBleed());
-      observer.observe(hero);
-      const body = document.querySelector('.detail-body');
-      if (body) observer.observe(body);
-    }
-    if (els.detailOverlay?.hidden) return;
-    requestAnimationFrame(() => {
-      const heroRect = hero.getBoundingClientRect();
-      const headingTop = heading.getBoundingClientRect().top;
-      /* Dissolve ends a margin above Review, never glued
-         to it (Dan, 2026-12-30): 40px of clean panel
-         ground between the last squares and the heading.
-         The band starts at the hero's midpoint and the
-         thinning strengthens toward Review. Measured, so
-         scale and title length keep it honest; CSS 192px
-         is only the fallback before this lands. */
-      const dissolveEnd = headingTop - 40;
-      const bleed = Math.max(0, Math.round(
-        dissolveEnd - heroRect.bottom));
-      hero.style.setProperty('--detail-hero-bleed', bleed + 'px');
-      const band = Math.round(
-        dissolveEnd - (heroRect.top + heroRect.height / 2));
-      if (band > 48) {
-        hero.style.setProperty('--hero-dissolve-h', band + 'px');
-      }
-    });
-  }
-
   function renderDetail(entry) {
     state.activeEntry = entry;
     const name = entry.game_name || 'Untitled game';
@@ -4931,8 +4803,7 @@
     if (els.detailHeroMass) {
       els.detailHeroMass.textContent = '';
       els.detailHeroMass.appendChild(
-        buildHeroMass(name, heroArtChain(entry), heroPortraitChain(entry),
-          entry, { verticalDissolve: true }));
+        buildHeroMass(name, heroArtChain(entry), heroPortraitChain(entry), entry));
     }
     els.detailCover.textContent = '';
     els.detailCover.appendChild(createCover(entry.cover_url, name,
@@ -4977,7 +4848,6 @@
     const review = typeof entry.review === 'string' ? entry.review.trim() : '';
     els.detailReview.textContent = review || 'No review written.';
     els.detailReview.classList.toggle('is-empty', !review);
-    paintDetailHeroBleed();
 
     const status = entryStatus(entry);
     /* The player adopts the rating row as its reactive score;
@@ -5511,45 +5381,6 @@
     if (el) el.setAttribute('aria-checked', String(Boolean(on)));
   }
 
-  /* Hero bleed fade (Dan, 2026-12-30): the log hero art keeps
-     bleeding down behind score/platform/status/date and fades
-     out exactly where the Review section starts. Measured, not
-     guessed -- the distance changes with status, scale and
-     window size, so a ResizeObserver on the form repaints it.
-     The CSS mask + dark floor keep the form legible over it. */
-  function paintLogHeroBleed() {
-    const hero = els.logHero;
-    const review = els.reviewInput?.closest('section');
-    if (!hero || !review) return;
-    if (!hero.dataset.bleedObserved && window.ResizeObserver && els.logForm) {
-      hero.dataset.bleedObserved = '1';
-      const observer = new ResizeObserver(() => paintLogHeroBleed());
-      observer.observe(els.logForm);
-      observer.observe(review);
-      observer.observe(hero);
-    }
-    if (els.logOverlay?.hidden) return;
-    requestAnimationFrame(() => {
-      const heroRect = hero.getBoundingClientRect();
-      const reviewTop = review.getBoundingClientRect().top;
-      /* Same geometry as the detail panel (Dan,
-         2026-12-30): band from the hero's midpoint,
-         thinning stronger toward Review, ending a 40px
-         margin of clean panel ground above the Review
-         section. The form ResizeObserver above
-         re-measures on status/scale/window changes. */
-      const dissolveEnd = reviewTop - 40;
-      const bleed = Math.max(0, Math.round(
-        dissolveEnd - heroRect.bottom));
-      hero.style.setProperty('--log-hero-bleed', bleed + 'px');
-      const band = Math.round(
-        dissolveEnd - (heroRect.top + heroRect.height / 2));
-      if (band > 48) {
-        hero.style.setProperty('--hero-dissolve-h', band + 'px');
-      }
-    });
-  }
-
   /* Hero: same Diary/game-page mass recipe at panel scale.
      Full Steam identity: Steam reads as a platform beside
      PlayStation/Xbox; no technical origin in the meta. */
@@ -5595,10 +5426,8 @@
         : { name, game_name: name };
       els.logHeroMass.textContent = '';
       els.logHeroMass.appendChild(
-        buildHeroMass(name, heroArtChain(like), heroPortraitChain(like),
-          like, { verticalDissolve: true }));
+        buildHeroMass(name, heroArtChain(like), heroPortraitChain(like), like));
     }
-    paintLogHeroBleed();
   }
 
   function updateSelectedHint() {

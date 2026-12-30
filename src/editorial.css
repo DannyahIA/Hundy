@@ -5716,12 +5716,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
    eyebrow shifts right past it. Title keeps its line. */
 .detail-hero-copy .eyebrow { margin-left: 36px; }
 
-/* ---------- Logo right, date left + log hero fade ----------
-   (Dan, 2026-12-30) Detail meta: date left, platform logo
-   fixed at the right end of the same row. Log panel: logos
-   at the bottom-right of the hero, and the hero art bleeds
-   down behind the form, fading out where Review starts
-   (--log-hero-bleed is measured in app.js). */
+/* ---------- Logo right, date left (Dan, 2026-12-30) --
+   Detail meta: date left, platform logo at the hero's
+   bottom-right corner. Log panel: logos at the bottom-
+   right of the hero. Hero art itself is the plain Diary
+   mass again (horizontal dissolve, contained in the
+   hero -- Dan, 2026-12-30: "deixa como tava antes, igual
+   do diary"; the vertical bleed to Review is gone). */
 
 /* Detail: one row, date left, logo right, no text beside it. */
 .detail-meta { justify-content: space-between; width: 100%; }
@@ -5748,193 +5749,40 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   justify-content: flex-end; gap: 6px 12px;
 }
 
-/* Bleed: the mass extends --log-hero-bleed px past the hero
-   bottom (to the Review section) and masks out over that
-   stretch, so the art dissolves into the panel ground
-   instead of stopping at a hard hero edge. Sections after
-   the hero paint above it; inputs stay opaque. */
-.log-hero { overflow: visible; z-index: 0; }
-.log-scroll > *:not(.log-hero) { position: relative; z-index: 1; }
-.log-hero-mass {
-  bottom: calc(-1 * var(--log-hero-bleed, 0px));
-  -webkit-mask-image: linear-gradient(to bottom,
-    #000 0,
-    #000 calc(100% - var(--log-hero-bleed, 0px)),
-    transparent 100%);
-  mask-image: linear-gradient(to bottom,
-    #000 0,
-    #000 calc(100% - var(--log-hero-bleed, 0px)),
-    transparent 100%);
-}
-/* Legibility floor over the bleed only: darkens toward the
-   panel ground and from the left where labels sit, easing
-   in below the hero so there is no seam at the hero edge.
-   The art stays ambient on the right, never competing with
-   score/platform/status/date. */
-.log-hero-mass::after {
-  content: ""; position: absolute; inset: 0; z-index: 2;
-  pointer-events: none;
-  background:
-    linear-gradient(to bottom,
-      transparent calc(100% - var(--log-hero-bleed, 0px)),
-      rgb(12 16 14 / .58)
-        calc(100% - (var(--log-hero-bleed, 0px) * .5)),
-      var(--surface-1) 100%),
-    linear-gradient(to right,
-      rgb(12 16 14 / .78) 0%, rgb(12 16 14 / .35) 42%,
-      transparent 72%);
-  -webkit-mask-image: linear-gradient(to bottom,
-    transparent calc(100% - var(--log-hero-bleed, 0px)),
-    #000 calc(100% - var(--log-hero-bleed, 0px) + 120px));
-  mask-image: linear-gradient(to bottom,
-    transparent calc(100% - var(--log-hero-bleed, 0px)),
-    #000 calc(100% - var(--log-hero-bleed, 0px) + 120px));
-}
-
-/* ---------- Vertical dissolve, corrected (Dan, 2026-12-30) --
-   Detail/log panels keep ONLY the vertical fade (Dan's
-   correction: do not restore the horizontal Diary dissolve
-   here), done properly this time. His print showed a grey
-   strip: the band was just the ~64px bleed under the hero,
-   cells stretched into wide rectangles, and a legibility
-   floor painted OVER the squares washing them grey, with
-   hard edges where the scrim and floor stopped.
-   Now: a full 192px band ending where Review starts (it
-   begins inside the hero when the bleed is short, behind
-   the cover/score row), near-square cells (mask grid in
-   app.js), column ends spread over the whole band, and
-   every floor/scrim feathers OUT across the band instead
-   of painting over it or stopping at a line. The squares
-   themselves are the fade; nothing tints them. */
-
-.detail-hero {
-  --hero-dissolve-h: 192px;
-  overflow: visible; z-index: 0;
-}
-.log-hero { --hero-dissolve-h: 192px; }
-
-/* Solid layer stops at the band (3px overlap into it,
-   identical art over identical art); dissolve layers live
-   only in the band, mask sized to twice the band and
-   pinned bottom so the band is the mask's lower half
-   (seam at its top edge). Breathing groups keep their
-   Diary cycles. */
-.hero-mass.is-vertical-dissolve .hero-art-solid-vertical {
-  clip-path: inset(0 0 calc(var(--hero-dissolve-h) - 3px) 0);
-}
-.hero-mass.is-vertical-dissolve .hero-art-dissolve-vertical {
-  clip-path: inset(calc(100% - var(--hero-dissolve-h) - 3px) 0 0 0);
-  -webkit-mask-size: 100% calc(var(--hero-dissolve-h) * 2);
-  mask-size: 100% calc(var(--hero-dissolve-h) * 2);
-  -webkit-mask-position: bottom;
-  mask-position: bottom;
-}
-/* No veil, no tint (Dan, 2026-12-30, on the darker cut:
-   "se inspira mais no do diary hero"): the Diary squares
-   thin out over the night ground showing through their
-   holes; here they thin out over the panel's exact
-   ground, --surface-1, painted behind the band. The
-   previous near-black veil was --night at rising alpha,
-   a visibly different black from the register panel,
-   ending in a rectangle edge at Review. Now the art
-   itself transitions, square by square, into the same
-   colour the Review section sits on, and the measured
-   band ends a 40px margin above Review (app.js), so
-   the last precursors die into clean ground. */
-/* No accent slab behind the dissolve. The scrim keeps its
-   horizontal feather and gains a vertical one: full above
-   the band, gone a quarter into it -- never a hard edge
-   at the band top, never a tint over the falling squares. */
-.hero-mass.is-vertical-dissolve.has-art { background: var(--surface-1); }
-.hero-mass.is-vertical-dissolve.has-art::after {
-  clip-path: none;
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 40%, #000 56%),
-    linear-gradient(to bottom,
-      #000 calc(100% - var(--hero-dissolve-h) - 96px),
-      transparent calc(100% - var(--hero-dissolve-h) + 48px));
-  mask-image:
-    linear-gradient(to right, transparent 40%, #000 56%),
-    linear-gradient(to bottom,
-      #000 calc(100% - var(--hero-dissolve-h) - 96px),
-      transparent calc(100% - var(--hero-dissolve-h) + 48px));
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-
-/* Detail: mass bleeds to the Review heading (measured in
-   app.js), body copy paints above it. No-art/contained
-   mass keeps clear of the band -- no accent slab in it. */
-.detail-hero-mass { bottom: calc(-1 * var(--detail-hero-bleed, 0px)); }
-.detail-body { position: relative; z-index: 1; padding-top: 40px; }
-.detail-hero-mass .hero-mass:not(.has-art),
-.log-hero-mass .hero-mass:not(.has-art) {
-  height: calc(100% - var(--hero-dissolve-h));
-}
-/* The old floors over the bleed are gone: they were the
-   grey wash. Legibility comes from the hero floor below,
-   feathered out across the band. */
-.detail-hero-mass::after,
-.log-hero-mass::after { content: none; }
-.log-hero-mass { -webkit-mask-image: none; mask-image: none; }
-
-/* Hero legibility floor, extended over the bleed and
-   feathered out across the dissolve band: dark where the
-   title/date/labels sit, lifting as the squares take over,
-   fully gone at Review. No hard stop at the hero edge
-   (the old seam line), no tint over the lower squares. */
-.detail-hero:has(.hero-mass.has-art)::before,
-.detail-hero:has(.hero-mass.has-contained-art)::before {
-  bottom: calc(-1 * var(--detail-hero-bleed, 0px));
-  -webkit-mask-image:
-    linear-gradient(to right, #000 58%, transparent 78%),
-    linear-gradient(to bottom,
-      #000 calc(100% - var(--hero-dissolve-h)),
-      transparent 100%);
-  mask-image:
-    linear-gradient(to right, #000 58%, transparent 78%),
-    linear-gradient(to bottom,
-      #000 calc(100% - var(--hero-dissolve-h)),
-      transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-.log-hero:has(.hero-mass.has-art)::before,
-.log-hero:has(.hero-mass.has-contained-art)::before {
-  bottom: calc(-1 * var(--log-hero-bleed, 0px));
-  -webkit-mask-image:
-    linear-gradient(to right, #000 56%, transparent 74%),
-    linear-gradient(to bottom,
-      #000 calc(100% - var(--hero-dissolve-h)),
-      transparent 100%);
-  mask-image:
-    linear-gradient(to right, #000 56%, transparent 74%),
-    linear-gradient(to bottom,
-      #000 calc(100% - var(--hero-dissolve-h)),
-      transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-
 /* Logo bottom-right, below the big lettering (Dan,
    2026-12-30): detail logo anchors to the hero copy's
    bottom edge -- under the title, beside/below the big
    score, never mid-hero on the date row. Date stays left
    on its row. Mark alone; the name is only the no-art
-   fallback. */
+   fallback. A step larger than the 17px meta marks, all
+   platforms at one uniform height, width proportional.
+   Reactive like the Diary initial/score: white mark +
+   difference, so it inverts over whatever art sits in
+   the corner instead of vanishing on light heroes; the
+   text fallback gets the same treatment. */
 .detail-meta-logo {
   position: absolute; right: 0; bottom: 0; margin-left: 0;
-  z-index: 3;
+  z-index: 3; color: #fff; mix-blend-mode: difference;
 }
-.detail-meta-logo .platform-mark img {
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / .9));
+.detail-meta-logo .platform-mark img,
+.log-hero-logos .platform-mark img {
+  height: 22px; max-width: 136px;
 }
+.detail-meta-logo .platform-mark svg,
+.log-hero-logos .platform-mark svg {
+  width: 22px; height: 22px;
+}
+.log-hero-logos { color: #fff; mix-blend-mode: difference; }
 /* The Steam asset is a lockup (icon + STEAM wordmark);
    logo-only surfaces crop it to the icon alone -- the
    icon is the left 122 of 375px, square at mark height.
    Other marks are already the logo itself. */
 .platform-mark.is-logo-only[data-kind="steam"] img {
   width: 17px; object-fit: cover; object-position: left center;
+}
+.detail-meta-logo .platform-mark.is-logo-only[data-kind="steam"] img,
+.log-hero-logos .platform-mark.is-logo-only[data-kind="steam"] img {
+  width: 22px;
 }
 /* Log: meta row pinned to the hero's bottom edge, logos
    at its right end below the big title; year stays left. */
