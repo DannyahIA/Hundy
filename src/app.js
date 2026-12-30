@@ -5423,6 +5423,31 @@
     return plats;
   }
 
+  /* A saved entry (or a running game) only knows one platform.
+     Ask the catalog for the rest, so editing still offers every
+     option. Offline or signed out: the chips stay as they are. */
+  async function completePlatforms(game) {
+    if (!game || game.source === 'manual' || !window.SPCatalog?.canSearch?.()) return;
+    let found;
+    try { found = await window.SPCatalog.search(game.name); } catch { return; }
+    if (state.selectedGame !== game) return; /* changed meanwhile */
+    const id = igdbIdOf(game), title = normTitle(game);
+    const match = (found || []).find((g) => id && igdbIdOf(g) === id) ||
+      /* Title alone only when ids do not conflict (identity veto). */
+      (found || []).find((g) => normTitle(g) === title &&
+        (!id || !igdbIdOf(g) || igdbIdOf(g) === id));
+    if (!match) return;
+    const merged = normalizePlatforms({
+      ...game, platforms: [...game.platforms, ...(match.platforms || [])],
+    });
+    if (merged.length === game.platforms.length) return;
+    game.platforms = merged;
+    /* A new log with nothing picked yet takes the first option;
+       otherwise the current choice stays. */
+    renderPlatformChoices(
+      state.logMode === 'edit' || Boolean(els.platformInput?.value));
+  }
+
   function selectGame(game, options) {
     const opts = options || {};
     const previous = state.selectedGame
@@ -5443,6 +5468,7 @@
     };
     els.gameTitle.value = state.selectedGame.name;
     renderPlatformChoices();
+    completePlatforms(state.selectedGame);
     updateSelectedHint();
     state.gamePickerOpen = false;
     renderGamePicker();
