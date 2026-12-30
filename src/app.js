@@ -2037,33 +2037,32 @@
   }
 
   /* Vertical dissolve for the detail/log panels (Dan,
-     2026-12-30, corrected same day): ONLY the vertical fade
-     here -- the banner stays solid through the hero, then
-     breaks into breathing squares falling to where Review
-     starts. The first cut read as a grey strip in Dan's
-     print for three reasons, all fixed in the geometry:
-     the band was only the short bleed under the hero
-     (~64px), the cells were 28 wide rectangles stretched
-     across the panel, and a legibility floor painted over
-     the squares washing them grey. Now the band is a full
-     192px ending at Review (CSS --hero-dissolve-h, starting
-     inside the hero when the bleed is short), the grid is
-     40 columns of near-square cells at panel width, column
-     ends spread over the whole band instead of stopping
-     halfway, and no floor paints over the dissolve (CSS).
+     2026-12-30): the Diary hero recipe rotated ninety
+     degrees, nothing else. Dan, on the darker-veil cut:
+     "se inspira mais no do diary hero" -- a bleed that
+     transitions gradually with squares of varying
+     translucency INTO the panel ground colour, starting
+     at the middle of the hero, stronger the closer it
+     gets to Review, with a margin of clean ground before
+     Review instead of gluing onto it. So no veil and no
+     near-black tint (that black was --night, visibly a
+     different black from the panel's --surface-1): the
+     squares themselves thin out over the exact panel
+     ground painted behind them (CSS), exactly as the
+     Diary squares thin out over the night ground.
+     Column reach, holes and precursors are the Diary
+     numbers rotated: most columns end mid-band, a few
+     reach almost to the end, a few barely leave the
+     seam; opacity falls 1 -> .4 down the column (Diary
+     climbs .4 -> 1 toward its seam) with a per-square
+     jitter, holes open near the column tail, and faint
+     precursors scatter past the end, sparser and fainter
+     the further they sit. Band geometry is measured in
+     paintDetailHeroBleed/paintLogHeroBleed: top at the
+     hero's midpoint, bottom a margin above Review.
      Mask geometry: viewBox 360x216, seam at y=108; CSS
      sizes the mask to twice the band and pins it to the
-     bottom, so the band is the mask's lower half.
-     Dan, same day, on the corrected print: "ficou legal,
-     mas manter mais escuros do que transparentes" and the
-     dissolve starts at HALF the big score number. So the
-     squares stay near-opaque (opacity floor .8, holes only
-     at the very end of a column, precursors solid) and a
-     near-black veil darkens them toward Review (CSS) --
-     the art goes dark, it does not go see-through. The
-     band height is measured from the score's midpoint to
-     Review in paintDetailHeroBleed/paintLogHeroBleed;
-     192px in CSS is only the pre-measure fallback. */
+     bottom, so the band is the mask's lower half. */
   function heroDissolveMasksVertical(groups = 3) {
     let seed = 20261230;
     const rand = () => {
@@ -2075,38 +2074,40 @@
     let col = 0;
     for (let x = 0; x < width; x += cell, col += 1) {
       const rects = grouped[col % groups];
-      /* Column end depth spread over the WHOLE band: a few
-         columns barely leave the seam, most end through the
-         middle, a few reach almost to Review -- the Diary
-         row-reach recipe rotated, stretched so the art
-         disintegrates gradually instead of stopping at a
-         visible shelf halfway down. */
+      /* Column reach, Diary proportions rotated: a few
+         columns reach almost to the band's end (long),
+         a few barely leave the seam (short), most end
+         through the middle -- the art thins gradually
+         over the whole band, strongest near Review. */
       const reach = rand();
-      const end = Math.round((reach < 0.12
-        ? 207 + rand() * 9
-        : reach > 0.88
-          ? 144 + rand() * 27
-          : 162 + rand() * 45) / cell) * cell;
+      const end = Math.round((seam + (reach < 0.18
+        ? 81 + rand() * 27
+        : reach > 0.82
+          ? 27 + rand() * 27
+          : 54 + rand() * 36)) / cell) * cell;
       /* The column itself: squares from above the seam
          (overlap with the solid layer's identical art, so
-         no seam line) down to its end. Darker, not more
-         transparent (Dan, 2026-12-30): opacity only falls
-         1 -> .8 and holes open just at the column's tail,
-         so squares read as darkening art; the CSS veil
-         does the darkening toward Review. */
+         no seam line) down to its end, translucency
+         varying square to square as opacity falls
+         1 -> .5, holes opening near the tail so the edge
+         disintegrates into the panel ground, not
+         staircases -- the Diary row, rotated. */
       for (let y = seam - cell * 3; y < end; y += cell) {
         const t = Math.min(1, Math.max(0,
           (y - seam) / Math.max(cell, end - seam)));
-        if (t > 0.85 && rand() < (t - 0.85) * 1.6) continue;
-        rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(1 - t * 0.2).toFixed(2)}"/>`);
+        if (t > 0.8 && rand() < 0.25) continue;
+        const opacity = Math.min(1, Math.max(0.08,
+          1 - t * 0.5 + (rand() - 0.5) * 0.12));
+        rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${opacity.toFixed(2)}"/>`);
       }
-      /* Precursor squares below the column end, sparser the
-         further they sit from it but still solid-dark,
-         reaching up to a quarter of the band past the end. */
-      for (let y = end; y < Math.min(height, end + 27); y += cell) {
-        const near = 1 - (y - end) / 36;
-        if (rand() < near * 0.9) {
-          rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(0.3 + near * 0.35).toFixed(2)}"/>`);
+      /* Precursor squares past the column end, sparser and
+         fainter the further they sit from it, reaching
+         up to a third of the band past the end -- Diary
+         precursors, rotated. */
+      for (let y = end; y < Math.min(height, end + 36); y += cell) {
+        const near = 1 - (y - end) / 42;
+        if (rand() < near * 0.85) {
+          rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(0.16 + near * 0.4).toFixed(2)}"/>`);
         }
       }
     }
@@ -4899,22 +4900,23 @@
     }
     if (els.detailOverlay?.hidden) return;
     requestAnimationFrame(() => {
+      const heroRect = hero.getBoundingClientRect();
       const headingTop = heading.getBoundingClientRect().top;
+      /* Dissolve ends a margin above Review, never glued
+         to it (Dan, 2026-12-30): 40px of clean panel
+         ground between the last squares and the heading.
+         The band starts at the hero's midpoint and the
+         thinning strengthens toward Review. Measured, so
+         scale and title length keep it honest; CSS 192px
+         is only the fallback before this lands. */
+      const dissolveEnd = headingTop - 40;
       const bleed = Math.max(0, Math.round(
-        headingTop - hero.getBoundingClientRect().bottom));
+        dissolveEnd - heroRect.bottom));
       hero.style.setProperty('--detail-hero-bleed', bleed + 'px');
-      /* Band anchored at half the big score number (Dan,
-         2026-12-30): dissolve starts at the rating's
-         midpoint, ends at Review. Measured, so scale and
-         title length keep it honest; CSS 192px is only
-         the fallback before this lands. */
-      const score = els.detailRating?.getBoundingClientRect();
-      if (score && score.height > 0) {
-        const band = Math.round(
-          headingTop - (score.top + score.height / 2));
-        if (band > 48) {
-          hero.style.setProperty('--hero-dissolve-h', band + 'px');
-        }
+      const band = Math.round(
+        dissolveEnd - (heroRect.top + heroRect.height / 2));
+      if (band > 48) {
+        hero.style.setProperty('--hero-dissolve-h', band + 'px');
       }
     });
   }
@@ -5528,23 +5530,22 @@
     }
     if (els.logOverlay?.hidden) return;
     requestAnimationFrame(() => {
+      const heroRect = hero.getBoundingClientRect();
       const reviewTop = review.getBoundingClientRect().top;
+      /* Same geometry as the detail panel (Dan,
+         2026-12-30): band from the hero's midpoint,
+         thinning stronger toward Review, ending a 40px
+         margin of clean panel ground above the Review
+         section. The form ResizeObserver above
+         re-measures on status/scale/window changes. */
+      const dissolveEnd = reviewTop - 40;
       const bleed = Math.max(0, Math.round(
-        reviewTop - hero.getBoundingClientRect().bottom));
+        dissolveEnd - heroRect.bottom));
       hero.style.setProperty('--log-hero-bleed', bleed + 'px');
-      /* Same anchor as the detail panel (Dan, 2026-12-30):
-         dissolve starts at half the big score number and
-         ends where Review starts. The form ResizeObserver
-         above re-measures on status/scale/window changes. */
-      const score = els.logScoreSec
-        ?.querySelector('.log-score-box input, .log-score input')
-        ?.getBoundingClientRect();
-      if (score && score.height > 0) {
-        const band = Math.round(
-          reviewTop - (score.top + score.height / 2));
-        if (band > 48) {
-          hero.style.setProperty('--hero-dissolve-h', band + 'px');
-        }
+      const band = Math.round(
+        dissolveEnd - (heroRect.top + heroRect.height / 2));
+      if (band > 48) {
+        hero.style.setProperty('--hero-dissolve-h', band + 'px');
       }
     });
   }

@@ -5829,31 +5829,23 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   -webkit-mask-position: bottom;
   mask-position: bottom;
 }
-/* Darker, not more transparent (Dan, 2026-12-30, on the
-   corrected print): the squares stay near-opaque in the
-   mask (app.js) and this near-black veil darkens the
-   whole band toward Review -- art going dark, never
-   see-through holes over the ground. It is the panel's
-   own night colour at rising alpha, not a grey floor:
-   no wash, no hard edge (alpha starts at 0 at the band
-   top, which app.js anchors at half the big score
-   number). Above the art layers, below the initial and
-   every copy block. */
-.hero-mass.is-vertical-dissolve.has-art::before {
-  content: ""; position: absolute; z-index: 2;
-  left: 0; right: 0; bottom: 0;
-  height: var(--hero-dissolve-h);
-  pointer-events: none;
-  background: linear-gradient(to bottom,
-    rgb(5 8 7 / 0) 0%,
-    rgb(5 8 7 / .38) 55%,
-    rgb(5 8 7 / .78) 100%);
-}
+/* No veil, no tint (Dan, 2026-12-30, on the darker cut:
+   "se inspira mais no do diary hero"): the Diary squares
+   thin out over the night ground showing through their
+   holes; here they thin out over the panel's exact
+   ground, --surface-1, painted behind the band. The
+   previous near-black veil was --night at rising alpha,
+   a visibly different black from the register panel,
+   ending in a rectangle edge at Review. Now the art
+   itself transitions, square by square, into the same
+   colour the Review section sits on, and the measured
+   band ends a 40px margin above Review (app.js), so
+   the last precursors die into clean ground. */
 /* No accent slab behind the dissolve. The scrim keeps its
    horizontal feather and gains a vertical one: full above
    the band, gone a quarter into it -- never a hard edge
    at the band top, never a tint over the falling squares. */
-.hero-mass.is-vertical-dissolve.has-art { background: transparent; }
+.hero-mass.is-vertical-dissolve.has-art { background: var(--surface-1); }
 .hero-mass.is-vertical-dissolve.has-art::after {
   clip-path: none;
   -webkit-mask-image:
@@ -5874,7 +5866,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
    app.js), body copy paints above it. No-art/contained
    mass keeps clear of the band -- no accent slab in it. */
 .detail-hero-mass { bottom: calc(-1 * var(--detail-hero-bleed, 0px)); }
-.detail-body { position: relative; z-index: 1; }
+.detail-body { position: relative; z-index: 1; padding-top: 40px; }
 .detail-hero-mass .hero-mass:not(.has-art),
 .log-hero-mass .hero-mass:not(.has-art) {
   height: calc(100% - var(--hero-dissolve-h));
