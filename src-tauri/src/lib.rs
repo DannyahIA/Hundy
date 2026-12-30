@@ -1427,10 +1427,19 @@ async fn oauth_loopback(state: State<'_, AppState>, url: String) -> Result<Strin
             .map_err(|_| "Sign-in already in progress".to_owned())?;
         listener.set_nonblocking(true).map_err(|e| e.to_string())?;
         // Not through cmd.exe, so "&" in the URL is never interpreted.
-        std::process::Command::new("rundll32")
-            .args(["url.dll,FileProtocolHandler", &url])
-            .spawn()
-            .map_err(|e| e.to_string())?;
+        #[cfg(target_os = "windows")]
+        let mut opener = std::process::Command::new("rundll32");
+        #[cfg(target_os = "windows")]
+        opener.args(["url.dll,FileProtocolHandler", &url]);
+        #[cfg(target_os = "macos")]
+        let mut opener = std::process::Command::new("open");
+        #[cfg(target_os = "macos")]
+        opener.arg(&url);
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        let mut opener = std::process::Command::new("xdg-open");
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        opener.arg(&url);
+        opener.spawn().map_err(|e| e.to_string())?;
         let deadline = std::time::Instant::now() + Duration::from_secs(120);
         while std::time::Instant::now() < deadline {
             let Ok((mut stream, _)) = listener.accept() else {
@@ -2207,11 +2216,34 @@ fn drop_from_wishlist(
     }
 }
 
+/// Game recording uses ddagrab/gdigrab and WASAPI: Windows only. Other
+/// systems ship the diary and community, and the UI says recording is
+/// coming. Without this gate a non-Windows build records a test pattern.
+const CAPTURE_SUPPORTED: bool = cfg!(windows);
+const CAPTURE_UNSUPPORTED: &str = "Recording is not available on this system yet";
+
+#[derive(Serialize)]
+struct PlatformInfo {
+    os: &'static str,
+    capture: bool,
+}
+
+#[tauri::command]
+fn platform_info() -> PlatformInfo {
+    PlatformInfo {
+        os: std::env::consts::OS,
+        capture: CAPTURE_SUPPORTED,
+    }
+}
+
 #[tauri::command]
 async fn start_capture(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<CaptureStatus, String> {
+    if !CAPTURE_SUPPORTED {
+        return Err(CAPTURE_UNSUPPORTED.into());
+    }
     let capture = state.capture.clone();
     let (mode, buffer_minutes) = capture_settings(&state);
     let status = tauri::async_runtime::spawn_blocking(move || -> Result<CaptureStatus, String> {
@@ -2528,7 +2560,7 @@ fn resume_hotkey(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<()
     let hotkey = current_hotkey(&state);
     let shortcut =
         parse_shortcut(&hotkey).ok_or_else(|| "The saved hotkey is not valid.".to_owned())?;
-    if app.global_shortcut().is_registered(shortcut) {
+    if !CAPTURE_SUPPORTED || app.global_shortcut().is_registered(shortcut) {
         return Ok(());
     }
     app.global_shortcut().register(shortcut).map_err(|e| {
@@ -3592,7 +3624,12 @@ fn toggle_capture_from_tray(app: tauri::AppHandle) {
                     capture.stop();
                     capture.message.clone()
                 } else {
-                    match capture.start() {
+                    let started = if CAPTURE_SUPPORTED {
+                        capture.start()
+                    } else {
+                        Err(CAPTURE_UNSUPPORTED.to_owned())
+                    };
+                    match started {
                         Ok(()) => capture.message.clone(),
                         Err(e) => e,
                     }
@@ -4751,7 +4788,7 @@ pub fn run() {
                 .try_state::<AppState>()
                 .map(|state| current_hotkey(&state))
                 .unwrap_or_else(|| "ctrl+alt+f9".to_owned());
-            if let Some(shortcut) = parse_shortcut(&startup_hotkey) {
+            if let Some(shortcut) = parse_shortcut(&startup_hotkey).filter(|_| CAPTURE_SUPPORTED) {
                 if let Err(e) = app.global_shortcut().register(shortcut) {
                     eprintln!(
                         "Hundy: could not register {}: {e}",
@@ -4766,8 +4803,10 @@ pub fn run() {
                 eprintln!("Hundy: could not create the system tray icon: {e}");
             }
             // Isolated game audio follows the foreground game.
-            spawn_game_audio_watcher(app.handle().clone());
-            spawn_buffer_guard(app.handle().clone());
+            if CAPTURE_SUPPORTED {
+                spawn_game_audio_watcher(app.handle().clone());
+                spawn_buffer_guard(app.handle().clone());
+            }
             // The main window starts hidden in tauri.conf.json so an
             // autostarted (--minimized) launch never flashes it; a
             // normal launch shows it here. If the tray failed, always
@@ -4807,6 +4846,7 @@ pub fn run() {
             start_capture,
             stop_capture,
             capture_status,
+            platform_info,
             save_clip,
             get_settings,
             set_settings,

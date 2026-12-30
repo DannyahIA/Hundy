@@ -2943,7 +2943,9 @@
     if (appid === '250820' || appid === '228980') return true;
     const name = String(game?.name || '').trim().toLowerCase();
     return name === 'steamvr' ||
-      name === 'steamworks common redistributables';
+      name === 'steamworks common redistributables' ||
+      /* Linux also installs Proton and runtimes as "games". */
+      /^(proton( |$)|steam linux runtime)/.test(name);
   }
 
   function libraryGames() {

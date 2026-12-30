@@ -5788,3 +5788,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
    at its right end below the big title; year stays left. */
 .log-hero .log-phead { margin-bottom: 0; }
 .log-hero-meta { margin-top: auto; padding-top: 18px; }
+
+/* Systems without recording (src/platform.js). */
+.no-capture .capture-panel, .no-capture #captureScreenshot,
+.no-capture section[aria-labelledby="setCaptureTitle"],
+.no-capture section[aria-labelledby="setPopupTitle"] { display: none !important; }
+.capture-soon { order: 2; display: flex; flex-direction: column; gap: 2px; padding: 8px 0; color: var(--faint); font-size: var(--text-meta); }
+.capture-soon strong { font-family: var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--bone); }
+.platform-notice { max-width: 420px; padding: 28px; border: 0; border-left: 3px solid var(--accent); background: var(--surface-1); color: var(--bone); }
+.platform-notice h2 { margin: 0 0 12px; font-family: var(--font-display); font-weight: 400; text-transform: uppercase; }
+.platform-notice p { margin: 0 0 20px; }
+.platform-notice::backdrop { background: rgb(0 0 0 / .7); }

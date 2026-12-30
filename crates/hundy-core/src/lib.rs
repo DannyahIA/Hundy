@@ -483,6 +483,9 @@ pub fn default_steam_roots() -> Vec<PathBuf> {
                 vec![
                     home.join(".steam").join("steam"),
                     home.join(".local").join("share").join("Steam"),
+                    // Flatpak and Snap installs keep their own home.
+                    home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"),
+                    home.join("snap/steam/common/.local/share/Steam"),
                 ]
             }
             None => Vec::new(),
