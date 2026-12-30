@@ -1910,15 +1910,26 @@
       const h = el('h2', title, 'gp-title');
       h.setAttribute('data-i18n-skip', '');
       const meta = el('div', '', 'gp-meta');
-      const bits = [];
-      if (game?.year) bits.push(String(game.year));
-      if (platforms.length) bits.push(platforms.join(' · '));
-      if (game?.developer) bits.push(String(game.developer));
-      bits.forEach((bit) => {
-        const s = el('span', bit);
-        s.setAttribute('data-i18n-skip', '');
-        meta.append(s);
+      if (game?.year) {
+        const year = el('span', String(game.year));
+        year.setAttribute('data-i18n-skip', '');
+        meta.append(year);
+      }
+      /* Logos alone (Dan, 2026-12-30), name only as fallback. */
+      platforms.forEach((name) => {
+        if (window.SPPlatform) {
+          meta.append(window.SPPlatform.mark(name, game, { logoOnly: true }));
+        } else {
+          const s = el('span', name);
+          s.setAttribute('data-i18n-skip', '');
+          meta.append(s);
+        }
       });
+      if (game?.developer) {
+        const dev = el('span', String(game.developer));
+        dev.setAttribute('data-i18n-skip', '');
+        meta.append(dev);
+      }
       const actions = el('div', '', 'gp-actions');
       const want = btn('', () => setMark(), 'gp-secondary');
       paintWant = () => {
@@ -1970,8 +1981,14 @@
         : 'Finished';
       const bits = [when];
       if (hoursText(own.hours_played)) bits.push(hoursText(own.hours_played));
-      if (own.platform) bits.push(own.platform);
-      line.append(el('b', bits.join(' · ')));
+      const head = el('b', bits.join(' · '));
+      if (own.platform && window.SPPlatform) {
+        head.append(document.createTextNode(' · '),
+          window.SPPlatform.mark(own.platform, own, { logoOnly: true }));
+      } else if (own.platform) {
+        head.append(document.createTextNode(' · ' + own.platform));
+      }
+      line.append(head);
       if (own.review) {
         line.append(document.createElement('br'),
           document.createTextNode('“' + own.review + '”'));

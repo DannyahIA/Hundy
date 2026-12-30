@@ -5656,3 +5656,137 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 /* No accent flash while hero art is still loading. */
 .hero-mass.hero-mass.is-loading { background: transparent; }
+
+/* ---------- Layout round (Dan, 2026-12-30) ----------
+   Platform logos alone on game page + log/detail, Library
+   cards fixed geometry, detail eyebrow clear of the close X. */
+
+/* One height for every mark, no background plate. */
+.platform-mark img { height: 17px; }
+.platform-mark svg { width: 17px; height: 17px; }
+.platform-mark.is-fallback {
+  font-family: var(--font-mono); font-size: 11px; line-height: 1;
+  letter-spacing: .08em; text-transform: uppercase;
+  color: inherit; white-space: nowrap;
+}
+.platform-more {
+  font-family: var(--font-mono); font-size: 11px; line-height: 1;
+  letter-spacing: .08em;
+}
+.gp-meta { align-items: center; }
+.gp-record-line b { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.log-hero-meta, .game-result-meta {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
+}
+.log-hero-meta[hidden], .game-result-meta[hidden] { display: none; }
+/* Chips carry the logo alone; active chip is bone, so the
+   white mark inverts to black there. Fallback text inherits. */
+.log-chips .platform-chip {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 38px;
+}
+.log-chips .platform-chip.is-active .platform-mark img { filter: invert(1); }
+.log-chips .platform-chip.is-active .platform-mark { color: #000; }
+
+/* Library fixed geometry: title always reserves two lines
+   (clamped), meta one line, Game page pinned to the card
+   bottom -- buttons line up across the row whatever the
+   title length. */
+#libraryGrid > .card-shell {
+  display: flex; flex-direction: column; height: 100%;
+}
+#libraryGrid .card {
+  display: flex; flex-direction: column; flex: 1; width: 100%;
+}
+#libraryGrid .cover-wrap { display: block; width: 100%; }
+#libraryGrid .card-name {
+  display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  min-height: calc(2 * var(--leading-sm) * 1em);
+}
+#libraryGrid .card-meta {
+  min-height: calc(var(--leading-sm) * 1em);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#libraryGrid .game-page-link { margin-top: auto; }
+#libraryGrid .card { margin-bottom: var(--space-xs); }
+
+/* "Finished game" clear of the fixed close notch: X sits at
+   left 16px, 44px wide; hero copy starts at 32px, so the
+   eyebrow shifts right past it. Title keeps its line. */
+.detail-hero-copy .eyebrow { margin-left: 36px; }
+
+/* ---------- Logo right, date left + log hero fade ----------
+   (Dan, 2026-12-30) Detail meta: date left, platform logo
+   fixed at the right end of the same row. Log panel: logos
+   at the bottom-right of the hero, and the hero art bleeds
+   down behind the form, fading out where Review starts
+   (--log-hero-bleed is measured in app.js). */
+
+/* Detail: one row, date left, logo right, no text beside it. */
+.detail-meta { justify-content: space-between; width: 100%; }
+.detail-meta-date { flex: none; }
+.detail-meta-logo {
+  margin-left: auto; flex: none;
+  display: inline-flex; align-items: center;
+}
+.detail-meta-logo.is-fallback {
+  font-family: var(--font-mono); font-size: 11px; line-height: 1;
+  letter-spacing: .08em; text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Log hero: meta becomes the hero's bottom row -- year left,
+   logos right, below title and Change game. */
+.log-hero-meta {
+  order: 6; width: 100%; margin-top: 18px;
+  justify-content: space-between;
+}
+.log-hero-logos {
+  margin-left: auto; flex: none;
+  display: inline-flex; align-items: center; flex-wrap: wrap;
+  justify-content: flex-end; gap: 6px 12px;
+}
+
+/* Bleed: the mass extends --log-hero-bleed px past the hero
+   bottom (to the Review section) and masks out over that
+   stretch, so the art dissolves into the panel ground
+   instead of stopping at a hard hero edge. Sections after
+   the hero paint above it; inputs stay opaque. */
+.log-hero { overflow: visible; z-index: 0; }
+.log-scroll > *:not(.log-hero) { position: relative; z-index: 1; }
+.log-hero-mass {
+  bottom: calc(-1 * var(--log-hero-bleed, 0px));
+  -webkit-mask-image: linear-gradient(to bottom,
+    #000 0,
+    #000 calc(100% - var(--log-hero-bleed, 0px)),
+    transparent 100%);
+  mask-image: linear-gradient(to bottom,
+    #000 0,
+    #000 calc(100% - var(--log-hero-bleed, 0px)),
+    transparent 100%);
+}
+/* Legibility floor over the bleed only: darkens toward the
+   panel ground and from the left where labels sit, easing
+   in below the hero so there is no seam at the hero edge.
+   The art stays ambient on the right, never competing with
+   score/platform/status/date. */
+.log-hero-mass::after {
+  content: ""; position: absolute; inset: 0; z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom,
+      transparent calc(100% - var(--log-hero-bleed, 0px)),
+      rgb(12 16 14 / .58)
+        calc(100% - (var(--log-hero-bleed, 0px) * .5)),
+      var(--surface-1) 100%),
+    linear-gradient(to right,
+      rgb(12 16 14 / .78) 0%, rgb(12 16 14 / .35) 42%,
+      transparent 72%);
+  -webkit-mask-image: linear-gradient(to bottom,
+    transparent calc(100% - var(--log-hero-bleed, 0px)),
+    #000 calc(100% - var(--log-hero-bleed, 0px) + 120px));
+  mask-image: linear-gradient(to bottom,
+    transparent calc(100% - var(--log-hero-bleed, 0px)),
+    #000 calc(100% - var(--log-hero-bleed, 0px) + 120px));
+}

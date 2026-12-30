@@ -478,7 +478,7 @@
     if (!name && entry && (entry.steam_appid ?? entry.appid)) return 'steam';
     return 'other';
   }
-  function platformMark(platform, entry) {
+  function platformMark(platform, entry, options) {
     const label = platform ||
       (entry && (entry.steam_appid ?? entry.appid) ? 'Steam' : '');
     const span = document.createElement('span');
@@ -489,13 +489,23 @@
     span.setAttribute('data-i18n-skip', '');
     const kind = platformKind(platform, entry);
     span.dataset.kind = kind;
+    /* Logo-only surfaces (Dan, 2026-12-30): supplied mark alone,
+       platform name only as fallback when there is no mark art
+       or the image fails to load. */
+    const fallback = () => {
+      span.classList.add('is-fallback');
+      span.textContent = label;
+    };
     if (PLATFORM_MARKS[kind]) {
       const img = document.createElement('img');
       img.src = PLATFORM_MARKS[kind];
       img.alt = '';
       img.draggable = false;
       img.setAttribute('aria-hidden', 'true');
+      if (options?.logoOnly) img.addEventListener('error', fallback);
       span.appendChild(img);
+    } else if (options?.logoOnly) {
+      fallback();
     } else {
       span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" ' +
         'stroke="currentColor" stroke-width="1.8" aria-hidden="true">' +

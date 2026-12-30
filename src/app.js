@@ -114,6 +114,7 @@
     logClose: $('logClose'),
     logSubtitle: $('logSubtitle'),
     logKick: $('logKick'),
+    logHero: $('logHero'),
     logHeroMass: $('logHeroMass'),
     logHeroTitle: $('logHeading'),
     logHeroMeta: $('logHeroMeta'),
@@ -2934,10 +2935,25 @@
     return wrapCardWithToggle(card, game);
   }
 
+  /* Steam tools installed beside games (Dan, 2026-12-30):
+     hidden from Library only -- state.games keeps them, no
+     data is deleted and other surfaces are untouched. */
+  function isSteamTool(game) {
+    const appid = String(game?.steam_appid ?? game?.appid ?? '');
+    if (appid === '250820' || appid === '228980') return true;
+    const name = String(game?.name || '').trim().toLowerCase();
+    return name === 'steamvr' ||
+      name === 'steamworks common redistributables';
+  }
+
+  function libraryGames() {
+    return state.games.filter((game) => !isSteamTool(game));
+  }
+
   function filteredGames(query) {
     const needle = (query || '').trim().toLowerCase();
-    if (!needle) return state.games.slice();
-    return state.games.filter((game) => {
+    if (!needle) return libraryGames();
+    return libraryGames().filter((game) => {
       const name = (game.name || '').toLowerCase();
       const appid = game.appid === null || game.appid === undefined ? '' : String(game.appid);
       return name.includes(needle) || appid.includes(needle);
@@ -2945,7 +2961,7 @@
   }
 
   function renderLibrary() {
-    const total = state.games.length;
+    const total = libraryGames().length;
     let games = filteredGames(els.librarySearch.value);
     if (state.libraryFilter === 'in-diary') games = games.filter((g) => inDiary(g));
     if (state.libraryFilter === 'not-logged') games = games.filter((g) => !inDiary(g));
@@ -3038,7 +3054,7 @@
      as a platform like PlayStation/Xbox and replaces PC when
      the game has a Steam identity, never duplicating it; an
      IGDB-only game shows its own platforms as they are. */
-  function platformMeta(game, limit) {
+  function platformNames(game, limit) {
     const plats = [];
     const push = (name) => {
       if (name && !plats.includes(name)) plats.push(name);
@@ -3049,9 +3065,39 @@
       if (onSteam && (name === 'PC' || name === 'Steam')) return;
       push(name);
     });
+    if (!plats.length && game.platform) push(game.platform);
     const cap = limit || 4;
-    return plats.slice(0, cap).join(' \u00b7 ') +
-      (plats.length > cap ? ' +' + (plats.length - cap) : '');
+    return { shown: plats.slice(0, cap), extra: Math.max(0, plats.length - cap) };
+  }
+
+  function platformMeta(game, limit) {
+    const { shown, extra } = platformNames(game, limit);
+    return shown.join(' \u00b7 ') + (extra ? ' +' + extra : '');
+  }
+
+  /* Logo-only platform row (Dan, 2026-12-30): marks at one
+     height, no text beside them; the name appears only when a
+     platform has no mark art or its image fails. */
+  function appendPlatformLogos(container, game, limit) {
+    const { shown, extra } = platformNames(game, limit);
+    shown.forEach((name) => {
+      if (window.SPPlatform) {
+        container.appendChild(
+          window.SPPlatform.mark(name, game, { logoOnly: true }));
+      } else {
+        const text = document.createElement('span');
+        text.textContent = name;
+        text.setAttribute('data-i18n-skip', '');
+        container.appendChild(text);
+      }
+    });
+    if (extra) {
+      const more = document.createElement('span');
+      more.className = 'platform-more';
+      more.textContent = '+' + extra;
+      container.appendChild(more);
+    }
+    return shown.length;
   }
 
   function createDiscoverCard(game, ctx) {
@@ -4765,19 +4811,28 @@
     els.detailTitle.textContent = name;
     els.detailMeta.textContent = '';
     const metaDate = document.createElement('span');
+    metaDate.className = 'detail-meta-date';
     metaDate.textContent = 'Finished ' + formatDate(entry.finished_at);
     els.detailMeta.appendChild(metaDate);
     if (entry.platform && window.SPPlatform) {
-      els.detailMeta.appendChild(
-        window.SPPlatform.mark(entry.platform, entry));
+      /* Logo alone (Dan, 2026-12-30): no "STEAM Steam" repeat;
+         the name is only the mark's fallback. Date stays left,
+         logo fixed at the right end of the row (Dan,
+         2026-12-30) -- less clutter beside the date. */
+      const metaLogo = document.createElement('span');
+      metaLogo.className = 'detail-meta-logo';
+      metaLogo.appendChild(window.SPPlatform.mark(
+        entry.platform, entry, { logoOnly: true }));
+      els.detailMeta.appendChild(metaLogo);
+    } else if (entry.platform) {
       const metaPlatform = document.createElement('span');
+      metaPlatform.className = 'detail-meta-logo is-fallback';
       metaPlatform.textContent = entry.platform;
       metaPlatform.setAttribute('data-i18n-skip', '');
       els.detailMeta.appendChild(metaPlatform);
     }
 
     const facts = [];
-    if (entry.platform) facts.push(entry.platform);
     if (entry.replay) facts.push('Replay');
     if (formatHours(entry.hours_played)) facts.push(formatHours(entry.hours_played) + ' played');
     if (entryLists(entry).length) facts.push('Lists: ' + entryLists(entry).join(', '));
@@ -5326,6 +5381,32 @@
     if (el) el.setAttribute('aria-checked', String(Boolean(on)));
   }
 
+  /* Hero bleed fade (Dan, 2026-12-30): the log hero art keeps
+     bleeding down behind score/platform/status/date and fades
+     out exactly where the Review section starts. Measured, not
+     guessed -- the distance changes with status, scale and
+     window size, so a ResizeObserver on the form repaints it.
+     The CSS mask + dark floor keep the form legible over it. */
+  function paintLogHeroBleed() {
+    const hero = els.logHero;
+    const review = els.reviewInput?.closest('section');
+    if (!hero || !review) return;
+    if (!hero.dataset.bleedObserved && window.ResizeObserver && els.logForm) {
+      hero.dataset.bleedObserved = '1';
+      const observer = new ResizeObserver(() => paintLogHeroBleed());
+      observer.observe(els.logForm);
+      observer.observe(review);
+      observer.observe(hero);
+    }
+    if (els.logOverlay?.hidden) return;
+    requestAnimationFrame(() => {
+      const bleed = Math.max(0, Math.round(
+        review.getBoundingClientRect().top -
+        hero.getBoundingClientRect().bottom));
+      hero.style.setProperty('--log-hero-bleed', bleed + 'px');
+    });
+  }
+
   /* Hero: same Diary/game-page mass recipe at panel scale.
      Full Steam identity: Steam reads as a platform beside
      PlayStation/Xbox; no technical origin in the meta. */
@@ -5341,12 +5422,24 @@
       els.logHeroTitle.setAttribute('data-i18n-skip', '');
     }
     if (els.logHeroMeta) {
-      const meta = game
-        ? [game.year || null, platformMeta(game, 4) || null]
-            .filter(Boolean).join(' · ')
-        : '';
-      els.logHeroMeta.textContent = meta;
-      els.logHeroMeta.hidden = !meta;
+      els.logHeroMeta.textContent = '';
+      let hasMeta = false;
+      if (game?.year) {
+        const year = document.createElement('span');
+        year.textContent = String(game.year);
+        year.setAttribute('data-i18n-skip', '');
+        els.logHeroMeta.appendChild(year);
+        hasMeta = true;
+      }
+      /* Logos grouped at the right end of the hero's bottom
+         row (Dan, 2026-12-30); year, when present, stays left. */
+      const logos = document.createElement('span');
+      logos.className = 'log-hero-logos';
+      if (game && appendPlatformLogos(logos, game, 4)) {
+        els.logHeroMeta.appendChild(logos);
+        hasMeta = true;
+      }
+      els.logHeroMeta.hidden = !hasMeta;
     }
     if (els.gamePickerToggle) {
       els.gamePickerToggle.textContent = game ? 'Change game' : 'Pick a game';
@@ -5361,6 +5454,7 @@
       els.logHeroMass.appendChild(
         buildHeroMass(name, heroArtChain(like), heroPortraitChain(like), like));
     }
+    paintLogHeroBleed();
   }
 
   function updateSelectedHint() {
@@ -5545,7 +5639,14 @@
       chip.type = 'button';
       chip.className = 'platform-chip';
       chip.setAttribute('data-i18n-skip', '');
-      chip.textContent = name;
+      chip.setAttribute('aria-label', name);
+      chip.title = name;
+      if (window.SPPlatform) {
+        chip.appendChild(window.SPPlatform.mark(
+          name, state.selectedGame, { logoOnly: true }));
+      } else {
+        chip.textContent = name;
+      }
       const active = els.platformInput.value === name;
       chip.classList.toggle('is-active', active);
       chip.setAttribute('aria-pressed', String(active));
@@ -5577,11 +5678,20 @@
     copy.appendChild(name);
     const meta = document.createElement('span');
     meta.className = 'game-result-meta';
-    const plats = platformMeta(game, 4);
-    meta.textContent = [game.year || null, plats || metaFallback || null]
-      .filter(Boolean).join(' · ');
-    if (plats) meta.setAttribute('data-i18n-skip', '');
-    meta.hidden = !meta.textContent;
+    let hasMeta = false;
+    if (game.year) {
+      const year = document.createElement('span');
+      year.textContent = String(game.year);
+      year.setAttribute('data-i18n-skip', '');
+      meta.appendChild(year);
+      hasMeta = true;
+    }
+    if (appendPlatformLogos(meta, game, 4)) hasMeta = true;
+    if (!hasMeta && metaFallback) {
+      meta.textContent = metaFallback;
+      hasMeta = true;
+    }
+    meta.hidden = !hasMeta;
     copy.appendChild(meta);
     row.appendChild(copy);
     if (isSameGame(state.selectedGame, game)) {

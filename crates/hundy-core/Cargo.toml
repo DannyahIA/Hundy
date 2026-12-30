@@ -1,6 +1,6 @@
 [package]
 name = "hundy-core"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2021"
 description = "Portable core logic for Hundy, a local Letterboxd-style game diary"
 license = "MIT OR Apache-2.0"
