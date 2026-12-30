@@ -2036,6 +2036,61 @@
     });
   }
 
+  /* Vertical twin of the Diary dissolve (Dan, 2026-12-30):
+     same breathing squares, rotated to fall downward -- the
+     detail/log banner stays solid through the hero, then
+     breaks into columns of squares of varying lengths with
+     precursor squares below, dissolving into the panel ground
+     where Review starts. Not a gradient fade. Mask geometry:
+     viewBox 168x96, seam at y=48; CSS sizes the mask to twice
+     the dissolve band and pins it to the bottom, so the band
+     is the mask's lower half and the squares stay square-ish
+     at panel width. */
+  function heroDissolveMasksVertical(groups = 3) {
+    let seed = 20261230;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    const cell = 6, seam = 48, width = 168, height = 96;
+    const grouped = Array.from({ length: groups }, () => []);
+    let col = 0;
+    for (let x = 0; x < width; x += cell, col += 1) {
+      const rects = grouped[col % groups];
+      /* Column end depth: most columns end mid-dissolve, a few
+         reach far down (long columns), a few barely leave the
+         seam (short columns) -- the row-reach recipe, rotated. */
+      const reach = rand();
+      const end = Math.round((reach < 0.18
+        ? 78 + rand() * 18
+        : reach > 0.82
+          ? 54 + rand() * 12
+          : 63 + rand() * 21) / cell) * cell;
+      /* The column itself: squares from above the seam (overlap
+         with the solid layer's identical art, so no seam line)
+         down to its end, opacity falling, occasional holes near
+         the end so the edge disintegrates, not staircases. */
+      for (let y = seam - cell * 3; y < end; y += cell) {
+        const t = Math.min(1, Math.max(0,
+          (y - seam) / Math.max(cell, end - seam)));
+        if (t > 0.75 && rand() < 0.3) continue;
+        rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(1 - t * 0.6).toFixed(2)}"/>`);
+      }
+      /* Precursor squares below the column end, sparser and
+         fainter the further they sit from it. */
+      for (let y = end; y < Math.min(height, end + 18); y += cell) {
+        const near = 1 - (y - end) / 24;
+        if (rand() < near * 0.75) {
+          rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" opacity="${(0.12 + near * 0.38).toFixed(2)}"/>`);
+        }
+      }
+    }
+    return grouped.map((rects) => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">${rects.join('')}</svg>`;
+      return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    });
+  }
+
   /* Shared poster-hero mass (Diary + Discover featured): with
      banner art it fills the widened mass, solid right of the
      seam, dissolving into breathing squares left of it,
@@ -2079,9 +2134,14 @@
     return kept.mass;
   }
 
-  function buildHeroMass(name, heroChain, portraitChain, game) {
+  function buildHeroMass(name, heroChain, portraitChain, game, options) {
     const mass = document.createElement('div');
     mass.className = 'hero-mass';
+    /* Vertical dissolve (detail/log panels): solid through the
+       hero, breathing squares falling to Review. Diary/game
+       page keep the horizontal recipe untouched. */
+    const vertical = Boolean(options?.verticalDissolve);
+    if (vertical) mass.classList.add('is-vertical-dissolve');
     mass.setAttribute('aria-hidden', 'true');
     const initial = document.createElement('span');
     initial.className = 'hero-initial';
@@ -2125,14 +2185,17 @@
       art.className = 'hero-art';
       art.setAttribute('aria-hidden', 'true');
       const solid = document.createElement('div');
-      solid.className = 'hero-art-layer hero-art-solid';
+      solid.className = 'hero-art-layer hero-art-solid' +
+        (vertical ? ' hero-art-solid-vertical' : '');
       const cover = createCover(chain[0], name, 'cover hero-art-cover',
         null, undefined, { fullRes: true, chain: chain });
       solid.appendChild(cover);
       art.appendChild(solid);
-      heroDissolveMasks().forEach((mask, i) => {
+      (vertical ? heroDissolveMasksVertical() : heroDissolveMasks())
+        .forEach((mask, i) => {
         const layer = document.createElement('div');
-        layer.className = `hero-art-layer hero-art-dissolve hero-breathe-${i}`;
+        layer.className = `hero-art-layer hero-art-dissolve hero-breathe-${i}` +
+          (vertical ? ' hero-art-dissolve-vertical' : '');
         layer.style.webkitMaskImage = mask;
         layer.style.maskImage = mask;
         layer.appendChild(createCover(chain[0], name, 'cover hero-art-cover',
@@ -4793,6 +4856,31 @@
   // from openDetail so a background job finishing while the
   // detail is open can swap processing → player in place,
   // without stealing focus or making the user reopen it.
+  /* Detail banner dissolve (Dan, 2026-12-30): the hero art
+     bleeds past the hero bottom and breaks into the vertical
+     breathing squares, gone where the Review heading starts.
+     Measured like the log bleed -- facts/hours change the
+     distance, so a ResizeObserver keeps it honest. */
+  function paintDetailHeroBleed() {
+    const hero = document.querySelector('.detail-hero');
+    const heading = els.detailReview?.previousElementSibling;
+    if (!hero || !heading) return;
+    if (!hero.dataset.bleedObserved && window.ResizeObserver) {
+      hero.dataset.bleedObserved = '1';
+      const observer = new ResizeObserver(() => paintDetailHeroBleed());
+      observer.observe(hero);
+      const body = document.querySelector('.detail-body');
+      if (body) observer.observe(body);
+    }
+    if (els.detailOverlay?.hidden) return;
+    requestAnimationFrame(() => {
+      const bleed = Math.max(0, Math.round(
+        heading.getBoundingClientRect().top -
+        hero.getBoundingClientRect().bottom));
+      hero.style.setProperty('--detail-hero-bleed', bleed + 'px');
+    });
+  }
+
   function renderDetail(entry) {
     state.activeEntry = entry;
     const name = entry.game_name || 'Untitled game';
@@ -4803,7 +4891,8 @@
     if (els.detailHeroMass) {
       els.detailHeroMass.textContent = '';
       els.detailHeroMass.appendChild(
-        buildHeroMass(name, heroArtChain(entry), heroPortraitChain(entry), entry));
+        buildHeroMass(name, heroArtChain(entry), heroPortraitChain(entry),
+          entry, { verticalDissolve: true }));
     }
     els.detailCover.textContent = '';
     els.detailCover.appendChild(createCover(entry.cover_url, name,
@@ -4848,6 +4937,7 @@
     const review = typeof entry.review === 'string' ? entry.review.trim() : '';
     els.detailReview.textContent = review || 'No review written.';
     els.detailReview.classList.toggle('is-empty', !review);
+    paintDetailHeroBleed();
 
     const status = entryStatus(entry);
     /* The player adopts the rating row as its reactive score;
@@ -5452,7 +5542,8 @@
         : { name, game_name: name };
       els.logHeroMass.textContent = '';
       els.logHeroMass.appendChild(
-        buildHeroMass(name, heroArtChain(like), heroPortraitChain(like), like));
+        buildHeroMass(name, heroArtChain(like), heroPortraitChain(like),
+          like, { verticalDissolve: true }));
     }
     paintLogHeroBleed();
   }

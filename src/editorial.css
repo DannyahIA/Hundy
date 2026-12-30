@@ -5790,3 +5790,104 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     transparent calc(100% - var(--log-hero-bleed, 0px)),
     #000 calc(100% - var(--log-hero-bleed, 0px) + 120px));
 }
+
+/* ---------- Vertical square dissolve + logo bottom-right ----------
+   (Dan, 2026-12-30) The detail print showed why the previous
+   round missed: the fade only existed on the log hero (and as
+   a gradient mask), while the detail hero clipped its mass at
+   overflow:hidden and cut hard into Review; the detail logo
+   sat mid-hero because it rode the meta row under the title.
+   Now both panels use the Diary recipe rotated vertical --
+   solid banner through the hero, then columns of breathing
+   squares (heroDissolveMasksVertical) dissolving into the
+   panel ground where Review starts. No gradient fade. */
+
+/* Dissolve band: the last stretch of the measured bleed,
+   capped so the squares stay square-ish on the long log
+   bleed; above the band the art is solid behind the form. */
+.detail-hero {
+  --hero-dissolve-h: min(var(--detail-hero-bleed, 0px), 240px);
+  overflow: visible; z-index: 0;
+}
+.log-hero { --hero-dissolve-h: min(var(--log-hero-bleed, 0px), 260px); }
+
+/* Solid layer stops at the band (3px overlap into it, identical
+   art over identical art); dissolve layers live only in the
+   band, mask sized to twice the band and pinned bottom so the
+   band is the mask's lower half (seam at its top edge). The
+   three breathing groups keep their Diary cycles. */
+.hero-mass.is-vertical-dissolve .hero-art-solid-vertical {
+  clip-path: inset(0 0 calc(var(--hero-dissolve-h, 0px) - 3px) 0);
+}
+.hero-mass.is-vertical-dissolve .hero-art-dissolve-vertical {
+  clip-path: inset(calc(100% - var(--hero-dissolve-h, 0px) - 3px) 0 0 0);
+  -webkit-mask-size: 100% calc(var(--hero-dissolve-h, 0px) * 2);
+  mask-size: 100% calc(var(--hero-dissolve-h, 0px) * 2);
+  -webkit-mask-position: bottom;
+  mask-position: bottom;
+}
+/* Loading backdrop only, never a slab in the dissolve band;
+   scrim confined above the band so it cannot paint a dark
+   rectangle over the falling squares. */
+.hero-mass.is-vertical-dissolve.has-art { background: transparent; }
+.hero-mass.is-vertical-dissolve.has-art::after {
+  -webkit-mask-image: none; mask-image: none;
+  clip-path: inset(0 0 var(--hero-dissolve-h, 0px) 0);
+}
+
+/* Detail: mass bleeds to the Review heading (measured in
+   app.js), body copy paints above it. No-art/contained mass
+   keeps the hero's own height -- no accent slab in the bleed. */
+.detail-hero-mass { bottom: calc(-1 * var(--detail-hero-bleed, 0px)); }
+.detail-body { position: relative; z-index: 1; }
+.detail-hero-mass .hero-mass:not(.has-art),
+.log-hero-mass .hero-mass:not(.has-art) {
+  height: calc(100% - var(--hero-dissolve-h, 0px));
+}
+/* Legibility floor over the bleed stretch only: darkens toward
+   the panel ground and from the left where facts/Review sit.
+   It is a floor under the copy, not the fade -- the squares
+   do the dissolving. */
+.detail-hero-mass::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0;
+  height: var(--detail-hero-bleed, 0px); z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom,
+      transparent 0%, rgb(12 16 14 / .45) 55%, var(--surface-1) 100%),
+    linear-gradient(to right,
+      rgb(12 16 14 / .72) 0%, rgb(12 16 14 / .3) 42%, transparent 72%);
+}
+
+/* Log: kill the previous gradient mask on the mass; the
+   vertical squares replace it. Floor confined to the bleed
+   stretch by height, same recipe as detail. */
+.log-hero-mass {
+  -webkit-mask-image: none; mask-image: none;
+}
+.log-hero-mass::after {
+  inset: auto 0 0 0;
+  height: var(--log-hero-bleed, 0px);
+  -webkit-mask-image: none; mask-image: none;
+  background:
+    linear-gradient(to bottom,
+      transparent 0%, rgb(12 16 14 / .5) 55%, var(--surface-1) 100%),
+    linear-gradient(to right,
+      rgb(12 16 14 / .78) 0%, rgb(12 16 14 / .35) 42%, transparent 72%);
+}
+
+/* Logo bottom-right, below the big lettering (Dan,
+   2026-12-30): detail logo anchors to the hero copy's bottom
+   edge -- under the title, beside/below the big score, never
+   mid-hero on the date row. Date stays left on its row.
+   Mark alone; the name is only the no-art fallback. */
+.detail-meta-logo {
+  position: absolute; right: 0; bottom: 0; margin-left: 0;
+  z-index: 3;
+}
+/* Log: meta row pinned to the hero's bottom edge, logos at its
+   right end below the big title; year stays left. The kick row
+   no longer eats the free space, so the title block and the
+   logo row split top/bottom instead of bunching mid-hero. */
+.log-hero .log-phead { margin-bottom: 0; }
+.log-hero-meta { margin-top: auto; padding-top: 18px; }
